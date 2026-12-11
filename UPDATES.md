@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.24.2 — 2026-12-11
+
+- BetterDiscord now gets the same detection as Vencord. The BetterDiscord Themes row keeps its Visit link and adds a Detected / Not installed chip based on whether BetterDiscord's theme folder exists. Vencord remains detection-only with no Visit button.
+
 ## v0.24.1 — 2026-12-11
 
 - Trimmed the Online themes sources to just BetterDiscord Themes and the Wallpaper Engine Workshop, both with Visit buttons. Removed DiscordStyles, MotionBGS, the 18+ toggle, and all adult sources. Vencord stays as a detection-only row that reports Detected or Not installed using its theme folder, with no Visit button.
