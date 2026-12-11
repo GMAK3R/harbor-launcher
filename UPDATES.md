@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.9.0 — 2026-12-11
+
+- Added Free Download Manager integration in the Downloads tab: Harbor auto-detects FDM or lets you browse to fdm.exe in Settings, sends direct HTTP/HTTPS/FTP links via FDM's silent command line, and opens FDM. FDM has no local progress API, so its downloads are watched in FDM's own window.
+
 ## v0.8.0 — 2026-12-11
 
 - Added built-in ad and tracker blocking for embedded sites using the Ghostery engine with EasyList, EasyPrivacy, and uBlock-compatible filter lists — the open ecosystem Brave's blocker is built on. Includes cosmetic filtering, a cached filter engine, and a Settings, Privacy toggle.
