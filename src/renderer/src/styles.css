@@ -621,94 +621,89 @@ input:focus-visible {
 }
 
 .game-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-}
-
-.game-art {
   position: relative;
+  display: block;
   width: 100%;
   aspect-ratio: 2 / 3;
-  border: none;
-  border-radius: 10px;
+  padding: 0;
   overflow: hidden;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 14px;
   background: linear-gradient(135deg, #16212c, #0e161f);
   color: var(--accent);
-  font-size: 34px;
-  font-weight: 700;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
 }
 
-.game-art img {
+.game-card:hover,
+.game-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: rgba(45, 212, 191, 0.45);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.game-card.menu-open {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+.game-cover-full {
+  display: block;
   width: 100%;
   height: 100%;
-  padding: 16px;
-  object-fit: contain;
-}
-
-.game-art img.game-cover {
-  padding: 0;
   object-fit: cover;
 }
 
-.game-art img.game-icon {
-  padding: 20%;
+.game-icon-full {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 24%;
   object-fit: contain;
 }
 
-.game-play {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
+.game-initial {
   display: grid;
   place-items: center;
-  background: rgba(5, 10, 14, 0.45);
-  color: #ffffff;
-  opacity: 0;
-  transition: opacity 0.15s;
+  width: 100%;
+  height: 100%;
+  font-size: 44px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
-.game-review {
+.game-hover {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  z-index: 2;
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: rgba(6, 12, 16, 0.78);
-  color: #d1fae5;
-  font-size: 10px;
+  inset: auto 0 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 38px 12px 11px;
+  background: linear-gradient(180deg, transparent, rgba(5, 9, 13, 0.92) 72%);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.game-card:hover .game-hover,
+.game-card:focus-visible .game-hover {
+  opacity: 1;
+}
+
+.game-hover-title {
+  color: #ffffff;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-align: left;
 }
 
-.game-art:hover .game-play {
-  opacity: 1;
-}
-
-.game-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.game-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: 600;
+.game-hover-review {
+  color: #c7d2d9;
+  font-size: 10.5px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -726,31 +721,32 @@ input:focus-visible {
   text-transform: uppercase;
 }
 
-.game-actions {
-  display: flex;
-  gap: 2px;
-}
-
 .add-game-card {
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  border-style: dashed;
-  border-color: var(--border-strong);
+  gap: 10px;
+  aspect-ratio: 2 / 3;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 14px;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  min-height: 180px;
+  font: inherit;
   transition: color 0.15s, border-color 0.15s;
 }
 
 .add-game-card:hover {
   color: var(--accent);
   border-color: var(--accent);
+  transform: none;
+  box-shadow: none;
 }
 
 .add-game-plus {
-  width: 46px;
-  height: 46px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -758,7 +754,7 @@ input:focus-visible {
 }
 
 .add-game-label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
 }
 
@@ -1443,6 +1439,88 @@ input[type='range'] {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+}
+
+/* ---------- Context menu ---------- */
+
+.context-menu {
+  position: fixed;
+  z-index: 300;
+  min-width: 220px;
+  max-width: 290px;
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: #151c24;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  animation: context-menu-in 0.09s ease-out;
+}
+
+@keyframes context-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.context-menu-title {
+  padding: 7px 10px 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.context-menu-item:hover:not(:disabled),
+.context-menu-item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.context-menu-item.danger {
+  color: var(--danger);
+}
+
+.context-menu-item.danger:hover {
+  background: var(--danger-soft);
+}
+
+.context-menu-icon {
+  width: 18px;
+  display: inline-flex;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.context-menu-item.danger .context-menu-icon {
+  color: var(--danger);
+}
+
+.context-menu-separator {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--border);
 }
 
 /* ---------- Toast + misc ---------- */

@@ -3,6 +3,7 @@ import { ExternalLink, FolderOpen, Gamepad2, Globe2, Pencil, Play, Plus, Trash2 
 import type { Game } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
+import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import GameEditorDialog from './GameEditorDialog'
 import StoreGameDialog from './StoreGameDialog'
 
@@ -16,6 +17,7 @@ export default function LibraryTab({ notify }: Props) {
   const [removeTarget, setRemoveTarget] = useState<Game | null>(null)
   const [storeDialogOpen, setStoreDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Game | null>(null)
+  const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -72,6 +74,36 @@ export default function LibraryTab({ notify }: Props) {
     notify(`Added ${game.name}${game.store ? ` from ${game.store}` : ''}.`)
   }
 
+  const buildMenuItems = (game: Game): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = []
+    if (game.exePath) {
+      items.push({ label: 'Play', icon: <Play size={15} />, onClick: () => launch(game) })
+    }
+    if (game.storeUrl) {
+      items.push({
+        label: 'Open store page',
+        icon: <ExternalLink size={15} />,
+        onClick: () => openStore(game)
+      })
+    }
+    if (game.exePath) {
+      items.push({
+        label: 'Show in folder',
+        icon: <FolderOpen size={15} />,
+        onClick: () => window.api.games.showInFolder(game.id)
+      })
+    }
+    items.push({ label: 'Edit game…', icon: <Pencil size={15} />, onClick: () => setEditTarget(game) })
+    items.push({ separator: true })
+    items.push({
+      label: 'Remove from library…',
+      icon: <Trash2 size={15} />,
+      danger: true,
+      onClick: () => setRemoveTarget(game)
+    })
+    return items
+  }
+
   return (
     <section className="page">
       <header className="page-header">
@@ -111,80 +143,40 @@ export default function LibraryTab({ notify }: Props) {
       ) : (
         <div className="games-grid">
           {games.map((game) => (
-            <div className="game-card" key={game.id} title={game.description ?? game.name}>
-              <button
-                className="game-art"
-                onClick={() => (game.exePath ? launch(game) : openStore(game))}
-                title={game.exePath ? `Launch ${game.name}` : `Open ${game.name} store page`}
-              >
-                {game.cover ? (
-                  <img className="game-cover" src={game.cover} alt={game.name} />
-                ) : game.icon ? (
-                  <img className="game-icon" src={game.icon} alt="" />
-                ) : (
-                  <span className="game-initial">{game.name.slice(0, 1).toUpperCase()}</span>
-                )}
-                <span className="game-play">
-                  {game.exePath ? (
-                    <Play size={20} fill="currentColor" />
-                  ) : (
-                    <ExternalLink size={20} />
-                  )}
-                </span>
-                {game.review && (
-                  <span className="game-review" title={game.review}>
-                    {game.review}
-                  </span>
-                )}
-              </button>
-
-              <div className="game-title-row">
-                <span className="game-title" title={game.name}>
-                  {game.name}
-                </span>
-                {game.store && <span className="store-chip">{game.store}</span>}
-              </div>
-
-              <div className="game-actions">
-                {game.exePath && (
-                  <button className="icon-btn" onClick={() => launch(game)} title="Launch">
-                    <Play size={14} />
-                  </button>
-                )}
-                {game.exePath && (
-                  <button
-                    className="icon-btn"
-                    onClick={() => window.api.games.showInFolder(game.id)}
-                    title="Show in folder"
-                  >
-                    <FolderOpen size={14} />
-                  </button>
-                )}
-                {game.storeUrl && (
-                  <button
-                    className="icon-btn"
-                    onClick={() => openStore(game)}
-                    title="Open store page"
-                  >
-                    <ExternalLink size={14} />
-                  </button>
-                )}
-                <button
-                  className="icon-btn"
-                  onClick={() => setEditTarget(game)}
-                  title="Edit game"
-                >
-                  <Pencil size={14} />
-                </button>
-                <button
-                  className="icon-btn danger"
-                  onClick={() => setRemoveTarget(game)}
-                  title="Remove from library"
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              className={`game-card ${menu?.game.id === game.id ? 'menu-open' : ''}`}
+              key={game.id}
+              onClick={() => (game.exePath ? launch(game) : openStore(game))}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setMenu({ game, x: event.clientX, y: event.clientY })
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                  event.preventDefault()
+                  const rect = event.currentTarget.getBoundingClientRect()
+                  setMenu({
+                    game,
+                    x: rect.left + rect.width / 2,
+                    y: rect.top + rect.height / 2
+                  })
+                }
+              }}
+              title={game.description ?? game.name}
+            >
+              {game.cover ? (
+                <img className="game-cover-full" src={game.cover} alt={game.name} draggable={false} />
+              ) : game.icon ? (
+                <img className="game-icon-full" src={game.icon} alt="" draggable={false} />
+              ) : (
+                <span className="game-initial">{game.name.slice(0, 1).toUpperCase()}</span>
+              )}
+              <span className="game-hover">
+                <span className="game-hover-title">{game.name}</span>
+                {game.review && <span className="game-hover-review">{game.review}</span>}
+              </span>
+            </button>
           ))}
 
           <button className="game-card add-game-card" onClick={addGame}>
@@ -218,6 +210,16 @@ export default function LibraryTab({ notify }: Props) {
           onClose={() => setEditTarget(null)}
           onUpdated={reload}
           notify={notify}
+        />
+      )}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          title={menu.game.name}
+          items={buildMenuItems(menu.game)}
+          onClose={() => setMenu(null)}
         />
       )}
     </section>
