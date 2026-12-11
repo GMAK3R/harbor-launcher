@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.25.0 — 2026-12-11
+
+- Library box art is now adjustable. A grid icon with a slider in the Library toolbar scales the cards from 120 to 280 px, changing how many fit per row across the installed, ready-to-install, and hidden grids. The chosen size is saved with your settings and restored on launch.
+
 ## v0.24.3 — 2026-12-11
 
 - Harbor now opens at 1070x550 by default, matching the wide, short SPT Launcher window, with a 900x480 minimum. Page headers wrap as a group and buttons keep their labels on one line, so the Library and Themes toolbars stay tidy at that size.
