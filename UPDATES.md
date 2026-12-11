@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.25.2 — 2026-12-11
+
+- Epic owned games that Epic's catalog can't identify now fall back to LaunchBox box art instead of showing a letter tile. Death Stranding is fixed this way, along with several other owned titles, while games Epic does know (Rocket League, for example) keep their official store art. The remaining artless entries are betas, DLC, and tools that have no box art in either database.
+
 ## v0.25.1 — 2026-12-11
 
 - The default window is now 1200x680, matching the captured window size. The Library box-art slider now defaults to its lowest setting (120 px), so fresh setups start compact; an explicitly chosen size is still remembered.
