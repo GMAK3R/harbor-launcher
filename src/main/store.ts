@@ -9,6 +9,8 @@ export interface StoredSite {
   name: string
   url: string
   iconFile?: string
+  /** Whether the icon was fetched automatically or uploaded by the user. */
+  iconSource?: 'auto' | 'custom'
   routeDownloadsToFdm?: boolean
   createdAt: number
 }

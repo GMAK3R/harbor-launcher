@@ -32,6 +32,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const [dialog, setDialog] = useState<{ site?: Site } | null>(null)
   const [menu, setMenu] = useState<{ site: Site; x: number; y: number } | null>(null)
   const [removeTarget, setRemoveTarget] = useState<Site | null>(null)
+  const [refreshingIcons, setRefreshingIcons] = useState(false)
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -124,6 +125,27 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     onActiveSiteChange(site.id)
   }
 
+  const refreshIcon = async (site: Site): Promise<void> => {
+    try {
+      setSites(await window.api.sites.refreshIcon(site.id))
+      notify(`Refreshed the icon for ${site.name}.`)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const refreshAllIcons = async (): Promise<void> => {
+    setRefreshingIcons(true)
+    try {
+      setSites(await window.api.sites.refreshAllIcons())
+      notify('Site icons refreshed from their sites.')
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setRefreshingIcons(false)
+    }
+  }
+
   const buildSiteMenu = (site: Site): ContextMenuItem[] => [
     { label: 'Open', icon: <Globe2 size={15} />, onClick: () => openRequestedSite(site) },
     {
@@ -135,6 +157,11 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     },
     { separator: true },
     { label: 'Edit site…', icon: <Pencil size={15} />, onClick: () => setDialog({ site }) },
+    {
+      label: 'Refresh icon',
+      icon: <RotateCw size={15} />,
+      onClick: () => void refreshIcon(site)
+    },
     {
       label: 'Copy link',
       icon: <Link2 size={15} />,
@@ -210,9 +237,25 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
             <h1>Sites</h1>
             <p className="page-subtitle">Pin your favorite places. Icons are yours to customize.</p>
           </div>
-          <button className="btn btn-primary" onClick={() => setDialog({})}>
-            <Plus size={16} /> Add site
-          </button>
+          <div className="header-actions">
+            {sites.length > 0 && (
+              <button
+                className="btn btn-ghost"
+                onClick={refreshAllIcons}
+                disabled={refreshingIcons}
+              >
+                {refreshingIcons ? (
+                  <Loader2 className="spin" size={16} />
+                ) : (
+                  <RotateCw size={16} />
+                )}
+                {refreshingIcons ? 'Refreshing…' : 'Refresh icons'}
+              </button>
+            )}
+            <button className="btn btn-primary" onClick={() => setDialog({})}>
+              <Plus size={16} /> Add site
+            </button>
+          </div>
         </header>
       )}
 

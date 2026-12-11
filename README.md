@@ -54,7 +54,7 @@
 
 ### Sites
 
-- Pin any website as a circular tile — Discord-profile sized, adjustable from 48 to 96 px, with automatic favicons or custom icons.
+- Pin any website as a circular tile — Discord-profile sized, adjustable from 48 to 96 px, with automatic icons or custom uploads. Automatic icons come from the site's own artwork: web-app manifest icons (often 512 px), apple-touch-icon, then sized `<link rel="icon">` entries. Transparent or uniform padding is trimmed so the logo fills the circle, and **Refresh icons** (header, or right-click → *Refresh icon*) re-fetches them without touching custom uploads.
 - Pages open in an embedded browser with back/forward/reload, an address bar, and a full-bleed layout.
 - Dark Reader recolors pages to Harbor's palette, with a toggle in Settings → Appearance.
 - Built-in ad and tracker blocking using EasyList, EasyPrivacy, and uBlock-style filter lists.

@@ -266,6 +266,8 @@ export interface HarborApi {
     add: (input: SiteInput) => Promise<Site[]>
     update: (id: string, input: SiteInput) => Promise<Site[]>
     remove: (id: string) => Promise<Site[]>
+    refreshIcon: (id: string) => Promise<Site[]>
+    refreshAllIcons: () => Promise<Site[]>
   }
   games: {
     list: () => Promise<Game[]>

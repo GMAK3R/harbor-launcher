@@ -1,5 +1,12 @@
 import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron'
-import { listSites, addSite, updateSite, removeSite } from './sites'
+import {
+  listSites,
+  addSite,
+  updateSite,
+  removeSite,
+  refreshSiteIcon,
+  refreshAllSiteIcons
+} from './sites'
 import {
   listGames,
   addGame,
@@ -81,6 +88,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('sites:add', (_event, input: SiteInput) => addSite(input))
   ipcMain.handle('sites:update', (_event, id: string, input: SiteInput) => updateSite(id, input))
   ipcMain.handle('sites:remove', (_event, id: string) => removeSite(id))
+  ipcMain.handle('sites:refreshIcon', (_event, id: string) => refreshSiteIcon(id))
+  ipcMain.handle('sites:refreshAllIcons', () => refreshAllSiteIcons())
 
   ipcMain.handle('games:list', () => listGames())
   ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))
