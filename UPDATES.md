@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.11.0 — 2026-12-11
+
+- Restored automatic FDM download routing as a per-site opt-in: right-click a site and check Route downloads through FDM. Browser downloads on other sites are saved normally to Downloads. Added unique filenames for Chromium fallback downloads, completion toasts, and a checkable context-menu item. Magnet links and qBittorrent tracking are unchanged.
+
 ## v0.10.0 — 2026-12-11
 
 - Direct downloads started inside embedded sites are now cancelled in Chromium and handed to Free Download Manager automatically. Magnet links continue to qBittorrent with live tracking unchanged. Added a Settings toggle for cookie-protected downloads and a duplicate-hand-off guard.
