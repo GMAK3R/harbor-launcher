@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.21.0 — 2026-12-11
+
+- Games can now be hidden. Right-click any Steam or Epic entry and choose Hide from library: it moves to the new Hidden filter at the top, shown dimmed with an eye-off badge, and a double-click (or Show in library) brings it back. Hidden state survives rescans. Store games can no longer be removed at all — the remove option now appears only for hand-added Exe entries and the main process refuses to delete store games — so a Steam or Epic library can't be accidentally wiped. Exe entries can still be hidden or removed permanently.
+
 ## v0.20.0 — 2026-12-11
 
 - Installed box art is back: a rendering bug where the letter fallback pushed the cover out of the card is fixed. Wide Steam header art is now letterboxed onto a portrait cover instead of being cropped into a zoomed-in slice, and existing wide covers are repaired on the next scan. LaunchBox Games Database is now the missing-art fallback: Settings → Game library can download its metadata once (~110 MB), builds a compact index of ~38,600 PC covers, fills any game Steam, Epic, or an exe could not provide art for, and replaces header-only art with real box art. The Library also gained All / Steam / Epic / Exe filters and hand-added games now show an Exe badge in the top-right corner like Steam and Epic entries.
