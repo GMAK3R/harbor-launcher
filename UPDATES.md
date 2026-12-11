@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.20.0 — 2026-12-11
+
+- Installed box art is back: a rendering bug where the letter fallback pushed the cover out of the card is fixed. Wide Steam header art is now letterboxed onto a portrait cover instead of being cropped into a zoomed-in slice, and existing wide covers are repaired on the next scan. LaunchBox Games Database is now the missing-art fallback: Settings → Game library can download its metadata once (~110 MB), builds a compact index of ~38,600 PC covers, fills any game Steam, Epic, or an exe could not provide art for, and replaces header-only art with real box art. The Library also gained All / Steam / Epic / Exe filters and hand-added games now show an Exe badge in the top-right corner like Steam and Epic entries.
+
 ## v0.19.0 — 2026-12-11
 
 - The Library now has a Ready to install shelf under your installed games. Epic owned games come from the launcher's local library cache, Steam owned games from the Steam Web API once you paste a free key in Settings → Game library, and both are listed with greyed-out box art and a centered download badge. Clicking a cover opens the store client's installer (com.epicgames.launcher://…?action=installer or steam://install/…). Epic artwork is filled in progressively from the store catalog, installed/owned flags stay in sync across scans, and removing an owned entry keeps it hidden until you restore it in Settings.
