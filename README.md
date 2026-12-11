@@ -86,6 +86,8 @@
 ### Run from source
 
 ```bash
+git clone https://github.com/GMAK3R/harbor-launcher.git
+cd harbor-launcher
 npm install
 npm run dev
 ```
