@@ -30,7 +30,8 @@ export const DEFAULT_SETTINGS: Settings = {
   iconSize: 64,
   darkSites: true,
   blockAds: true,
-  fdmPath: ''
+  fdmPath: '',
+  fdmRouteDownloads: true
 }
 
 function ensureDir(dir: string): string {

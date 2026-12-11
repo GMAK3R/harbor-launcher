@@ -57,6 +57,8 @@ export interface Settings {
   blockAds: boolean
   /** Optional override for the Free Download Manager executable. */
   fdmPath: string
+  /** Send direct downloads from embedded sites to FDM instead of Chromium. */
+  fdmRouteDownloads: boolean
 }
 
 export interface FdmInfo {

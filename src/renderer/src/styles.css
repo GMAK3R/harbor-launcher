@@ -799,6 +799,11 @@ input:focus-visible {
   margin-bottom: 0;
 }
 
+.fdm-route-check {
+  margin-top: 4px;
+  margin-bottom: 14px;
+}
+
 .conn-chip {
   display: inline-flex;
   align-items: center;

@@ -38,6 +38,7 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Live progress bars, download/upload speed, ETA, state, and ratio, refreshed every few seconds.
 - Pause, resume, and remove torrents — with an optional "delete files" checkbox.
 - Paste magnet links or `.torrent` URLs and send them straight to qBittorrent.
+- Direct downloads started in embedded sites are handed to Free Download Manager automatically; magnet links still go to qBittorrent.
 - Filter by all / downloading / completed.
 
 ### Free Download Manager
@@ -48,7 +49,9 @@ Harbor can hand direct HTTP/HTTPS/FTP links to Free Download Manager. It auto-de
 fdm.exe --url <link> --silent
 ```
 
-FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Torrents and magnets stay on the qBittorrent side.
+With FDM detected and **Route browser downloads through FDM** enabled (the default in Settings), direct downloads started inside embedded sites are cancelled in Chromium and sent to FDM. Magnet links are untouched: they still go to qBittorrent and remain tracked in Downloads.
+
+FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Downloads that depend on site cookies may fail because FDM receives only the URL; turn the routing option off for those.
 
 ### Ad blocking
 

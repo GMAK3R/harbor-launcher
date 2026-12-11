@@ -3,6 +3,9 @@ import { join } from 'path'
 import { registerIpcHandlers } from './ipc'
 import { closeBrowser } from './browser'
 import { setupAdBlocker } from './adblock'
+import { setupDownloadRouting } from './downloads'
+
+let mainWindow: BrowserWindow | null = null
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -21,8 +24,12 @@ function createWindow(): BrowserWindow {
     }
   })
 
+  mainWindow = win
   win.on('ready-to-show', () => win.show())
   win.on('close', () => closeBrowser())
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null
+  })
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -43,6 +50,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   registerIpcHandlers()
   createWindow()
+  setupDownloadRouting(() => mainWindow)
   void setupAdBlocker()
 
   app.on('activate', () => {

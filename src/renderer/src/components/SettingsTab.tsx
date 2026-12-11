@@ -171,6 +171,22 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               </button>
             </div>
           </div>
+          <label className="checkbox-row setting-check fdm-route-check">
+            <input
+              type="checkbox"
+              checked={form.fdmRouteDownloads}
+              onChange={(event) =>
+                setForm({ ...form, fdmRouteDownloads: event.target.checked })
+              }
+            />
+            <span>
+              Route browser downloads through FDM
+              <span className="hint">
+                Direct downloads started in embedded sites are handed to FDM. Turn this off for
+                sites that require their login cookies.
+              </span>
+            </span>
+          </label>
           <div className="form-actions">
             <span className="hint">
               {form.fdmPath
