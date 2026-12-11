@@ -184,6 +184,28 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
         </div>
 
         <div className="card">
+          <h2>Privacy</h2>
+          <p className="card-sub">
+            Harbor blocks ads and trackers on embedded sites with EasyList, EasyPrivacy, and
+            uBlock-style filters — the same open filter ecosystem Brave builds on.
+          </p>
+          <label className="checkbox-row setting-check">
+            <input
+              type="checkbox"
+              checked={form.blockAds}
+              onChange={(event) => setForm({ ...form, blockAds: event.target.checked })}
+            />
+            <span>
+              Block ads and trackers on embedded sites
+              <span className="hint">
+                Applies as soon as settings are saved; reload an open site to clear what already
+                loaded.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className="card">
           <h2>Data</h2>
           <p className="card-sub">
             Settings, site icons, and library entries are stored locally as plain JSON.

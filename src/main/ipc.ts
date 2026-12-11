@@ -14,6 +14,7 @@ import {
 } from './games'
 import { searchSteam } from './stores'
 import { getSettings, saveSettings, dataDir } from './store'
+import { setAdBlockingEnabled } from './adblock'
 import {
   getQbSnapshot,
   testQbConnection,
@@ -65,6 +66,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('settings:save', (_event, settings: Settings) => {
     saveSettings(settings)
     setBrowserDarkSites(settings.darkSites)
+    setAdBlockingEnabled(settings.blockAds)
     return getSettings()
   })
   ipcMain.handle('settings:dataFolder', () => dataDir())

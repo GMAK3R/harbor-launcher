@@ -40,6 +40,10 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Paste magnet links or `.torrent` URLs and send them straight to qBittorrent.
 - Filter by all / downloading / completed.
 
+### Ad blocking
+
+Embedded sites are filtered by the Ghostery adblocker engine using EasyList, EasyPrivacy, and uBlock Origin-compatible rules — the same open filter ecosystem Brave's blocker is built on. Lists are downloaded once and cached in your user data folder. Toggle it under **Settings → Privacy**.
+
 ### Everything local
 
 Settings, icons, and shortcuts live in your user data folder. Harbor has no telemetry, no accounts, and ships no site presets — you decide what goes in it.

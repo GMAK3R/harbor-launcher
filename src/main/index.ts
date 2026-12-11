@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { registerIpcHandlers } from './ipc'
 import { closeBrowser } from './browser'
+import { setupAdBlocker } from './adblock'
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -42,6 +43,7 @@ app.whenReady().then(() => {
   Menu.setApplicationMenu(null)
   registerIpcHandlers()
   createWindow()
+  void setupAdBlocker()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

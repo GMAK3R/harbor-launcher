@@ -1165,6 +1165,15 @@ input[type='range'] {
   margin-top: 2px;
 }
 
+.setting-check {
+  align-items: flex-start;
+}
+
+.setting-check .hint {
+  display: block;
+  margin-top: 2px;
+}
+
 /* ---------- Modals ---------- */
 
 .modal-overlay {

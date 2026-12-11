@@ -53,6 +53,8 @@ export interface Settings {
   iconSize: number
   /** Recolor embedded web pages with the Harbor dark theme. */
   darkSites: boolean
+  /** Block ads and trackers on embedded web pages. */
+  blockAds: boolean
 }
 
 export interface Torrent {
