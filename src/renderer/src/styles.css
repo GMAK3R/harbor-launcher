@@ -2503,19 +2503,9 @@ input[type='range'] {
   flex-shrink: 0;
 }
 
-.store-chip.adult {
-  color: #fca5a5;
-  border-color: rgba(248, 113, 113, 0.4);
-  background: rgba(248, 113, 113, 0.12);
-}
-
-.adult-warning {
-  margin: 8px 0 0;
-  color: #fca5a5;
-}
-
-.adult-toggle {
-  flex-shrink: 0;
+.store-chip.off {
+  background: var(--bg-hover);
+  color: var(--text-muted);
 }
 
 .online-install {

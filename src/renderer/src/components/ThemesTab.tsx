@@ -36,7 +36,6 @@ interface OnlineSource {
   url: string
   kind: string
   description: string
-  adult?: boolean
 }
 
 const ONLINE_SOURCES: OnlineSource[] = [
@@ -47,49 +46,10 @@ const ONLINE_SOURCES: OnlineSource[] = [
     description: 'Community themes for BetterDiscord, Vencord, and Vesktop.'
   },
   {
-    name: 'DiscordStyles',
-    url: 'https://github.com/DiscordStyles',
-    kind: 'Discord CSS',
-    description: 'Open-source theme collection on GitHub.'
-  },
-  {
-    name: 'Vencord',
-    url: 'https://vencord.dev/',
-    kind: 'Discord',
-    description: 'Vencord client and its theme ecosystem.'
-  },
-  {
     name: 'Wallpaper Engine Workshop',
     url: 'https://steamcommunity.com/app/431960/workshop/',
     kind: 'Wallpaper',
     description: 'Browse Steam Workshop wallpapers — video and web projects play in Harbor.'
-  },
-  {
-    name: 'MotionBGS',
-    url: 'https://motionbgs.com/',
-    kind: 'Wallpaper',
-    description: 'Animated wallpaper downloads.'
-  },
-  {
-    name: 'GitHub · NSFW theme topic',
-    url: 'https://github.com/topics/nsfw-theme',
-    kind: 'Discord CSS',
-    description: 'Adult-oriented Discord theme repositories on GitHub.',
-    adult: true
-  },
-  {
-    name: 'GitHub · NSFW Discord themes',
-    url: 'https://github.com/search?q=discord+theme+nsfw&type=repositories',
-    kind: 'Discord CSS',
-    description: 'Search results for mature Discord theme projects.',
-    adult: true
-  },
-  {
-    name: 'Steam Workshop · mature wallpapers',
-    url: 'https://steamcommunity.com/workshop/browse/?appid=431960&searchtext=nsfw',
-    kind: 'Wallpaper',
-    description: 'Wallpaper Engine search. Enable mature content in Steam to see all results.',
-    adult: true
   }
 ]
 
@@ -101,7 +61,6 @@ export default function ThemesTab({ theme, notify }: Props) {
   const [downloadedWallpapers, setDownloadedWallpapers] = useState<ThemeWallpaper[]>([])
   const [onlineUrl, setOnlineUrl] = useState('')
   const [installingOnline, setInstallingOnline] = useState(false)
-  const [showAdultSources, setShowAdultSources] = useState(false)
   const [applyingTheme, setApplyingTheme] = useState<string | null>(null)
   const [dim, setDim] = useState(theme?.dim ?? 42)
   const [blur, setBlur] = useState(theme?.blur ?? 0)
@@ -337,6 +296,10 @@ export default function ThemesTab({ theme, notify }: Props) {
   const toggleDiscordArtwork = async (enabled: boolean): Promise<void> => {
     await savePatch({ discordUseArtwork: enabled })
   }
+
+  const vencordDetected = Boolean(
+    discord?.folders.find((folder) => folder.source === 'Vencord')?.rootExists
+  )
 
   return (
     <section className="page themes-page">
@@ -590,33 +553,17 @@ export default function ThemesTab({ theme, notify }: Props) {
                 Downloads are saved in Harbor's data folder and applied right away.
               </p>
             </div>
-            <label className="checkbox-row adult-toggle">
-              <input
-                type="checkbox"
-                checked={showAdultSources}
-                onChange={(event) => setShowAdultSources(event.target.checked)}
-              />
-              <span>Show 18+ sources</span>
-            </label>
           </div>
 
-          {showAdultSources && (
-            <p className="hint adult-warning">
-              Adult sources may contain mature content. You must be 18 or older.
-            </p>
-          )}
-
           <div className="online-sources">
-            {ONLINE_SOURCES.filter((source) => showAdultSources || !source.adult).map((source) => (
+            {ONLINE_SOURCES.map((source) => (
               <div className="online-source" key={source.url}>
                 <div className="online-source-info">
                   <strong>{source.name}</strong>
                   <span className="hint">{source.description}</span>
                 </div>
                 <div className="online-source-actions">
-                  <span className={`store-chip ${source.adult ? 'adult' : ''}`}>
-                    {source.adult ? '18+' : source.kind}
-                  </span>
+                  <span className="store-chip">{source.kind}</span>
                   <button
                     className="btn btn-ghost btn-small"
                     onClick={() => openOnlineSource(source.url)}
@@ -626,6 +573,20 @@ export default function ThemesTab({ theme, notify }: Props) {
                 </div>
               </div>
             ))}
+
+            <div className="online-source" key="vencord-detection">
+              <div className="online-source-info">
+                <strong>Vencord</strong>
+                <span className="hint">
+                  Detects Vencord's theme folder so imported CSS themes appear below.
+                </span>
+              </div>
+              <div className="online-source-actions">
+                <span className={`store-chip ${vencordDetected ? '' : 'off'}`}>
+                  {vencordDetected ? 'Detected' : 'Not installed'}
+                </span>
+              </div>
+            </div>
           </div>
 
           <div className="online-install">
