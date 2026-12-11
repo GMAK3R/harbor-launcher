@@ -18,6 +18,8 @@ export interface SiteInput {
   routeDownloadsToFdm?: boolean
 }
 
+export type GameSource = 'manual' | 'steam' | 'epic'
+
 export interface Game {
   id: string
   name: string
@@ -30,7 +32,23 @@ export interface Game {
   description?: string
   /** e.g. "Very Positive · 94% of 12,345" */
   review?: string
+  /** Where the entry came from; store entries launch through their client. */
+  source?: GameSource
+  /** Steam app id or Epic AppName, used for protocol launching. */
+  storeId?: string
+  /** Install folder, used for "Show in folder" and rescans. */
+  installPath?: string
   addedAt: number
+}
+
+export interface StoreScanSummary {
+  steam: number
+  epic: number
+  added: number
+  updated: number
+  hidden: number
+  errors: string[]
+  games: Game[]
 }
 
 export interface GameUpdate {
@@ -145,6 +163,10 @@ export interface Settings {
   blockAds: boolean
   /** Optional override for the Free Download Manager executable. */
   fdmPath: string
+  /** Import installed Steam and Epic games when Harbor starts. */
+  scanStoresOnLaunch: boolean
+  /** Store entries removed from the library, kept out of future scans. */
+  ignoredStoreGames: string[]
   sidebarWidth: number
   theme: ThemeSettings
 }
@@ -232,6 +254,8 @@ export interface HarborApi {
     update: (id: string, input: GameUpdate) => Promise<Game[]>
     chooseExecutable: (id: string) => Promise<Game | null>
     applyStore: (id: string, url: string) => Promise<Game>
+    scanStores: () => Promise<StoreScanSummary>
+    restoreHidden: () => Promise<StoreScanSummary>
     searchSteam: (term: string) => Promise<SteamSearchResult[]>
     launch: (id: string) => Promise<void>
     openStore: (id: string) => Promise<void>
@@ -241,6 +265,8 @@ export interface HarborApi {
   settings: {
     get: () => Promise<Settings>
     save: (settings: Settings) => Promise<Settings>
+    /** Persists only the sidebar width, leaving other settings untouched. */
+    setSidebarWidth: (width: number) => Promise<void>
     dataFolder: () => Promise<string>
     openDataFolder: () => Promise<void>
   }

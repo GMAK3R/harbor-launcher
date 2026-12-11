@@ -3,6 +3,8 @@ import { randomUUID } from 'crypto'
 import { basename } from 'path'
 import fs from 'fs'
 import {
+  getSettings,
+  saveSettings,
   readGames,
   writeGames,
   saveIconFromBuffer,
@@ -170,6 +172,20 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
 
 export async function launchGame(id: string): Promise<void> {
   const game = findGame(id)
+
+  // Store entries launch through the client so Steam/Epic handle updates,
+  // cloud saves and DRM exactly as they normally would.
+  if (game.source === 'steam' && game.storeId) {
+    await shell.openExternal(`steam://rungameid/${game.storeId}`)
+    return
+  }
+  if (game.source === 'epic' && game.storeId) {
+    await shell.openExternal(
+      `com.epicgames.launcher://apps/${encodeURIComponent(game.storeId)}?action=launch&silent=true`
+    )
+    return
+  }
+
   if (!game.exePath) {
     throw new Error('This entry has no executable. Open its store page instead.')
   }
@@ -186,10 +202,16 @@ export async function openGameStore(id: string): Promise<void> {
   await shell.openExternal(game.storeUrl)
 }
 
-export function showGameInFolder(id: string): void {
+export async function showGameInFolder(id: string): Promise<void> {
   const game = findGame(id)
-  if (!game.exePath) return
-  shell.showItemInFolder(game.exePath)
+  if (game.exePath) {
+    shell.showItemInFolder(game.exePath)
+    return
+  }
+  if (game.installPath && fs.existsSync(game.installPath)) {
+    const error = await shell.openPath(game.installPath)
+    if (error) throw new Error(error)
+  }
 }
 
 export function removeGame(id: string): Game[] {
@@ -198,6 +220,14 @@ export function removeGame(id: string): Game[] {
   if (game) {
     removeIcon(game.iconFile)
     removeIcon(game.coverFile)
+    // Remember deletions of store entries so the next scan doesn't re-add them.
+    if (game.source && game.source !== 'manual' && game.storeId) {
+      const settings = getSettings()
+      const key = `${game.source}:${game.storeId}`
+      if (!settings.ignoredStoreGames.includes(key)) {
+        saveSettings({ ...settings, ignoredStoreGames: [...settings.ignoredStoreGames, key] })
+      }
+    }
   }
   writeGames(games.filter((entry) => entry.id !== id))
   return listGames()

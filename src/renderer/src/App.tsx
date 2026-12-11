@@ -69,15 +69,12 @@ export default function App() {
     if (tab !== 'sites') window.api.browser.setVisible(false)
   }, [tab])
 
-  const handleSidebarWidthChange = useCallback(
-    (width: number) => {
-      if (!settings || settings.sidebarWidth === width) return
-      const next = { ...settings, sidebarWidth: width }
-      setSettings(next)
-      void window.api.settings.save(next)
-    },
-    [settings]
-  )
+  const handleSidebarWidthChange = useCallback((width: number) => {
+    setSettings((previous) =>
+      previous && previous.sidebarWidth !== width ? { ...previous, sidebarWidth: width } : previous
+    )
+    void window.api.settings.setSidebarWidth(width)
+  }, [])
 
   const palette = theme?.applyDiscordTheme ? theme.discordPalette : null
   const accentStyle = theme

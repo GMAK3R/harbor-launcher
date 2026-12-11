@@ -2,6 +2,7 @@ import { app, BrowserWindow, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { registerIpcHandlers } from './ipc'
 import { primeDiscordTheme } from './themes'
+import { autoScanGameStores } from './store-scan'
 import { closeBrowser } from './browser'
 import { setupAdBlocker } from './adblock'
 import { setupDownloadRouting } from './downloads'
@@ -53,6 +54,22 @@ app.whenReady().then(async () => {
   // the window exists so startup stays instant and the palette streams in.
   void primeDiscordTheme()
   setupDownloadRouting()
+
+  // Import new Steam/Epic games after the window is up, so startup stays quick.
+  setTimeout(() => {
+    void autoScanGameStores().then((summary) => {
+      if (!summary || summary.added === 0) return
+      const stores = [summary.steam > 0 ? 'Steam' : null, summary.epic > 0 ? 'Epic' : null]
+        .filter(Boolean)
+        .join(' and ')
+      for (const win of BrowserWindow.getAllWindows()) {
+        win.webContents.send(
+          'app:notify',
+          `Added ${summary.added} game${summary.added === 1 ? '' : 's'} from ${stores} to your library.`
+        )
+      }
+    })
+  }, 2500)
   void setupAdBlocker()
 
   app.on('activate', () => {

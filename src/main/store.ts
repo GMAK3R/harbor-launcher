@@ -23,6 +23,9 @@ export interface StoredGame {
   storeUrl?: string
   description?: string
   review?: string
+  source?: 'manual' | 'steam' | 'epic'
+  storeId?: string
+  installPath?: string
   addedAt: number
 }
 
@@ -48,6 +51,8 @@ export const DEFAULT_SETTINGS: Settings = {
   darkSites: true,
   blockAds: true,
   fdmPath: '',
+  scanStoresOnLaunch: true,
+  ignoredStoreGames: [],
   sidebarWidth: 228,
   theme: DEFAULT_THEME
 }
@@ -99,6 +104,7 @@ export function getSettings(): Settings {
     ...DEFAULT_SETTINGS,
     ...stored,
     qbittorrent: { ...DEFAULT_SETTINGS.qbittorrent, ...(stored.qbittorrent ?? {}) },
+    ignoredStoreGames: Array.isArray(stored.ignoredStoreGames) ? stored.ignoredStoreGames : [],
     theme: { ...DEFAULT_SETTINGS.theme, ...((stored.theme as ThemeSettings | undefined) ?? {}) }
   }
 }
@@ -191,6 +197,9 @@ export function toGame(stored: StoredGame): Game {
     store: stored.store,
     storeUrl: stored.storeUrl,
     description: stored.description,
-    review: stored.review
+    review: stored.review,
+    source: stored.source,
+    storeId: stored.storeId,
+    installPath: stored.installPath
   }
 }

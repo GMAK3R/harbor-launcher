@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, FolderOpen, Gamepad2, Globe2, Pencil, Play, Plus, Trash2 } from 'lucide-react'
+import {
+  ExternalLink,
+  FolderOpen,
+  Gamepad2,
+  Globe2,
+  Loader2,
+  Pencil,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2
+} from 'lucide-react'
 import type { Game } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
@@ -18,6 +29,7 @@ export default function LibraryTab({ notify }: Props) {
   const [storeDialogOpen, setStoreDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Game | null>(null)
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
+  const [scanning, setScanning] = useState(false)
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -49,6 +61,31 @@ export default function LibraryTab({ notify }: Props) {
     }
   }
 
+  const scanStores = async (): Promise<void> => {
+    setScanning(true)
+    try {
+      const summary = await window.api.games.scanStores()
+      setGames(summary.games)
+      const found = summary.steam + summary.epic
+      const stores = [summary.steam > 0 ? 'Steam' : null, summary.epic > 0 ? 'Epic' : null]
+        .filter(Boolean)
+        .join(' and ')
+      if (summary.added > 0) {
+        notify(
+          `Added ${summary.added} game${summary.added === 1 ? '' : 's'} from ${stores || 'your stores'} (${found} found).`
+        )
+      } else if (found === 0) {
+        notify(summary.errors[0] ?? 'No Steam or Epic games were found on this PC.')
+      } else {
+        notify(`All ${found} installed store games are already in your library.`)
+      }
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setScanning(false)
+    }
+  }
+
   const openStore = async (game: Game): Promise<void> => {
     try {
       await window.api.games.openStore(game.id)
@@ -74,9 +111,11 @@ export default function LibraryTab({ notify }: Props) {
     notify(`Added ${game.name}${game.store ? ` from ${game.store}` : ''}.`)
   }
 
+  const canPlay = (game: Game): boolean => Boolean(game.exePath || game.storeId)
+
   const buildMenuItems = (game: Game): ContextMenuItem[] => {
     const items: ContextMenuItem[] = []
-    if (game.exePath) {
+    if (canPlay(game)) {
       items.push({ label: 'Play', icon: <Play size={15} />, onClick: () => launch(game) })
     }
     if (game.storeUrl) {
@@ -86,7 +125,7 @@ export default function LibraryTab({ notify }: Props) {
         onClick: () => openStore(game)
       })
     }
-    if (game.exePath) {
+    if (game.exePath || game.installPath) {
       items.push({
         label: 'Show in folder',
         icon: <FolderOpen size={15} />,
@@ -112,6 +151,14 @@ export default function LibraryTab({ notify }: Props) {
           <p className="page-subtitle">Installed games and store entries, one click away.</p>
         </div>
         <div className="header-actions">
+          <button className="btn btn-ghost" onClick={scanStores} disabled={scanning}>
+            {scanning ? (
+              <Loader2 className="spin" size={16} />
+            ) : (
+              <RefreshCw size={16} />
+            )}
+            {scanning ? 'Scanning…' : 'Scan Steam & Epic'}
+          </button>
           <button className="btn btn-ghost" onClick={() => setStoreDialogOpen(true)}>
             <Globe2 size={16} /> Add store link
           </button>
@@ -128,12 +175,20 @@ export default function LibraryTab({ notify }: Props) {
           </div>
           <h2>Your library is empty</h2>
           <p>
-            Add a local game executable, or paste a Steam, itch.io, GOG, or Epic store link to pull
-            in official box art, release details, and review scores.
+            Scan your installed Steam and Epic libraries, add a game executable, or paste a store
+            link to pull in official box art, release details, and review scores.
           </p>
           <div className="empty-actions">
-            <button className="btn btn-primary" onClick={addGame}>
-              <Plus size={16} /> Add your first game
+            <button className="btn btn-primary" onClick={scanStores} disabled={scanning}>
+              {scanning ? (
+                <Loader2 className="spin" size={16} />
+              ) : (
+                <RefreshCw size={16} />
+              )}
+              Scan Steam & Epic
+            </button>
+            <button className="btn btn-ghost" onClick={addGame}>
+              <Plus size={16} /> Add game
             </button>
             <button className="btn btn-ghost" onClick={() => setStoreDialogOpen(true)}>
               <Globe2 size={16} /> Add store link
@@ -147,7 +202,7 @@ export default function LibraryTab({ notify }: Props) {
               type="button"
               className={`game-card ${menu?.game.id === game.id ? 'menu-open' : ''}`}
               key={game.id}
-              onClick={() => (game.exePath ? launch(game) : openStore(game))}
+              onClick={() => (canPlay(game) ? launch(game) : openStore(game))}
               onContextMenu={(event) => {
                 event.preventDefault()
                 setMenu({ game, x: event.clientX, y: event.clientY })
@@ -165,6 +220,11 @@ export default function LibraryTab({ notify }: Props) {
               }}
               title={game.description ?? game.name}
             >
+              {game.source && game.source !== 'manual' && (
+                <span className="game-source">
+                  {game.source === 'steam' ? 'Steam' : 'Epic'}
+                </span>
+              )}
               {game.cover ? (
                 <img className="game-cover-full" src={game.cover} alt={game.name} draggable={false} />
               ) : game.icon ? (

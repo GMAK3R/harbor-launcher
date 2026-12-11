@@ -41,6 +41,7 @@
 
 ### Library
 
+- **Steam and Epic libraries:** scan installed games from every Steam library folder plus the Epic launcher, import them with official box art, and launch through the store client (`steam://rungameid/…`, `com.epicgames.launcher://…`) so updates, cloud saves, and DRM keep working. Harbor scans on launch by default; removed store entries stay hidden until you restore them in Settings.
 - Add any game executable with a native file picker; icons are pulled from the exe automatically.
 - Import official metadata — box art, description, and review score — from **Steam, itch.io, GOG, or the Epic Games Store** by searching a title or pasting a store link.
 - Full-bleed box-art cards with a Windows Explorer-style right-click menu: Play, Open store page, Show in folder, Edit game, and Remove.

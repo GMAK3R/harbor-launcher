@@ -57,6 +57,20 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     }
   }
 
+  const restoreHidden = async (): Promise<void> => {
+    try {
+      const summary = await window.api.games.restoreHidden()
+      onSaved(await window.api.settings.get())
+      notify(
+        summary.added > 0
+          ? `Restored ${summary.added} store game${summary.added === 1 ? '' : 's'}.`
+          : 'No hidden store games were found.'
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
   const test = async (): Promise<void> => {
     if (!form) return
     setTesting(true)
@@ -230,6 +244,41 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               </span>
             </span>
           </label>
+        </div>
+
+        <div className="card">
+          <h2>Game library</h2>
+          <p className="card-sub">
+            Harbor imports installed Steam and Epic games and launches them through their
+            launchers, so updates and cloud saves keep working.
+          </p>
+          <label className="checkbox-row theme-check">
+            <input
+              type="checkbox"
+              checked={form.scanStoresOnLaunch}
+              onChange={(event) =>
+                setForm({ ...form, scanStoresOnLaunch: event.target.checked })
+              }
+            />
+            <span>
+              Scan Steam and Epic libraries on launch
+              <span className="hint">
+                Newly installed games are added automatically. You can also scan from the Library
+                tab at any time.
+              </span>
+            </span>
+          </label>
+          {form.ignoredStoreGames.length > 0 && (
+            <div className="card-row">
+              <span className="hint">
+                {form.ignoredStoreGames.length} removed store game
+                {form.ignoredStoreGames.length === 1 ? ' is' : 's are'} hidden from scans.
+              </span>
+              <button className="btn btn-ghost btn-small" onClick={restoreHidden}>
+                Restore
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="card">

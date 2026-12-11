@@ -26,6 +26,8 @@ const api: HarborApi = {
     update: (id: string, input: GameUpdate) => ipcRenderer.invoke('games:update', id, input),
     chooseExecutable: (id: string) => ipcRenderer.invoke('games:chooseExecutable', id),
     applyStore: (id: string, url: string) => ipcRenderer.invoke('games:applyStore', id, url),
+    scanStores: () => ipcRenderer.invoke('games:scanStores'),
+    restoreHidden: () => ipcRenderer.invoke('games:restoreHidden'),
     searchSteam: (term: string) => ipcRenderer.invoke('games:searchSteam', term),
     launch: (id: string) => ipcRenderer.invoke('games:launch', id),
     openStore: (id: string) => ipcRenderer.invoke('games:openStore', id),
@@ -35,6 +37,7 @@ const api: HarborApi = {
   settings: {
     get: () => ipcRenderer.invoke('settings:get'),
     save: (settings: Settings) => ipcRenderer.invoke('settings:save', settings),
+    setSidebarWidth: (width: number) => ipcRenderer.invoke('settings:setSidebarWidth', width),
     dataFolder: () => ipcRenderer.invoke('settings:dataFolder'),
     openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
   },

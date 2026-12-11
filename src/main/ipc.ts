@@ -13,6 +13,7 @@ import {
   showGameInFolder
 } from './games'
 import { searchSteam } from './stores'
+import { restoreHiddenStoreGames, scanGameStores } from './store-scan'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
@@ -87,14 +88,19 @@ export function registerIpcHandlers(): void {
     applyStoreMetadataToGame(id, url)
   )
   ipcMain.handle('games:searchSteam', (_event, term: string) => searchSteam(term))
+  ipcMain.handle('games:scanStores', () => scanGameStores())
+  ipcMain.handle('games:restoreHidden', () => restoreHiddenStoreGames())
   ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
   ipcMain.handle('games:openStore', (_event, id: string) => openGameStore(id))
   ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))
-  ipcMain.handle('games:showInFolder', (_event, id: string) => {
-    showGameInFolder(id)
-  })
+  ipcMain.handle('games:showInFolder', (_event, id: string) => showGameInFolder(id))
 
   ipcMain.handle('settings:get', () => getSettings())
+  ipcMain.handle('settings:setSidebarWidth', (_event, width: number) => {
+    const settings = getSettings()
+    const next = Math.max(72, Math.min(360, Math.round(Number(width) || settings.sidebarWidth)))
+    saveSettings({ ...settings, sidebarWidth: next })
+  })
   ipcMain.handle('settings:save', (_event, settings: Settings) => {
     saveSettings(settings)
     setBrowserDarkSites(settings.darkSites)
