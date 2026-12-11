@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.26.1 — 2026-12-11
+
+- The game preview sheet now has just two actions: Visit store page on the left, and a double-size Play (or Install for owned games) button on the right in the theme accent color. Edit, Hide, and Remove were removed from the sheet and remain available in the card's right-click menu.
+
 ## v0.26.0 — 2026-12-11
 
 - Library cards now open a preview sheet instead of launching immediately. The sheet fetches store screenshots and a short description — Steam app-details for Steam games, Epic catalog featuredMedia for Epic games — and shows the store badge, review, and owned state with a theme-accented Play or Install button. Store page, Edit, Hide, and Remove sit beside it. Preview lookups are cached for an hour so reopening a game is instant.
