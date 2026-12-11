@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.13.0 — 2026-12-11
+
+- Added a Themes tab with accent colors, custom image/video wallpapers, dim/blur controls, Wallpaper Engine workshop integration with in-app video playback, and Discord theme management for Vencord, BetterDiscord, and Vesktop with experimental CSS injection into embedded Discord.
+
 ## v0.12.0 — 2026-12-11
 
 - Added a browser-style Direct downloads tracker below the torrent queue. Chromium and Save As downloads show live progress, speed, ETA, pause/resume, cancel, open file/folder, and clear finished. FDM-routed downloads remain tracked in FDM.
