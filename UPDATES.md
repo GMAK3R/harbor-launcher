@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.22.1 — 2026-12-11
+
+- Text in the launcher can no longer be highlighted or copied by accident. The body uses user-select: none, so headings, cards, sidebar labels, hints, and the rest of the chrome ignore drag-selection, while inputs, textareas, and contenteditable fields opt back in — the search bar, Steam API key, qBittorrent credentials, and editors keep selecting and pasting normally.
+
 ## v0.22.0 — 2026-12-11
 
 - Added a Library search. A small magnifier sits right after the Hidden filter chip; clicking it opens a compact field about three characters wide, and the bar grows to the right as the game name is typed (capped at 380 px) instead of opening at full size. It filters both the installed grid and the Ready to install shelf, ignores trademark symbols and punctuation when matching, and Escape or the × clears and collapses it.
