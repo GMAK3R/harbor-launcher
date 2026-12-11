@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
 
 export interface ContextMenuItem {
   label?: string
@@ -6,6 +7,7 @@ export interface ContextMenuItem {
   onClick?: () => void
   danger?: boolean
   separator?: boolean
+  checked?: boolean
 }
 
 interface Props {
@@ -82,6 +84,7 @@ export default function ContextMenu({ x, y, title, items, onClose }: Props) {
           >
             <span className="context-menu-icon">{item.icon}</span>
             <span>{item.label}</span>
+            {item.checked && <Check size={14} className="context-menu-check" />}
           </button>
         )
       )}

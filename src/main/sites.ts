@@ -62,6 +62,7 @@ export async function addSite(input: SiteInput): Promise<Site[]> {
     name,
     url,
     iconFile,
+    routeDownloadsToFdm: input.routeDownloadsToFdm === true,
     createdAt: Date.now()
   }
   writeSites([...readSites(), stored])
@@ -76,6 +77,9 @@ export async function updateSite(id: string, input: SiteInput): Promise<Site[]> 
   const url = normalizeUrl(input.url)
   site.name = input.name.trim() || new URL(url).hostname.replace(/^www\./, '')
   site.url = url
+  if (typeof input.routeDownloadsToFdm === 'boolean') {
+    site.routeDownloadsToFdm = input.routeDownloadsToFdm
+  }
 
   if (input.iconDataUrl === null) {
     removeIcon(site.iconFile)

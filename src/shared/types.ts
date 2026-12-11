@@ -4,6 +4,8 @@ export interface Site {
   url: string
   /** Data URL for the icon, resolved by the main process. */
   icon?: string
+  /** Opt-in: hand direct downloads from this site to Free Download Manager. */
+  routeDownloadsToFdm: boolean
   createdAt: number
 }
 
@@ -12,6 +14,8 @@ export interface SiteInput {
   url: string
   /** undefined = keep the existing icon, null = remove it, string = new image data URL */
   iconDataUrl?: string | null
+  /** undefined = leave the per-site FDM routing preference unchanged */
+  routeDownloadsToFdm?: boolean
 }
 
 export interface Game {
@@ -57,8 +61,6 @@ export interface Settings {
   blockAds: boolean
   /** Optional override for the Free Download Manager executable. */
   fdmPath: string
-  /** Send direct downloads from embedded sites to FDM instead of Chromium. */
-  fdmRouteDownloads: boolean
 }
 
 export interface FdmInfo {

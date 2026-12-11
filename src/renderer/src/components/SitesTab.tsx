@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import {
   ArrowLeft,
   ArrowRight,
+  Download,
   ExternalLink,
   Globe2,
   Link2,
@@ -146,12 +147,36 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     },
     { separator: true },
     {
+      label: 'Route downloads through FDM',
+      icon: <Download size={15} />,
+      checked: site.routeDownloadsToFdm === true,
+      onClick: () => {
+        void toggleFdmRouting(site)
+      }
+    },
+    { separator: true },
+    {
       label: 'Remove site…',
       icon: <Trash2 size={15} />,
       danger: true,
       onClick: () => setRemoveTarget(site)
     }
   ]
+
+  const toggleFdmRouting = async (site: Site): Promise<void> => {
+    const nextValue = site.routeDownloadsToFdm !== true
+    try {
+      const next = await window.api.sites.update(site.id, {
+        name: site.name,
+        url: site.url,
+        routeDownloadsToFdm: nextValue
+      })
+      setSites(next)
+      notify(`FDM routing ${nextValue ? 'enabled' : 'disabled'} for ${site.name}.`)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
 
   const confirmRemoveSite = async (): Promise<void> => {
     if (!removeTarget) return

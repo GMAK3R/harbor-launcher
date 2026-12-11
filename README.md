@@ -30,7 +30,7 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Switching tabs keeps the open page exactly where you left it; selecting or reopening a site loads its saved URL.
 - Embedded pages are recolored to Harbor's dark palette with Dark Reader; toggle it in Settings → Appearance.
 - Magnet links clicked inside the panel are handed straight to qBittorrent.
-- Right-click any site tile for Open, Open in default browser, Edit site (name, URL, icon), Copy link, and Remove.
+- Right-click any site tile for Open, Open in default browser, Edit site (name, URL, icon), Copy link, toggle FDM download routing, and Remove.
 
 ### Downloads
 
@@ -38,7 +38,8 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Live progress bars, download/upload speed, ETA, state, and ratio, refreshed every few seconds.
 - Pause, resume, and remove torrents — with an optional "delete files" checkbox.
 - Paste magnet links or `.torrent` URLs and send them straight to qBittorrent.
-- Direct downloads started in embedded sites are handed to Free Download Manager automatically; magnet links still go to qBittorrent.
+- Paste direct links into the Free Download Manager panel to hand them to FDM.
+- Per-site FDM routing: right-click a site to send its direct downloads to FDM (opt-in).
 - Filter by all / downloading / completed.
 
 ### Free Download Manager
@@ -49,9 +50,11 @@ Harbor can hand direct HTTP/HTTPS/FTP links to Free Download Manager. It auto-de
 fdm.exe --url <link> --silent
 ```
 
-With FDM detected and **Route browser downloads through FDM** enabled (the default in Settings), direct downloads started inside embedded sites are cancelled in Chromium and sent to FDM. Magnet links are untouched: they still go to qBittorrent and remain tracked in Downloads.
+The FDM panel in Downloads sends links manually. You can also opt in per site: right-click a site and check **Route downloads through FDM**. Direct downloads started on that site are then cancelled in Chromium and handed to FDM. This is off by default — enable it only for sites whose downloads work with a URL-only handoff. Magnet links are never routed here; they still go to qBittorrent and remain tracked in Downloads.
 
-FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Downloads that depend on site cookies may fail because FDM receives only the URL; turn the routing option off for those.
+When the per-site option is off, embedded-site downloads are saved normally to your Downloads folder; duplicate names get a numbered suffix.
+
+FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Downloads that depend on site cookies may fail because FDM receives only the URL; leave the per-site option off for those.
 
 ### Ad blocking
 

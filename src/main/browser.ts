@@ -1,7 +1,7 @@
-import { BrowserWindow, WebContentsView, shell } from 'electron'
+import { BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
 import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
-import { getSettings } from './store'
+import { getSettings, readSites } from './store'
 import { addTorrents } from './qbittorrent'
 
 let session: { view: WebContentsView; win: BrowserWindow } | null = null
@@ -9,6 +9,7 @@ let attached = false
 let visible = false
 let bounds: Rect = { x: 0, y: 0, width: 0, height: 0 }
 let lastMagnet: { url: string; at: number } | null = null
+let activeSiteId: string | null = null
 
 function currentState(): BrowserState | null {
   if (!session) return null
@@ -109,10 +110,33 @@ function detachView(): void {
   attached = false
 }
 
+function findSiteIdForUrl(url: string): string | null {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/^www\./, '')
+    const site = readSites().find((entry) => {
+      try {
+        const siteHost = new URL(entry.url).hostname.toLowerCase().replace(/^www\./, '')
+        return (
+          siteHost === host ||
+          host.endsWith(`.${siteHost}`) ||
+          siteHost.endsWith(`.${host}`)
+        )
+      } catch {
+        return false
+      }
+    })
+    return site?.id ?? null
+  } catch {
+    return null
+  }
+}
+
 export function openSite(win: BrowserWindow, url: string): void {
   if (!/^https?:\/\//i.test(url)) {
     throw new Error('Only http and https URLs can be opened here.')
   }
+
+  activeSiteId = findSiteIdForUrl(url)
 
   if (!session || session.win !== win) {
     detachView()
@@ -143,6 +167,7 @@ export function openSite(win: BrowserWindow, url: string): void {
 }
 
 export function closeBrowser(): void {
+  activeSiteId = null
   if (!session) return
   const { view, win } = session
   session = null
@@ -189,6 +214,16 @@ export function setBrowserVisible(value: boolean): void {
 
 export function getBrowserState(): BrowserState | null {
   return currentState()
+}
+
+export function isEmbeddedBrowserContents(contents: WebContents): boolean {
+  return Boolean(session && session.view.webContents.id === contents.id)
+}
+
+export function getActiveSiteFdmRouting(): boolean {
+  if (!session || !activeSiteId) return false
+  const site = readSites().find((entry) => entry.id === activeSiteId)
+  return site?.routeDownloadsToFdm === true
 }
 
 export function browserBack(): void {

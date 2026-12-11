@@ -799,11 +799,6 @@ input:focus-visible {
   margin-bottom: 0;
 }
 
-.fdm-route-check {
-  margin-top: 4px;
-  margin-bottom: 14px;
-}
-
 .conn-chip {
   display: inline-flex;
   align-items: center;
@@ -1568,6 +1563,12 @@ input[type='range'] {
 
 .context-menu-item.danger .context-menu-icon {
   color: var(--danger);
+}
+
+.context-menu-check {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--accent);
 }
 
 .context-menu-separator {

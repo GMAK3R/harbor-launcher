@@ -9,6 +9,7 @@ export interface StoredSite {
   name: string
   url: string
   iconFile?: string
+  routeDownloadsToFdm?: boolean
   createdAt: number
 }
 
@@ -30,8 +31,7 @@ export const DEFAULT_SETTINGS: Settings = {
   iconSize: 64,
   darkSites: true,
   blockAds: true,
-  fdmPath: '',
-  fdmRouteDownloads: true
+  fdmPath: ''
 }
 
 function ensureDir(dir: string): string {
@@ -156,7 +156,8 @@ export function toSite(stored: StoredSite): Site {
     name: stored.name,
     url: stored.url,
     createdAt: stored.createdAt,
-    icon: iconDataUrl(stored.iconFile)
+    icon: iconDataUrl(stored.iconFile),
+    routeDownloadsToFdm: stored.routeDownloadsToFdm === true
   }
 }
 

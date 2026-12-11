@@ -1,24 +1,54 @@
-import { session, type BrowserWindow } from 'electron'
-import { getSettings } from './store'
+import { app, BrowserWindow, session } from 'electron'
+import { existsSync } from 'fs'
+import { basename, extname, join } from 'path'
+import { getActiveSiteFdmRouting, isEmbeddedBrowserContents } from './browser'
 import { addFdmDownloads, getFdmPath } from './fdm'
 
+function uniqueDownloadPath(filename: string): string {
+  const directory = app.getPath('downloads')
+  const safeName = basename(filename) || 'download'
+  let candidate = join(directory, safeName)
+  if (!existsSync(candidate)) return candidate
+
+  const extension = extname(safeName)
+  const base = safeName.slice(0, safeName.length - extension.length)
+  for (let index = 1; index < 1000; index += 1) {
+    candidate = join(directory, `${base} (${index})${extension}`)
+    if (!existsSync(candidate)) return candidate
+  }
+  return join(directory, `${base}-${Date.now()}${extension}`)
+}
+
 /**
- * Direct downloads started by embedded sites are cancelled in Chromium and
- * handed to Free Download Manager. Magnet links never reach this hook — they
- * are already intercepted and sent to qBittorrent by the browser view.
+ * Per-site direct-download hand-off. Only sites where the user enabled
+ * "Route downloads through FDM" are intercepted; magnets never come through
+ * here — they go to qBittorrent via the browser's magnet handler.
  */
-export function setupDownloadRouting(getWindow: () => BrowserWindow | null): void {
+export function setupDownloadRouting(): void {
   const recentlyRouted = new Map<string, number>()
 
-  session.defaultSession.on('will-download', (event, item) => {
-    const settings = getSettings()
-    if (!settings.fdmRouteDownloads) return
-    if (!getFdmPath()) return
+  session.defaultSession.on('will-download', (event, item, webContents) => {
+    if (!isEmbeddedBrowserContents(webContents)) return
 
     const url = item.getURL()
-    if (!/^(https?|ftp):\/\//i.test(url)) return
-
     const filename = item.getFilename() || url.split('/').pop() || 'download'
+    const canRoute = /^(https?|ftp):\/\//i.test(url) && getActiveSiteFdmRouting() && Boolean(getFdmPath())
+
+    if (!canRoute) {
+      // Per-site routing is off (or FDM is unavailable): keep Chromium's download
+      // and save it to the user's Downloads folder with a non-colliding name.
+      item.setSavePath(uniqueDownloadPath(filename))
+      item.once('done', (_event, state) => {
+        if (state === 'completed') {
+          BrowserWindow.getAllWindows()[0]?.webContents.send(
+            'app:notify',
+            `Saved ${filename} to Downloads.`
+          )
+        }
+      })
+      return
+    }
+
     event.preventDefault()
 
     const now = Date.now()
@@ -30,11 +60,17 @@ export function setupDownloadRouting(getWindow: () => BrowserWindow | null): voi
 
     void addFdmDownloads([url])
       .then(() => {
-        getWindow()?.webContents.send('app:notify', `Sent to Free Download Manager: ${filename}`)
+        BrowserWindow.getAllWindows()[0]?.webContents.send(
+          'app:notify',
+          `Sent to Free Download Manager: ${filename}`
+        )
       })
       .catch((error) => {
         const message = error instanceof Error ? error.message : 'Unknown error'
-        getWindow()?.webContents.send('app:notify', `Could not send download to FDM: ${message}`)
+        BrowserWindow.getAllWindows()[0]?.webContents.send(
+          'app:notify',
+          `Could not send download to FDM: ${message}`
+        )
       })
   })
 }
