@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.22.0 — 2026-12-11
+
+- Added a Library search. A small magnifier sits right after the Hidden filter chip; clicking it opens a compact field about three characters wide, and the bar grows to the right as the game name is typed (capped at 380 px) instead of opening at full size. It filters both the installed grid and the Ready to install shelf, ignores trademark symbols and punctuation when matching, and Escape or the × clears and collapses it.
+
 ## v0.21.3 — 2026-12-11
 
 - The Steam Web API key is now masked with the usual password dots while typing or pasting. The field uses a password input with autocomplete off, so the key isn't shoulder-surfable, and it still saves and scans exactly as before.
