@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.26.0 — 2026-12-11
+
+- Library cards now open a preview sheet instead of launching immediately. The sheet fetches store screenshots and a short description — Steam app-details for Steam games, Epic catalog featuredMedia for Epic games — and shows the store badge, review, and owned state with a theme-accented Play or Install button. Store page, Edit, Hide, and Remove sit beside it. Preview lookups are cached for an hour so reopening a game is instant.
+
 ## v0.25.4 — 2026-12-11
 
 - The Library now remembers what you were viewing. Its store filter (All/Steam/Epic/Exe/Hidden) and search text survive switching to Settings and back, and are saved in settings so they come back after closing and relaunching Harbor.
