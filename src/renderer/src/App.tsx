@@ -90,6 +90,16 @@ export default function App() {
     if (tab !== 'sites') window.api.browser.setVisible(false)
   }, [tab])
 
+  const handleSidebarWidthChange = useCallback(
+    (width: number) => {
+      if (!settings || settings.sidebarWidth === width) return
+      const next = { ...settings, sidebarWidth: width }
+      setSettings(next)
+      void window.api.settings.save(next)
+    },
+    [settings]
+  )
+
   const accentStyle = theme
     ? ({
         '--accent': theme.accent,
@@ -136,7 +146,14 @@ export default function App() {
         </div>
       )}
 
-      <Sidebar tab={tab} onChange={setTab} snapshot={snapshot} version={version} />
+      <Sidebar
+        tab={tab}
+        onChange={setTab}
+        snapshot={snapshot}
+        version={version}
+        width={settings?.sidebarWidth ?? 228}
+        onWidthChange={handleSidebarWidthChange}
+      />
 
       <main className="content">
         {tab === 'sites' && (

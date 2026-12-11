@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   darkSites: true,
   blockAds: true,
   fdmPath: '',
+  sidebarWidth: 228,
   theme: DEFAULT_THEME
 }
 

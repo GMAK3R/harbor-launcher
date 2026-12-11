@@ -124,6 +124,7 @@ input:focus-visible {
 /* ---------- Sidebar ---------- */
 
 .sidebar {
+  position: relative;
   width: var(--sidebar-width);
   flex-shrink: 0;
   display: flex;
@@ -131,6 +132,99 @@ input:focus-visible {
   padding: 20px 14px 16px;
   background: linear-gradient(180deg, #0d141d, #0a0f15);
   border-right: 1px solid var(--border);
+  transition: width 0.16s ease;
+}
+
+.resizing-sidebar {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.resizing-sidebar * {
+  cursor: col-resize !important;
+}
+
+.resizing-sidebar .sidebar {
+  transition: none;
+}
+
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 5;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: transparent;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.sidebar-resizer:hover::after,
+.resizing-sidebar .sidebar-resizer::after {
+  background: var(--accent);
+  opacity: 0.65;
+}
+
+.sidebar.collapsed {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.sidebar.collapsed .brand {
+  justify-content: center;
+  padding: 2px 0 24px;
+}
+
+.sidebar.collapsed .brand-name {
+  display: none;
+}
+
+.sidebar.collapsed .nav-item {
+  justify-content: center;
+  padding: 11px 0;
+}
+
+.sidebar.collapsed .nav-label {
+  display: none;
+}
+
+.sidebar.collapsed .nav-badge {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  width: 7px;
+  height: 7px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 0;
+  line-height: 0;
+}
+
+.sidebar.collapsed .sidebar-footer {
+  align-items: center;
+  padding: 12px 0 2px;
+}
+
+.sidebar.collapsed .status-line {
+  justify-content: center;
+}
+
+.sidebar.collapsed .status-label,
+.sidebar.collapsed .sidebar-version {
+  display: none;
 }
 
 .brand {
@@ -161,6 +255,7 @@ input:focus-visible {
 }
 
 .nav-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;

@@ -122,6 +122,7 @@ export interface Settings {
   blockAds: boolean
   /** Optional override for the Free Download Manager executable. */
   fdmPath: string
+  sidebarWidth: number
   theme: ThemeSettings
 }
 

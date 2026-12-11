@@ -34,6 +34,11 @@
 
 ## Features
 
+### Workspace
+
+- Drag the sidebar edge to widen or narrow it. Pull it below ~150 px and it snaps into an icon-only rail; drag back out to restore the labels.
+- The chosen width is remembered between launches, and double-clicking the drag handle toggles collapse.
+
 ### Library
 
 - Add any game executable with a native file picker; icons are pulled from the exe automatically.
