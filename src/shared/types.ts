@@ -52,6 +52,67 @@ export interface QbConnectionSettings {
   password: string
 }
 
+export type ThemeBackgroundKind = 'none' | 'image' | 'video'
+
+export interface ThemeSettings {
+  accent: string
+  backgroundPath: string
+  backgroundKind: ThemeBackgroundKind
+  backgroundName: string
+  backgroundSource: string
+  dim: number
+  blur: number
+  discordThemePath: string
+  applyDiscordTheme: boolean
+}
+
+export interface ThemeState extends ThemeSettings {
+  backgroundUrl: string | null
+}
+
+export interface ThemeUpdate {
+  accent?: string
+  dim?: number
+  blur?: number
+  applyDiscordTheme?: boolean
+}
+
+export interface WallpaperEngineItem {
+  id: string
+  title: string
+  type: string
+  supported: boolean
+  previewUrl: string | null
+  mediaUrl: string | null
+  mediaPath: string | null
+  projectPath: string
+  folder: string
+}
+
+export interface WallpaperEngineInfo {
+  installed: boolean
+  enginePath: string | null
+  wallpapers: WallpaperEngineItem[]
+}
+
+export interface DiscordThemeFolder {
+  source: string
+  path: string
+  exists: boolean
+  rootExists: boolean
+}
+
+export interface DiscordThemeItem {
+  name: string
+  path: string
+  source: string
+}
+
+export interface DiscordThemeInfo {
+  folders: DiscordThemeFolder[]
+  themes: DiscordThemeItem[]
+}
+
 export interface Settings {
   qbittorrent: QbConnectionSettings
   iconSize: number
@@ -61,6 +122,7 @@ export interface Settings {
   blockAds: boolean
   /** Optional override for the Free Download Manager executable. */
   fdmPath: string
+  theme: ThemeSettings
 }
 
 export interface FdmInfo {
@@ -163,6 +225,21 @@ export interface HarborApi {
     chooseExecutable: () => Promise<string | null>
     add: (links: string[]) => Promise<void>
     open: () => Promise<void>
+  }
+  themes: {
+    get: () => Promise<ThemeState>
+    update: (patch: ThemeUpdate) => Promise<ThemeState>
+    chooseBackground: () => Promise<ThemeState | null>
+    clearBackground: () => Promise<ThemeState>
+    wallpaperEngine: (force?: boolean) => Promise<WallpaperEngineInfo>
+    applyWallpaper: (projectPath: string) => Promise<ThemeState>
+    openWallpaperEngine: () => Promise<void>
+    showWallpaper: (projectPath: string) => Promise<void>
+    discordInfo: () => Promise<DiscordThemeInfo>
+    importDiscordTheme: () => Promise<DiscordThemeInfo | null>
+    openDiscordFolder: (source: string) => Promise<void>
+    selectDiscordTheme: (path: string | null, apply: boolean) => Promise<ThemeState>
+    onChanged: (callback: (theme: ThemeState) => void) => () => void
   }
   downloads: {
     list: () => Promise<DirectDownload[]>

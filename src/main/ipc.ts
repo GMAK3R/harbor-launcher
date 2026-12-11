@@ -17,6 +17,20 @@ import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
+  getThemeState,
+  updateTheme,
+  chooseThemeBackground,
+  clearThemeBackground,
+  getWallpaperEngine,
+  applyWallpaperEngine,
+  openWallpaperEngine,
+  showWallpaperProject,
+  getDiscordThemeInfo,
+  importDiscordTheme,
+  openDiscordThemeFolder,
+  selectDiscordTheme
+} from './themes'
+import {
   listDirectDownloads,
   pauseDirectDownload,
   resumeDirectDownload,
@@ -47,7 +61,14 @@ import {
   browserOpenExternal,
   setBrowserDarkSites
 } from './browser'
-import type { GameUpdate, QbConnectionSettings, Rect, Settings, SiteInput } from '../shared/types'
+import type {
+  GameUpdate,
+  QbConnectionSettings,
+  Rect,
+  Settings,
+  SiteInput,
+  ThemeUpdate
+} from '../shared/types'
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('sites:list', () => listSites())
@@ -86,6 +107,33 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle('fdm:add', (_event, links: string[]) => addFdmDownloads(links))
   ipcMain.handle('fdm:open', () => openFdm())
+
+  ipcMain.handle('themes:get', () => getThemeState())
+  ipcMain.handle('themes:update', (_event, patch: ThemeUpdate) => updateTheme(patch))
+  ipcMain.handle('themes:chooseBackground', (event) =>
+    chooseThemeBackground(BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle('themes:clearBackground', () => clearThemeBackground())
+  ipcMain.handle('themes:wallpaperEngine', (_event, force?: boolean) =>
+    getWallpaperEngine(Boolean(force))
+  )
+  ipcMain.handle('themes:applyWallpaper', (_event, projectPath: string) =>
+    applyWallpaperEngine(projectPath)
+  )
+  ipcMain.handle('themes:openWallpaperEngine', () => openWallpaperEngine())
+  ipcMain.handle('themes:showWallpaper', (_event, projectPath: string) => {
+    showWallpaperProject(projectPath)
+  })
+  ipcMain.handle('themes:discordInfo', () => getDiscordThemeInfo())
+  ipcMain.handle('themes:importDiscordTheme', (event) =>
+    importDiscordTheme(BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle('themes:openDiscordFolder', (_event, source: string) =>
+    openDiscordThemeFolder(source)
+  )
+  ipcMain.handle('themes:selectDiscordTheme', (_event, path: string | null, apply: boolean) =>
+    selectDiscordTheme(path, apply)
+  )
 
   ipcMain.handle('downloads:list', () => listDirectDownloads())
   ipcMain.handle('downloads:pause', (_event, id: string) => pauseDirectDownload(id))

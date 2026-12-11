@@ -7,7 +7,9 @@ import type {
   QbConnectionSettings,
   Rect,
   Settings,
-  SiteInput
+  SiteInput,
+  ThemeState,
+  ThemeUpdate
 } from '../shared/types'
 
 const api: HarborApi = {
@@ -41,6 +43,31 @@ const api: HarborApi = {
     chooseExecutable: () => ipcRenderer.invoke('fdm:chooseExecutable'),
     add: (links: string[]) => ipcRenderer.invoke('fdm:add', links),
     open: () => ipcRenderer.invoke('fdm:open')
+  },
+  themes: {
+    get: () => ipcRenderer.invoke('themes:get'),
+    update: (patch: ThemeUpdate) => ipcRenderer.invoke('themes:update', patch),
+    chooseBackground: () => ipcRenderer.invoke('themes:chooseBackground'),
+    clearBackground: () => ipcRenderer.invoke('themes:clearBackground'),
+    wallpaperEngine: (force = false) => ipcRenderer.invoke('themes:wallpaperEngine', force),
+    applyWallpaper: (projectPath: string) =>
+      ipcRenderer.invoke('themes:applyWallpaper', projectPath),
+    openWallpaperEngine: () => ipcRenderer.invoke('themes:openWallpaperEngine'),
+    showWallpaper: (projectPath: string) =>
+      ipcRenderer.invoke('themes:showWallpaper', projectPath),
+    discordInfo: () => ipcRenderer.invoke('themes:discordInfo'),
+    importDiscordTheme: () => ipcRenderer.invoke('themes:importDiscordTheme'),
+    openDiscordFolder: (source: string) =>
+      ipcRenderer.invoke('themes:openDiscordFolder', source),
+    selectDiscordTheme: (path: string | null, apply: boolean) =>
+      ipcRenderer.invoke('themes:selectDiscordTheme', path, apply),
+    onChanged: (callback: (theme: ThemeState) => void) => {
+      const listener = (_event: IpcRendererEvent, theme: ThemeState): void => callback(theme)
+      ipcRenderer.on('themes:changed', listener)
+      return () => {
+        ipcRenderer.removeListener('themes:changed', listener)
+      }
+    }
   },
   downloads: {
     list: () => ipcRenderer.invoke('downloads:list'),

@@ -1,4 +1,5 @@
 import { BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
+import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
 import { getSettings, readSites } from './store'
@@ -10,6 +11,7 @@ let visible = false
 let bounds: Rect = { x: 0, y: 0, width: 0, height: 0 }
 let lastMagnet: { url: string; at: number } | null = null
 let activeSiteId: string | null = null
+let discordCssKey: string | null = null
 
 function currentState(): BrowserState | null {
   if (!session) return null
@@ -47,6 +49,44 @@ async function handleMagnet(win: BrowserWindow, url: string): Promise<void> {
   }
 }
 
+function isDiscordUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return host === 'discord.com' || host.endsWith('.discord.com') || host === 'discordapp.com'
+  } catch {
+    return false
+  }
+}
+
+async function applyDiscordThemeToView(): Promise<void> {
+  if (!session) return
+  const wc = session.view.webContents
+
+  if (discordCssKey) {
+    try {
+      await wc.removeInsertedCSS(discordCssKey)
+    } catch {
+      // Navigation may already have discarded the stylesheet.
+    }
+    discordCssKey = null
+  }
+
+  const theme = getSettings().theme
+  if (!theme.applyDiscordTheme || !theme.discordThemePath) return
+  if (!existsSync(theme.discordThemePath) || !isDiscordUrl(wc.getURL())) return
+
+  try {
+    const css = readFileSync(theme.discordThemePath, 'utf8')
+    discordCssKey = await wc.insertCSS(css, { cssOrigin: 'user' })
+  } catch (error) {
+    console.error('Harbor could not apply the selected Discord theme:', error)
+  }
+}
+
+export function refreshDiscordTheme(): void {
+  void applyDiscordThemeToView()
+}
+
 function interceptMagnet(win: BrowserWindow, url: string): void {
   const now = Date.now()
   if (lastMagnet && lastMagnet.url === url && now - lastMagnet.at < 2000) return
@@ -60,7 +100,13 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
   wc.on('did-start-loading', pushState)
   wc.on('did-stop-loading', pushState)
   wc.on('did-navigate', pushState)
-  wc.on('did-navigate-in-page', pushState)
+  wc.on('did-navigate-in-page', () => {
+    pushState()
+    void applyDiscordThemeToView()
+  })
+  wc.on('did-finish-load', () => {
+    void applyDiscordThemeToView()
+  })
   wc.on('page-title-updated', pushState)
   wc.on('did-fail-load', (_event, _code, _description, validatedURL) => {
     if (validatedURL.startsWith('magnet:')) interceptMagnet(win, validatedURL)
@@ -168,6 +214,7 @@ export function openSite(win: BrowserWindow, url: string): void {
 
 export function closeBrowser(): void {
   activeSiteId = null
+  discordCssKey = null
   if (!session) return
   const { view, win } = session
   session = null

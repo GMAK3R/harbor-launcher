@@ -4,6 +4,7 @@ import { registerIpcHandlers } from './ipc'
 import { closeBrowser } from './browser'
 import { setupAdBlocker } from './adblock'
 import { setupDownloadRouting } from './downloads'
+import { startMediaServer } from './media'
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -39,9 +40,12 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   nativeTheme.themeSource = 'dark'
   Menu.setApplicationMenu(null)
+  await startMediaServer().catch((error) =>
+    console.error('Harbor media server could not start:', error)
+  )
   registerIpcHandlers()
   createWindow()
   setupDownloadRouting()

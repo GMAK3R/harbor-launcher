@@ -1,10 +1,33 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties } from 'react'
 import Sidebar, { type Tab } from './components/Sidebar'
 import SitesTab from './components/SitesTab'
 import LibraryTab from './components/LibraryTab'
+import ThemesTab from './components/ThemesTab'
 import DownloadsTab from './components/DownloadsTab'
 import SettingsTab from './components/SettingsTab'
-import type { QbSnapshot, Settings } from '@shared/types'
+import type { QbSnapshot, Settings, ThemeState } from '@shared/types'
+
+function hexToRgba(hex: string, alpha: number): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!match) return `rgba(45, 212, 191, ${alpha})`
+  const value = Number.parseInt(match[1], 16)
+  const r = (value >> 16) & 255
+  const g = (value >> 8) & 255
+  const b = value & 255
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`
+}
+
+function lightenHex(hex: string, amount: number): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex)
+  if (!match) return '#38bdf8'
+  const value = Number.parseInt(match[1], 16)
+  const mix = (channel: number): number =>
+    Math.round(channel + (255 - channel) * amount)
+  const r = mix((value >> 16) & 255)
+  const g = mix((value >> 8) & 255)
+  const b = mix(value & 255)
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+}
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('sites')
@@ -12,6 +35,7 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<QbSnapshot | null>(null)
   const [version, setVersion] = useState('0.1.0')
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null)
+  const [theme, setTheme] = useState<ThemeState | null>(null)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
 
   const notify = useCallback((message: string) => {
@@ -29,6 +53,20 @@ export default function App() {
     window.api.app.version().then(setVersion)
     return window.api.app.onNotify(notify)
   }, [notify])
+
+  const applyTheme = useCallback((next: ThemeState) => {
+    setTheme(next)
+    setSettings((previous) => {
+      if (!previous) return previous
+      const { backgroundUrl: _backgroundUrl, ...themeSettings } = next
+      return { ...previous, theme: themeSettings }
+    })
+  }, [])
+
+  useEffect(() => {
+    window.api.themes.get().then(applyTheme)
+    return window.api.themes.onChanged(applyTheme)
+  }, [applyTheme])
 
   useEffect(() => {
     let alive = true
@@ -52,8 +90,41 @@ export default function App() {
     if (tab !== 'sites') window.api.browser.setVisible(false)
   }, [tab])
 
+  const accentStyle = theme
+    ? ({
+        '--accent': theme.accent,
+        '--accent-soft': hexToRgba(theme.accent, 0.12),
+        '--accent-2': lightenHex(theme.accent, 0.35)
+      } as CSSProperties)
+    : undefined
+
   return (
-    <div className="app">
+    <div className={`app ${theme?.backgroundUrl ? 'with-wallpaper' : ''}`} style={accentStyle}>
+      {theme?.backgroundUrl && (
+        <div className="wallpaper-layer" aria-hidden="true">
+          {theme.backgroundKind === 'video' ? (
+            <video
+              key={theme.backgroundUrl}
+              className="wallpaper-media"
+              src={theme.backgroundUrl}
+              autoPlay
+              muted
+              loop
+              playsInline
+              style={{ filter: `blur(${theme.blur}px)` }}
+            />
+          ) : (
+            <img
+              className="wallpaper-media"
+              src={theme.backgroundUrl}
+              alt=""
+              style={{ filter: `blur(${theme.blur}px)` }}
+            />
+          )}
+          <div className="wallpaper-dim" style={{ opacity: theme.dim / 100 }} />
+        </div>
+      )}
+
       <Sidebar tab={tab} onChange={setTab} snapshot={snapshot} version={version} />
 
       <main className="content">
@@ -66,6 +137,7 @@ export default function App() {
           />
         )}
         {tab === 'library' && <LibraryTab notify={notify} />}
+        {tab === 'themes' && <ThemesTab theme={theme} notify={notify} />}
         {tab === 'downloads' && (
           <DownloadsTab
             snapshot={snapshot}

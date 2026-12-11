@@ -1,8 +1,16 @@
-import { Download, Gamepad2, Globe2, Settings as SettingsIcon, Waves, type LucideIcon } from 'lucide-react'
+import {
+  Download,
+  Gamepad2,
+  Globe2,
+  Palette,
+  Settings as SettingsIcon,
+  Waves,
+  type LucideIcon
+} from 'lucide-react'
 import type { QbSnapshot } from '@shared/types'
 import { isDownloading } from '../lib/torrents'
 
-export type Tab = 'sites' | 'library' | 'downloads' | 'settings'
+export type Tab = 'sites' | 'library' | 'themes' | 'downloads' | 'settings'
 
 interface NavItem {
   id: Tab
@@ -13,6 +21,7 @@ interface NavItem {
 const items: NavItem[] = [
   { id: 'sites', label: 'Sites', icon: Globe2 },
   { id: 'library', label: 'Library', icon: Gamepad2 },
+  { id: 'themes', label: 'Themes', icon: Palette },
   { id: 'downloads', label: 'Downloads', icon: Download },
   { id: 'settings', label: 'Settings', icon: SettingsIcon }
 ]

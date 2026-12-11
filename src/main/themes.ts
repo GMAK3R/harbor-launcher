@@ -1,0 +1,444 @@
+import { app, BrowserWindow, dialog, shell, type OpenDialogOptions } from 'electron'
+import { spawn } from 'child_process'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync
+} from 'fs'
+import { basename, dirname, extname, join, normalize, resolve, sep } from 'path'
+import type {
+  DiscordThemeFolder,
+  DiscordThemeInfo,
+  DiscordThemeItem,
+  ThemeSettings,
+  ThemeState,
+  ThemeUpdate,
+  WallpaperEngineInfo,
+  WallpaperEngineItem
+} from '../shared/types'
+import { getSettings, saveSettings } from './store'
+import { registerMediaFile } from './media'
+import { refreshDiscordTheme } from './browser'
+
+const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'])
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.webm', '.ogv', '.ogg', '.mov'])
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.round(value)))
+}
+
+function normaliseAccent(value: string): string | null {
+  return /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null
+}
+
+function uniqueFilePath(directory: string, filename: string): string {
+  let candidate = join(directory, filename)
+  if (!existsSync(candidate)) return candidate
+  const extension = extname(filename)
+  const base = filename.slice(0, filename.length - extension.length)
+  for (let index = 1; index < 1000; index += 1) {
+    candidate = join(directory, `${base} (${index})${extension}`)
+    if (!existsSync(candidate)) return candidate
+  }
+  return join(directory, `${base}-${Date.now()}${extension}`)
+}
+
+export function getThemeState(): ThemeState {
+  const theme = getSettings().theme
+  const backgroundUrl =
+    theme.backgroundPath && existsSync(theme.backgroundPath)
+      ? registerMediaFile(theme.backgroundPath)
+      : null
+  return { ...theme, backgroundUrl }
+}
+
+function broadcastTheme(): ThemeState {
+  const state = getThemeState()
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('themes:changed', state)
+  }
+  return state
+}
+
+function writeTheme(theme: ThemeSettings): ThemeState {
+  const settings = getSettings()
+  saveSettings({ ...settings, theme })
+  return broadcastTheme()
+}
+
+export function updateTheme(patch: ThemeUpdate): ThemeState {
+  const theme: ThemeSettings = { ...getSettings().theme }
+  if (typeof patch.accent === 'string') {
+    const accent = normaliseAccent(patch.accent)
+    if (accent) theme.accent = accent
+  }
+  if (typeof patch.dim === 'number') theme.dim = clamp(patch.dim, 0, 90)
+  if (typeof patch.blur === 'number') theme.blur = clamp(patch.blur, 0, 30)
+  if (typeof patch.applyDiscordTheme === 'boolean') {
+    theme.applyDiscordTheme = patch.applyDiscordTheme && Boolean(theme.discordThemePath)
+  }
+  const state = writeTheme(theme)
+  refreshDiscordTheme()
+  return state
+}
+
+export async function chooseThemeBackground(win: BrowserWindow | null): Promise<ThemeState | null> {
+  const options: OpenDialogOptions = {
+    title: 'Choose a wallpaper',
+    properties: ['openFile'],
+    filters: [
+      {
+        name: 'Images and videos',
+        extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'mp4', 'm4v', 'webm', 'ogv', 'ogg', 'mov']
+      }
+    ]
+  }
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+
+  const filePath = result.filePaths[0]
+  const extension = extname(filePath).toLowerCase()
+  const kind = VIDEO_EXTENSIONS.has(extension)
+    ? 'video'
+    : IMAGE_EXTENSIONS.has(extension)
+      ? 'image'
+      : null
+  if (!kind) throw new Error('Choose an image or video file.')
+
+  const theme: ThemeSettings = {
+    ...getSettings().theme,
+    backgroundPath: filePath,
+    backgroundKind: kind,
+    backgroundName: basename(filePath),
+    backgroundSource: 'file'
+  }
+  return writeTheme(theme)
+}
+
+export function clearThemeBackground(): ThemeState {
+  return writeTheme({
+    ...getSettings().theme,
+    backgroundPath: '',
+    backgroundKind: 'none',
+    backgroundName: '',
+    backgroundSource: ''
+  })
+}
+
+function steamRoots(): string[] {
+  const roots = new Set<string>()
+  const add = (value: string): void => {
+    roots.add(normalize(value))
+  }
+
+  for (const base of [
+    process.env['ProgramFiles(x86)'],
+    process.env.ProgramFiles,
+    process.env.ProgramW6432,
+    'C:\\Program Files (x86)',
+    'C:\\Program Files'
+  ]) {
+    if (base) add(join(base, 'Steam'))
+  }
+
+  for (const root of [...roots]) {
+    const vdf = join(root, 'steamapps', 'libraryfolders.vdf')
+    if (!existsSync(vdf)) continue
+    try {
+      const text = readFileSync(vdf, 'utf8')
+      for (const match of text.matchAll(/"path"\s+"((?:\\.|[^"])*)"/g)) {
+        add(match[1].replace(/\\\\/g, '\\'))
+      }
+    } catch {
+      // Ignore malformed Steam library files.
+    }
+  }
+
+  return [...roots].filter((root) => existsSync(root))
+}
+
+interface WallpaperProject {
+  title?: string
+  type?: string
+  file?: string
+  preview?: string
+}
+
+let wallpaperCache: { at: number; info: WallpaperEngineInfo } | null = null
+
+export function getWallpaperEngine(force = false): WallpaperEngineInfo {
+  if (!force && wallpaperCache && Date.now() - wallpaperCache.at < 60000) {
+    return wallpaperCache.info
+  }
+
+  let enginePath: string | null = null
+  const wallpapers: WallpaperEngineItem[] = []
+
+  for (const root of steamRoots()) {
+    if (!enginePath) {
+      for (const executable of ['wallpaper64.exe', 'wallpaper32.exe']) {
+        const candidate = join(root, 'steamapps', 'common', 'wallpaper_engine', executable)
+        if (existsSync(candidate)) {
+          enginePath = candidate
+          break
+        }
+      }
+    }
+
+    const workshop = join(root, 'steamapps', 'workshop', 'content', '431960')
+    if (!existsSync(workshop)) continue
+
+    let entries
+    try {
+      entries = readdirSync(workshop, { withFileTypes: true })
+    } catch {
+      continue
+    }
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue
+      const projectPath = join(workshop, entry.name, 'project.json')
+      if (!existsSync(projectPath)) continue
+
+      let project: WallpaperProject
+      try {
+        project = JSON.parse(readFileSync(projectPath, 'utf8')) as WallpaperProject
+      } catch {
+        continue
+      }
+
+      const folder = dirname(projectPath)
+      const type = String(project.type ?? 'unknown').toLowerCase()
+      const file = typeof project.file === 'string' ? join(folder, project.file) : ''
+      const video =
+        type === 'video' &&
+        Boolean(file) &&
+        existsSync(file) &&
+        VIDEO_EXTENSIONS.has(extname(file).toLowerCase())
+
+      const previewCandidates = [
+        project.preview ? join(folder, project.preview) : '',
+        join(folder, 'preview.jpg'),
+        join(folder, 'preview.gif'),
+        join(folder, 'preview.png'),
+        join(folder, 'preview.webp')
+      ].filter(Boolean)
+      const preview = previewCandidates.find((candidate) => existsSync(candidate))
+
+      wallpapers.push({
+        id: entry.name,
+        title: project.title?.trim() || entry.name,
+        type: type === 'unknown' ? 'other' : type,
+        supported: video,
+        previewUrl: preview ? registerMediaFile(preview) : null,
+        mediaUrl: video ? registerMediaFile(file) : null,
+        mediaPath: video ? file : null,
+        projectPath,
+        folder
+      })
+    }
+  }
+
+  wallpapers.sort((a, b) => a.title.localeCompare(b.title))
+  const info: WallpaperEngineInfo = {
+    installed: Boolean(enginePath),
+    enginePath,
+    wallpapers
+  }
+  wallpaperCache = { at: Date.now(), info }
+  return info
+}
+
+export function applyWallpaperEngine(projectPath: string): ThemeState {
+  let info = getWallpaperEngine(false)
+  let item = info.wallpapers.find(
+    (wallpaper) => resolve(wallpaper.projectPath) === resolve(projectPath)
+  )
+  if (!item) {
+    info = getWallpaperEngine(true)
+    item = info.wallpapers.find(
+      (wallpaper) => resolve(wallpaper.projectPath) === resolve(projectPath)
+    )
+  }
+  if (!item) throw new Error('Wallpaper not found in the Wallpaper Engine library.')
+  if (!item.supported || !item.mediaUrl) {
+    throw new Error(
+      'This wallpaper type cannot be rendered inside Harbor. Use Open Wallpaper Engine instead.'
+    )
+  }
+
+  let project: WallpaperProject
+  try {
+    project = JSON.parse(readFileSync(item.projectPath, 'utf8')) as WallpaperProject
+  } catch {
+    throw new Error('Could not read that Wallpaper Engine project.')
+  }
+  if (!project.file) throw new Error('That project has no wallpaper file.')
+
+  const filePath = join(item.folder, project.file)
+  if (!existsSync(filePath)) throw new Error('The wallpaper video file is missing.')
+
+  return writeTheme({
+    ...getSettings().theme,
+    backgroundPath: filePath,
+    backgroundKind: 'video',
+    backgroundName: item.title,
+    backgroundSource: 'Wallpaper Engine'
+  })
+}
+
+export async function openWallpaperEngine(): Promise<void> {
+  const info = getWallpaperEngine(false)
+  if (!info.enginePath) {
+    await shell.openExternal('steam://rungameid/431960')
+    return
+  }
+  await new Promise<void>((resolvePromise, reject) => {
+    const child = spawn(info.enginePath as string, [], { detached: true, stdio: 'ignore' })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolvePromise()
+    })
+  })
+}
+
+export function showWallpaperProject(projectPath: string): void {
+  const info = getWallpaperEngine(false)
+  const item = info.wallpapers.find(
+    (wallpaper) => resolve(wallpaper.projectPath) === resolve(projectPath)
+  )
+  if (!item) throw new Error('Wallpaper not found.')
+  shell.showItemInFolder(item.projectPath)
+}
+
+interface DiscordCandidate {
+  source: string
+  root: string
+  themes: string
+}
+
+function discordCandidates(): DiscordCandidate[] {
+  const appData = app.getPath('appData')
+  return [
+    {
+      source: 'Vencord',
+      root: join(appData, 'Vencord'),
+      themes: join(appData, 'Vencord', 'themes')
+    },
+    {
+      source: 'BetterDiscord',
+      root: join(appData, 'BetterDiscord'),
+      themes: join(appData, 'BetterDiscord', 'themes')
+    },
+    {
+      source: 'Vesktop',
+      root: join(appData, 'vesktop'),
+      themes: join(appData, 'vesktop', 'themes')
+    }
+  ]
+}
+
+export function getDiscordThemeInfo(): DiscordThemeInfo {
+  const folders: DiscordThemeFolder[] = []
+  const themes: DiscordThemeItem[] = []
+
+  for (const candidate of discordCandidates()) {
+    const rootExists = existsSync(candidate.root)
+    const exists = existsSync(candidate.themes)
+    folders.push({
+      source: candidate.source,
+      path: candidate.themes,
+      exists,
+      rootExists
+    })
+    if (!exists) continue
+
+    let entries: string[]
+    try {
+      entries = readdirSync(candidate.themes)
+    } catch {
+      continue
+    }
+    for (const filename of entries) {
+      if (!/\.css$/i.test(filename)) continue
+      const themePath = join(candidate.themes, filename)
+      try {
+        if (!statSync(themePath).isFile()) continue
+      } catch {
+        continue
+      }
+      themes.push({
+        name: filename.replace(/\.theme\.css$/i, '').replace(/\.css$/i, ''),
+        path: themePath,
+        source: candidate.source
+      })
+    }
+  }
+
+  themes.sort(
+    (a, b) => a.source.localeCompare(b.source) || a.name.localeCompare(b.name)
+  )
+  return { folders, themes }
+}
+
+export async function importDiscordTheme(win: BrowserWindow | null): Promise<DiscordThemeInfo | null> {
+  const candidates = discordCandidates()
+  const target =
+    candidates.find((candidate) => existsSync(candidate.themes)) ??
+    candidates.find((candidate) => existsSync(candidate.root))
+  if (!target) {
+    throw new Error('Vencord or BetterDiscord was not detected on this PC.')
+  }
+
+  const options: OpenDialogOptions = {
+    title: 'Import a Discord theme',
+    properties: ['openFile'],
+    filters: [{ name: 'Discord theme CSS', extensions: ['css'] }]
+  }
+  const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+
+  mkdirSync(target.themes, { recursive: true })
+  const destination = uniqueFilePath(target.themes, basename(result.filePaths[0]))
+  copyFileSync(result.filePaths[0], destination)
+  return getDiscordThemeInfo()
+}
+
+export async function openDiscordThemeFolder(source: string): Promise<void> {
+  const candidate = discordCandidates().find((entry) => entry.source === source)
+  if (!candidate) throw new Error('Unknown Discord theme folder.')
+  if (!existsSync(candidate.root)) throw new Error(`${source} was not detected on this PC.`)
+  mkdirSync(candidate.themes, { recursive: true })
+  const error = await shell.openPath(candidate.themes)
+  if (error) throw new Error(error)
+}
+
+export function selectDiscordTheme(themePath: string | null, apply: boolean): ThemeState {
+  let selectedPath = ''
+  if (themePath) {
+    const resolved = resolve(themePath)
+    const allowed = discordCandidates().some((candidate) => {
+      const root = `${resolve(candidate.themes)}${sep}`
+      return (
+        resolved.startsWith(root) &&
+        resolved.toLowerCase().endsWith('.css') &&
+        existsSync(resolved)
+      )
+    })
+    if (!allowed) throw new Error('That theme is not in a supported Discord theme folder.')
+    selectedPath = resolved
+  }
+
+  const theme: ThemeSettings = {
+    ...getSettings().theme,
+    discordThemePath: selectedPath,
+    applyDiscordTheme: Boolean(selectedPath) && apply
+  }
+  const state = writeTheme(theme)
+  refreshDiscordTheme()
+  return state
+}

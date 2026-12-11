@@ -50,6 +50,12 @@
 - Right-click a site for Open, Open in default browser, Edit, Copy link, **Route downloads through FDM**, and Remove.
 - Switching tabs keeps the page exactly where you left it.
 
+### Themes
+
+- Accent colors and custom image, GIF, or video wallpapers with adjustable dim and blur.
+- **Wallpaper Engine:** scans your Steam Workshop library, shows previews, and plays video wallpapers directly inside Harbor. Web, scene, and application wallpapers open in Wallpaper Engine.
+- **Discord themes:** detects Vencord, BetterDiscord, and Vesktop theme folders, imports CSS themes, and can inject the selected theme into Discord pages opened inside Harbor (experimental).
+
 ### Downloads
 
 - **qBittorrent:** live progress, speeds, ETA, state, ratio, filters, pause/resume/remove, and magnet/.torrent sending.
@@ -73,6 +79,7 @@
 | Ad blocking | [Ghostery adblocker](https://github.com/ghostery/adblocker) — EasyList/EasyPrivacy/uBlock-compatible |
 | Torrents | qBittorrent Web API |
 | Direct downloads | Free Download Manager CLI + Electron download API |
+| Themes | Wallpaper Engine workshop scan, Vencord/BetterDiscord CSS themes |
 
 ## Getting started
 

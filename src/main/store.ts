@@ -2,7 +2,7 @@ import { app, nativeImage } from 'electron'
 import { randomUUID } from 'crypto'
 import { join } from 'path'
 import fs from 'fs'
-import type { Game, Settings, Site } from '../shared/types'
+import type { Game, Settings, Site, ThemeSettings } from '../shared/types'
 
 export interface StoredSite {
   id: string
@@ -26,12 +26,25 @@ export interface StoredGame {
   addedAt: number
 }
 
+export const DEFAULT_THEME: ThemeSettings = {
+  accent: '#2dd4bf',
+  backgroundPath: '',
+  backgroundKind: 'none',
+  backgroundName: '',
+  backgroundSource: '',
+  dim: 42,
+  blur: 0,
+  discordThemePath: '',
+  applyDiscordTheme: false
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   qbittorrent: { url: '', username: 'admin', password: '' },
   iconSize: 64,
   darkSites: true,
   blockAds: true,
-  fdmPath: ''
+  fdmPath: '',
+  theme: DEFAULT_THEME
 }
 
 function ensureDir(dir: string): string {
@@ -80,7 +93,8 @@ export function getSettings(): Settings {
   return {
     ...DEFAULT_SETTINGS,
     ...stored,
-    qbittorrent: { ...DEFAULT_SETTINGS.qbittorrent, ...(stored.qbittorrent ?? {}) }
+    qbittorrent: { ...DEFAULT_SETTINGS.qbittorrent, ...(stored.qbittorrent ?? {}) },
+    theme: { ...DEFAULT_SETTINGS.theme, ...((stored.theme as ThemeSettings | undefined) ?? {}) }
   }
 }
 
