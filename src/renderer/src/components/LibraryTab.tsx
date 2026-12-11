@@ -27,6 +27,14 @@ interface Props {
 
 const INSTALLABLE_PAGE_SIZE = 60
 
+type StoreFilter = 'all' | 'steam' | 'epic' | 'exe'
+const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
+  { value: 'all', label: 'All' },
+  { value: 'steam', label: 'Steam' },
+  { value: 'epic', label: 'Epic' },
+  { value: 'exe', label: 'Exe' }
+]
+
 export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings }: Props) {
   const [games, setGames] = useState<Game[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -36,6 +44,7 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
+  const [storeFilter, setStoreFilter] = useState<StoreFilter>('all')
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -206,9 +215,15 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
     return items
   }
 
-  const installed = games.filter((game) => game.installed !== false)
+  const matchesFilter = (game: Game): boolean => {
+    if (storeFilter === 'all') return true
+    if (storeFilter === 'exe') return !game.source || game.source === 'manual'
+    return game.source === storeFilter
+  }
+
+  const installed = games.filter((game) => game.installed !== false && matchesFilter(game))
   const installable = games
-    .filter((game) => game.installed === false)
+    .filter((game) => game.installed === false && matchesFilter(game))
     .sort((a, b) => a.name.localeCompare(b.name))
   const visibleInstallable = showAllInstallable
     ? installable
@@ -246,12 +261,9 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
             : game.description ?? game.name
         }
       >
-        {game.source && game.source !== 'manual' && (
-          <span className="game-source">{game.source === 'steam' ? 'Steam' : 'Epic'}</span>
-        )}
-        {!installableCard && (
-          <span className="game-initial">{game.name.slice(0, 1).toUpperCase()}</span>
-        )}
+        <span className="game-source">
+          {game.source === 'steam' ? 'Steam' : game.source === 'epic' ? 'Epic' : 'Exe'}
+        </span>
         {cover ? (
           <img
             className={`game-cover-full ${installableCard ? 'installable-cover' : ''}`}
@@ -263,9 +275,11 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
               event.currentTarget.style.display = 'none'
             }}
           />
-        ) : game.icon && !installableCard ? (
+        ) : installableCard ? null : game.icon ? (
           <img className="game-icon-full" src={game.icon} alt="" draggable={false} />
-        ) : null}
+        ) : (
+          <span className="game-initial">{game.name.slice(0, 1).toUpperCase()}</span>
+        )}
         {installableCard && (
           <span className="install-badge" aria-hidden="true">
             <Download size={26} strokeWidth={2.2} />
@@ -339,6 +353,28 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
         </div>
       ) : (
         <>
+          <div className="library-toolbar">
+            <div className="filter-chips" role="group" aria-label="Filter library">
+              {STORE_FILTERS.map((filter) => (
+                <button
+                  key={filter.value}
+                  type="button"
+                  className={`filter-chip ${storeFilter === filter.value ? 'active' : ''}`}
+                  onClick={() => setStoreFilter(filter.value)}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            <span className="filter-count">
+              {installed.length + installable.length} shown
+            </span>
+          </div>
+
+          {installed.length === 0 && installable.length === 0 && (
+            <p className="hint library-filter-empty">No games match this filter.</p>
+          )}
+
           {installed.length > 0 && (
             <div className="games-grid">
               {installed.map(renderCard)}

@@ -20,6 +20,13 @@ export interface SiteInput {
 
 export type GameSource = 'manual' | 'steam' | 'epic'
 
+export interface LaunchBoxInfo {
+  ready: boolean
+  games: number
+  builtAt: number | null
+  building: boolean
+}
+
 export interface Game {
   id: string
   name: string
@@ -269,6 +276,9 @@ export interface HarborApi {
     restoreHidden: () => Promise<StoreScanSummary>
     install: (id: string) => Promise<void>
     resolveOwnedArt: () => Promise<Game[]>
+    launchboxInfo: () => Promise<LaunchBoxInfo>
+    buildLaunchbox: () => Promise<LaunchBoxInfo>
+    fillMissingArt: () => Promise<Game[]>
     searchSteam: (term: string) => Promise<SteamSearchResult[]>
     launch: (id: string) => Promise<void>
     openStore: (id: string) => Promise<void>

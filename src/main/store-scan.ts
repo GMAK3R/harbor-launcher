@@ -4,10 +4,14 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs'
 import { join, normalize } from 'path'
 import { net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
+import { fillMissingBoxArtQuiet } from './launchbox'
 import {
   dataDir,
   getSettings,
+  isWideCover,
   readGames,
+  removeIcon,
+  repadCover,
   saveCoverFromBuffer,
   saveSettings,
   toGame,
@@ -900,11 +904,20 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.store = scanned.storeLabel
         dirty = true
       }
-      if (!existing.coverFile || !existing.storeUrl) {
+      if (!existing.coverFile || isWideCover(existing.coverFile) || !existing.storeUrl) {
         const art = await coverFor(scanned, budget)
-        if (!existing.coverFile && art.coverFile) {
+        if ((!existing.coverFile || isWideCover(existing.coverFile)) && art.coverFile) {
+          removeIcon(existing.coverFile)
           existing.coverFile = art.coverFile
           dirty = true
+        } else if (existing.coverFile && isWideCover(existing.coverFile)) {
+          // No official replacement: letterbox the wide art we already have.
+          const padded = repadCover(existing.coverFile)
+          if (padded) {
+            removeIcon(existing.coverFile)
+            existing.coverFile = padded
+            dirty = true
+          }
         }
         if (!existing.storeUrl && art.storeUrl) {
           existing.storeUrl = art.storeUrl
@@ -962,6 +975,11 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
 
   if (added > 0 || updated > 0) writeGames(games)
 
+  // Fill any cover the store launchers could not provide, if the LaunchBox index
+  // has been downloaded.
+  await fillMissingBoxArtQuiet()
+  const finalGames = readGames()
+
   const result: StoreScanSummary = {
     steam: steam.apps.length,
     epic: epic.installed.length,
@@ -970,7 +988,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     updated,
     hidden: ignored.size,
     errors,
-    games: games.map(toGame)
+    games: finalGames.map(toGame)
   }
   return result
 }

@@ -1,4 +1,4 @@
-import { app, nativeImage } from 'electron'
+import { app, nativeImage, type NativeImage } from 'electron'
 import { randomUUID } from 'crypto'
 import { join } from 'path'
 import fs from 'fs'
@@ -155,8 +155,79 @@ export function saveIconFromBuffer(buffer: Buffer): string | undefined {
   return saveImageFromBuffer(buffer, 128)
 }
 
+/**
+ * Covers are shown in 2:3 cards. Portrait art is resized; wide art (Steam
+ * headers, banners) is letterboxed onto a portrait canvas so it isn't cropped
+ * into a zoomed-in slice.
+ */
 export function saveCoverFromBuffer(buffer: Buffer): string | undefined {
-  return saveImageFromBuffer(buffer, 420)
+  let image = nativeImage.createFromBuffer(buffer)
+  if (image.isEmpty()) return undefined
+  const { width, height } = image.getSize()
+  if (height > 0 && width / height > 0.9) {
+    image = padToPortrait(image, 420, 630)
+  } else if (width > 420) {
+    image = image.resize({ width: 420, quality: 'best' })
+  }
+  const filename = `${randomUUID()}.png`
+  fs.writeFileSync(join(iconsDir(), filename), image.toPNG())
+  return filename
+}
+
+/** True when a saved cover is wider than tall (needs re-fetching/padding). */
+/** Re-saves an existing wide cover so it gets letterboxed onto a portrait card. */
+export function repadCover(file?: string): string | undefined {
+  if (!file) return undefined
+  try {
+    const buffer = fs.readFileSync(join(iconsDir(), file))
+    return saveCoverFromBuffer(buffer)
+  } catch {
+    return undefined
+  }
+}
+
+export function isWideCover(file?: string): boolean {
+  if (!file) return false
+  try {
+    const image = nativeImage.createFromPath(join(iconsDir(), file))
+    if (image.isEmpty()) return false
+    const { width, height } = image.getSize()
+    return height > 0 && width / height > 1.05
+  } catch {
+    return false
+  }
+}
+
+function padToPortrait(image: NativeImage, targetWidth: number, targetHeight: number): NativeImage {
+  let scaled = image
+  if (scaled.getSize().width > targetWidth) {
+    scaled = scaled.resize({ width: targetWidth, quality: 'best' })
+  }
+  if (scaled.getSize().height > targetHeight) {
+    scaled = scaled.resize({ height: targetHeight, quality: 'best' })
+  }
+  const size = scaled.getSize()
+  // BGRA buffer filled with the app's panel colour (#0d141c).
+  const canvas = Buffer.alloc(targetWidth * targetHeight * 4)
+  for (let index = 0; index < canvas.length; index += 4) {
+    canvas[index] = 0x1c
+    canvas[index + 1] = 0x14
+    canvas[index + 2] = 0x0d
+    canvas[index + 3] = 0xff
+  }
+  const offsetX = Math.floor((targetWidth - size.width) / 2)
+  const offsetY = Math.floor((targetHeight - size.height) / 2)
+  const bitmap = scaled.toBitmap()
+  const rowBytes = size.width * 4
+  for (let row = 0; row < size.height; row += 1) {
+    bitmap.copy(
+      canvas,
+      ((offsetY + row) * targetWidth + offsetX) * 4,
+      row * rowBytes,
+      (row + 1) * rowBytes
+    )
+  }
+  return nativeImage.createFromBitmap(canvas, { width: targetWidth, height: targetHeight })
 }
 
 function saveImageFromBuffer(buffer: Buffer, maxWidth: number): string | undefined {

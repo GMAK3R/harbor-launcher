@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, Waves } from 'lucide-react'
-import type { QbConnectionSettings, QbTestResult, Settings } from '@shared/types'
+import { Download, FolderOpen, Loader2, Waves } from 'lucide-react'
+import type { LaunchBoxInfo, QbConnectionSettings, QbTestResult, Settings } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 
 interface Props {
@@ -17,6 +17,8 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [testResult, setTestResult] = useState<QbTestResult | null>(null)
   const [dataFolder, setDataFolder] = useState('')
   const [fdmDetected, setFdmDetected] = useState<string | null>(null)
+  const [launchbox, setLaunchbox] = useState<LaunchBoxInfo | null>(null)
+  const [launchboxBusy, setLaunchboxBusy] = useState(false)
 
   useEffect(() => {
     setForm(settings)
@@ -25,6 +27,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   useEffect(() => {
     window.api.settings.dataFolder().then(setDataFolder)
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
+    window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
   }, [])
 
   const updateQb = (key: keyof QbConnectionSettings, value: string): void => {
@@ -54,6 +57,35 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const buildLaunchbox = async (): Promise<void> => {
+    setLaunchboxBusy(true)
+    try {
+      const info = await window.api.games.buildLaunchbox()
+      setLaunchbox(info)
+      await window.api.games.fillMissingArt()
+      notify(
+        `LaunchBox index built with ${info.games.toLocaleString()} covers — missing art was filled.`
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setLaunchboxBusy(false)
+    }
+  }
+
+  const fillMissingArt = async (): Promise<void> => {
+    setLaunchboxBusy(true)
+    try {
+      await window.api.games.fillMissingArt()
+      setLaunchbox(await window.api.games.launchboxInfo())
+      notify('Missing box art fetched from LaunchBox.')
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setLaunchboxBusy(false)
     }
   }
 
@@ -291,6 +323,54 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                 Get a Steam Web API key
               </button>
             </span>
+          </div>
+
+          <div className="launchbox-block">
+            <h3>Missing box art</h3>
+            <p className="hint">
+              Covers that Steam, Epic, or a game's own executable can't provide are filled from the
+              LaunchBox Games Database. The metadata download is a one-time ~110 MB.
+            </p>
+            {launchbox?.ready ? (
+              <>
+                <p className="hint">
+                  {launchbox.games.toLocaleString()} LaunchBox covers indexed.
+                </p>
+                <div className="header-actions">
+                  <button
+                    className="btn btn-ghost btn-small"
+                    onClick={fillMissingArt}
+                    disabled={launchboxBusy}
+                  >
+                    {launchboxBusy ? <Loader2 className="spin" size={14} /> : null}
+                    Fill missing art
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    onClick={buildLaunchbox}
+                    disabled={launchboxBusy}
+                  >
+                    Rebuild index
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button
+                className="btn btn-ghost btn-small"
+                onClick={buildLaunchbox}
+                disabled={launchboxBusy}
+              >
+                {launchboxBusy ? (
+                  <Loader2 className="spin" size={14} />
+                ) : (
+                  <Download size={14} />
+                )}
+                Download LaunchBox metadata (~110 MB)
+              </button>
+            )}
+            {launchboxBusy && (
+              <p className="hint">Downloading and indexing. This can take a minute or two.</p>
+            )}
           </div>
 
           {form.ignoredStoreGames.length > 0 && (

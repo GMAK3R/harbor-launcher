@@ -16,6 +16,7 @@ import {
 } from './games'
 import { searchSteam } from './stores'
 import { restoreHiddenStoreGames, scanGameStores } from './store-scan'
+import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './launchbox'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
@@ -94,6 +95,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:restoreHidden', () => restoreHiddenStoreGames())
   ipcMain.handle('games:install', (_event, id: string) => installGame(id))
   ipcMain.handle('games:resolveOwnedArt', () => resolveOwnedArt())
+  ipcMain.handle('games:launchboxInfo', () => getLaunchBoxInfo())
+  ipcMain.handle('games:buildLaunchbox', () => buildLaunchBoxIndex())
+  ipcMain.handle('games:fillMissingArt', () => fillMissingBoxArt())
   ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
   ipcMain.handle('games:openStore', (_event, id: string) => openGameStore(id))
   ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))
