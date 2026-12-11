@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.6.0 — 2026-12-11
+
+- Site tiles now have the same right-click treatment as game cards: Open, Open in default browser, Edit site (name, URL, icon), Copy link, and Remove site with a confirmation. The old hover Edit link was removed.
+
 ## v0.5.3 — 2026-12-11
 
 - Returning to the Sites tab now preserves the page you were on instead of reloading the saved site URL. Selecting a site or reopening it still loads its saved link.
