@@ -41,7 +41,12 @@ import {
   getDiscordThemeInfo,
   importDiscordTheme,
   openDiscordThemeFolder,
-  selectDiscordTheme
+  selectDiscordTheme,
+  installOnlineTheme,
+  installOnlineThemeFromFile,
+  listThemeWallpapers,
+  applyDownloadedWallpaper,
+  removeDownloadedWallpaper
 } from './themes'
 import {
   listDirectDownloads,
@@ -159,6 +164,17 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle('themes:openDiscordFolder', (_event, source: string) =>
     openDiscordThemeFolder(source)
+  )
+  ipcMain.handle('themes:installFromUrl', (_event, url: string) => installOnlineTheme(url))
+  ipcMain.handle('themes:installFromFile', (event) =>
+    installOnlineThemeFromFile(BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle('themes:wallpapers', () => listThemeWallpapers())
+  ipcMain.handle('themes:applyWallpaperFile', (_event, path: string) =>
+    applyDownloadedWallpaper(path)
+  )
+  ipcMain.handle('themes:removeWallpaperFile', (_event, path: string) =>
+    removeDownloadedWallpaper(path)
   )
   ipcMain.handle('themes:selectDiscordTheme', (_event, path: string | null, apply: boolean) =>
     selectDiscordTheme(path, apply)

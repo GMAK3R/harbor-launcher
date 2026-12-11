@@ -74,6 +74,13 @@ const api: HarborApi = {
       ipcRenderer.invoke('themes:openDiscordFolder', source),
     selectDiscordTheme: (path: string | null, apply: boolean) =>
       ipcRenderer.invoke('themes:selectDiscordTheme', path, apply),
+    installFromUrl: (url: string) => ipcRenderer.invoke('themes:installFromUrl', url),
+    installFromFile: () => ipcRenderer.invoke('themes:installFromFile'),
+    wallpapers: () => ipcRenderer.invoke('themes:wallpapers'),
+    applyWallpaperFile: (path: string) =>
+      ipcRenderer.invoke('themes:applyWallpaperFile', path),
+    removeWallpaperFile: (path: string) =>
+      ipcRenderer.invoke('themes:removeWallpaperFile', path),
     onChanged: (callback: (theme: ThemeState) => void) => {
       const listener = (_event: IpcRendererEvent, theme: ThemeState): void => callback(theme)
       ipcRenderer.on('themes:changed', listener)

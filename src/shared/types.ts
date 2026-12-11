@@ -136,6 +136,19 @@ export interface ThemeUpdate {
   discordUseArtwork?: boolean
 }
 
+export interface ThemeWallpaper {
+  name: string
+  path: string
+  url: string | null
+  kind: 'image' | 'video'
+  active: boolean
+}
+
+export interface ThemeInstallResult {
+  kind: 'discord' | 'wallpaper'
+  theme: ThemeState
+}
+
 export interface WallpaperEngineItem {
   id: string
   title: string
@@ -318,6 +331,11 @@ export interface HarborApi {
     importDiscordTheme: () => Promise<DiscordThemeInfo | null>
     openDiscordFolder: (source: string) => Promise<void>
     selectDiscordTheme: (path: string | null, apply: boolean) => Promise<ThemeState>
+    installFromUrl: (url: string) => Promise<ThemeInstallResult>
+    installFromFile: () => Promise<ThemeInstallResult | null>
+    wallpapers: () => Promise<ThemeWallpaper[]>
+    applyWallpaperFile: (path: string) => Promise<ThemeState>
+    removeWallpaperFile: (path: string) => Promise<ThemeWallpaper[]>
     onChanged: (callback: (theme: ThemeState) => void) => () => void
   }
   downloads: {

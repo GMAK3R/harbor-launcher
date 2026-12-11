@@ -2463,6 +2463,126 @@ input[type='range'] {
   word-break: break-all;
 }
 
+.online-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.online-source {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.online-source-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.online-source-info strong {
+  font-size: 12.5px;
+}
+
+.online-source-info .hint {
+  font-size: 11.5px;
+}
+
+.online-source-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.store-chip.adult {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.12);
+}
+
+.adult-warning {
+  margin: 8px 0 0;
+  color: #fca5a5;
+}
+
+.adult-toggle {
+  flex-shrink: 0;
+}
+
+.online-install {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.online-install .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.downloaded-wallpapers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.downloaded-wallpapers h3 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.wallpaper-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.wallpaper-row.active {
+  border-color: var(--accent);
+}
+
+.wallpaper-thumb {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 28px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.wallpaper-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wallpaper-name {
+  flex: 1;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .discord-themes {
   display: flex;
   flex-direction: column;

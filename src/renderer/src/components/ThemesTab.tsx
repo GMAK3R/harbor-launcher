@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
+  Download,
+  ExternalLink,
+  Film,
   FolderOpen,
+  Globe2,
   Image as ImageIcon,
   Loader2,
   Monitor,
@@ -14,6 +18,7 @@ import type {
   DiscordThemeInfo,
   ThemeState,
   ThemeUpdate,
+  ThemeWallpaper,
   WallpaperEngineInfo,
   WallpaperEngineItem
 } from '@shared/types'
@@ -26,11 +31,77 @@ interface Props {
 
 const ACCENT_COLORS = ['#2dd4bf', '#38bdf8', '#a78bfa', '#fbbf24', '#fb7185', '#4ade80']
 
+interface OnlineSource {
+  name: string
+  url: string
+  kind: string
+  description: string
+  adult?: boolean
+}
+
+const ONLINE_SOURCES: OnlineSource[] = [
+  {
+    name: 'BetterDiscord Themes',
+    url: 'https://betterdiscord.app/themes',
+    kind: 'Discord CSS',
+    description: 'Community themes for BetterDiscord, Vencord, and Vesktop.'
+  },
+  {
+    name: 'DiscordStyles',
+    url: 'https://github.com/DiscordStyles',
+    kind: 'Discord CSS',
+    description: 'Open-source theme collection on GitHub.'
+  },
+  {
+    name: 'Vencord',
+    url: 'https://vencord.dev/',
+    kind: 'Discord',
+    description: 'Vencord client and its theme ecosystem.'
+  },
+  {
+    name: 'Wallpaper Engine Workshop',
+    url: 'https://steamcommunity.com/app/431960/workshop/',
+    kind: 'Wallpaper',
+    description: 'Browse Steam Workshop wallpapers — video and web projects play in Harbor.'
+  },
+  {
+    name: 'MotionBGS',
+    url: 'https://motionbgs.com/',
+    kind: 'Wallpaper',
+    description: 'Animated wallpaper downloads.'
+  },
+  {
+    name: 'GitHub · NSFW theme topic',
+    url: 'https://github.com/topics/nsfw-theme',
+    kind: 'Discord CSS',
+    description: 'Adult-oriented Discord theme repositories on GitHub.',
+    adult: true
+  },
+  {
+    name: 'GitHub · NSFW Discord themes',
+    url: 'https://github.com/search?q=discord+theme+nsfw&type=repositories',
+    kind: 'Discord CSS',
+    description: 'Search results for mature Discord theme projects.',
+    adult: true
+  },
+  {
+    name: 'Steam Workshop · mature wallpapers',
+    url: 'https://steamcommunity.com/workshop/browse/?appid=431960&searchtext=nsfw',
+    kind: 'Wallpaper',
+    description: 'Wallpaper Engine search. Enable mature content in Steam to see all results.',
+    adult: true
+  }
+]
+
 export default function ThemesTab({ theme, notify }: Props) {
   const [wallpaperEngine, setWallpaperEngine] = useState<WallpaperEngineInfo | null>(null)
   const [weLoading, setWeLoading] = useState(false)
   const [discord, setDiscord] = useState<DiscordThemeInfo | null>(null)
   const [discordLoading, setDiscordLoading] = useState(false)
+  const [downloadedWallpapers, setDownloadedWallpapers] = useState<ThemeWallpaper[]>([])
+  const [onlineUrl, setOnlineUrl] = useState('')
+  const [installingOnline, setInstallingOnline] = useState(false)
+  const [showAdultSources, setShowAdultSources] = useState(false)
   const [applyingTheme, setApplyingTheme] = useState<string | null>(null)
   const [dim, setDim] = useState(theme?.dim ?? 42)
   const [blur, setBlur] = useState(theme?.blur ?? 0)
@@ -75,7 +146,79 @@ export default function ThemesTab({ theme, notify }: Props) {
   useEffect(() => {
     void loadWallpapers()
     void loadDiscord()
+    void loadDownloadedWallpapers()
   }, [])
+
+  async function loadDownloadedWallpapers(): Promise<void> {
+    try {
+      setDownloadedWallpapers(await window.api.themes.wallpapers())
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const openOnlineSource = (url: string): void => {
+    window.api.browser.openExternal(url).catch((error) => notify(getErrorMessage(error)))
+  }
+
+  const installOnline = async (): Promise<void> => {
+    const url = onlineUrl.trim()
+    if (!url) return
+    setInstallingOnline(true)
+    try {
+      const result = await window.api.themes.installFromUrl(url)
+      setOnlineUrl('')
+      if (result.kind === 'discord') {
+        await loadDiscord()
+        notify('Discord theme downloaded and applied.')
+      } else {
+        await loadDownloadedWallpapers()
+        notify('Wallpaper downloaded and applied.')
+      }
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setInstallingOnline(false)
+    }
+  }
+
+  const installOnlineFile = async (): Promise<void> => {
+    setInstallingOnline(true)
+    try {
+      const result = await window.api.themes.installFromFile()
+      if (!result) return
+      if (result.kind === 'discord') {
+        await loadDiscord()
+        notify('Discord theme installed and applied.')
+      } else {
+        await loadDownloadedWallpapers()
+        notify('Wallpaper installed and applied.')
+      }
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setInstallingOnline(false)
+    }
+  }
+
+  const applyDownloadedWallpaper = async (wallpaper: ThemeWallpaper): Promise<void> => {
+    try {
+      await window.api.themes.applyWallpaperFile(wallpaper.path)
+      await loadDownloadedWallpapers()
+      notify(`Applied ${wallpaper.name}.`)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const removeDownloadedWallpaper = async (wallpaper: ThemeWallpaper): Promise<void> => {
+    try {
+      setDownloadedWallpapers(await window.api.themes.removeWallpaperFile(wallpaper.path))
+      notify(`Removed ${wallpaper.name}.`)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
 
   const savePatch = async (patch: ThemeUpdate): Promise<void> => {
     try {
@@ -433,6 +576,120 @@ export default function ThemesTab({ theme, notify }: Props) {
                 })}
               </div>
             </>
+          )}
+        </section>
+
+        <section className="card">
+          <div className="theme-section-header">
+            <div>
+              <h2>
+                <Globe2 size={15} /> Online themes
+              </h2>
+              <p className="card-sub">
+                Browse theme sites, then install a .theme.css or wallpaper by link or file.
+                Downloads are saved in Harbor's data folder and applied right away.
+              </p>
+            </div>
+            <label className="checkbox-row adult-toggle">
+              <input
+                type="checkbox"
+                checked={showAdultSources}
+                onChange={(event) => setShowAdultSources(event.target.checked)}
+              />
+              <span>Show 18+ sources</span>
+            </label>
+          </div>
+
+          {showAdultSources && (
+            <p className="hint adult-warning">
+              Adult sources may contain mature content. You must be 18 or older.
+            </p>
+          )}
+
+          <div className="online-sources">
+            {ONLINE_SOURCES.filter((source) => showAdultSources || !source.adult).map((source) => (
+              <div className="online-source" key={source.url}>
+                <div className="online-source-info">
+                  <strong>{source.name}</strong>
+                  <span className="hint">{source.description}</span>
+                </div>
+                <div className="online-source-actions">
+                  <span className={`store-chip ${source.adult ? 'adult' : ''}`}>
+                    {source.adult ? '18+' : source.kind}
+                  </span>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    onClick={() => openOnlineSource(source.url)}
+                  >
+                    <ExternalLink size={14} /> Visit
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="online-install">
+            <input
+              className="input"
+              placeholder="Paste a .theme.css, image, GIF, or video link"
+              value={onlineUrl}
+              onChange={(event) => setOnlineUrl(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void installOnline()
+              }}
+              spellCheck={false}
+            />
+            <button
+              className="btn btn-primary btn-small"
+              onClick={installOnline}
+              disabled={installingOnline || !onlineUrl.trim()}
+            >
+              {installingOnline ? <Loader2 className="spin" size={14} /> : <Download size={14} />}
+              Install
+            </button>
+            <button
+              className="btn btn-ghost btn-small"
+              onClick={installOnlineFile}
+              disabled={installingOnline}
+            >
+              <Upload size={14} /> Install file…
+            </button>
+          </div>
+
+          {downloadedWallpapers.length > 0 && (
+            <div className="downloaded-wallpapers">
+              <h3>Downloaded wallpapers</h3>
+              {downloadedWallpapers.map((wallpaper) => (
+                <div
+                  className={`wallpaper-row ${wallpaper.active ? 'active' : ''}`}
+                  key={wallpaper.path}
+                >
+                  <div className="wallpaper-thumb">
+                    {wallpaper.url && wallpaper.kind === 'image' ? (
+                      <img src={wallpaper.url} alt="" />
+                    ) : (
+                      <Film size={16} />
+                    )}
+                  </div>
+                  <span className="wallpaper-name" title={wallpaper.name}>
+                    {wallpaper.name}
+                  </span>
+                  <button
+                    className="btn btn-ghost btn-small"
+                    onClick={() => void applyDownloadedWallpaper(wallpaper)}
+                    disabled={wallpaper.active}
+                  >
+                    {wallpaper.active ? 'Applied' : 'Apply'}
+                  </button>
+                  <button
+                    className="link-btn muted"
+                    onClick={() => void removeDownloadedWallpaper(wallpaper)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </section>
 

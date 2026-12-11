@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, shell, type OpenDialogOptions } from 'electron'
+import { app, BrowserWindow, dialog, net, shell, type OpenDialogOptions } from 'electron'
 import { spawn } from 'child_process'
 import {
   copyFileSync,
@@ -6,7 +6,9 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  statSync
+  statSync,
+  unlinkSync,
+  writeFileSync
 } from 'fs'
 import { basename, dirname, extname, join, normalize, resolve, sep } from 'path'
 import type {
@@ -14,9 +16,11 @@ import type {
   DiscordThemeFolder,
   DiscordThemeInfo,
   DiscordThemeItem,
+  ThemeInstallResult,
   ThemeSettings,
   ThemeState,
   ThemeUpdate,
+  ThemeWallpaper,
   WallpaperEngineInfo,
   WallpaperEngineItem
 } from '../shared/types'
@@ -479,6 +483,11 @@ function discordCandidates(): DiscordCandidate[] {
       source: 'Vesktop',
       root: join(appData, 'vesktop'),
       themes: join(appData, 'vesktop', 'themes')
+    },
+    {
+      source: 'Harbor',
+      root: dataDir(),
+      themes: join(dataDir(), 'themes')
     }
   ]
 }
@@ -605,4 +614,208 @@ export async function selectDiscordTheme(
   const state = writeTheme(theme)
   refreshDiscordTheme()
   return state
+}
+
+/* ------------------------------------------------------------------ */
+/* Online themes                                                       */
+/* ------------------------------------------------------------------ */
+
+const ONLINE_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+function downloadDir(kind: 'themes' | 'wallpapers'): string {
+  const dir = join(dataDir(), kind)
+  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
+  return dir
+}
+
+function safeFileName(raw: string, fallback: string): string {
+  const name = basename(decodeURIComponent(raw))
+    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '')
+    .trim()
+  return name || fallback
+}
+
+async function downloadFile(
+  url: string,
+  directory: string,
+  fileName: string,
+  maxBytes: number
+): Promise<string> {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error("That link doesn't look valid.")
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error('Only http and https links are supported.')
+  }
+  const response = await net.fetch(parsed.toString(), {
+    headers: { 'User-Agent': ONLINE_USER_AGENT },
+    signal: AbortSignal.timeout(30000)
+  })
+  if (!response.ok) throw new Error(`Download failed (${response.status}).`)
+  const buffer = Buffer.from(await response.arrayBuffer())
+  if (buffer.length === 0) throw new Error('The download was empty.')
+  if (buffer.length > maxBytes) throw new Error('That file is too large.')
+  const target = uniqueFilePath(directory, fileName)
+  writeFileSync(target, buffer)
+  return target
+}
+
+function wallpaperKind(filePath: string): 'image' | 'video' | null {
+  const extension = extname(filePath).toLowerCase()
+  if (IMAGE_EXTENSIONS.has(extension)) return 'image'
+  if (VIDEO_EXTENSIONS.has(extension)) return 'video'
+  return null
+}
+
+function applyWallpaperFile(filePath: string): ThemeState {
+  const kind = wallpaperKind(filePath)
+  if (!kind) throw new Error('Use an image, GIF, or video file.')
+  const theme: ThemeSettings = {
+    ...getSettings().theme,
+    backgroundPath: filePath,
+    backgroundKind: kind,
+    backgroundName: basename(filePath),
+    backgroundSource: 'Downloaded'
+  }
+  return writeTheme(theme)
+}
+
+function copyInto(directory: string, sourcePath: string): string {
+  const target = uniqueFilePath(directory, safeFileName(basename(sourcePath), 'theme'))
+  copyFileSync(sourcePath, target)
+  return target
+}
+
+async function installThemeCss(url: string): Promise<ThemeState> {
+  const name = safeFileName(new URL(url).pathname, 'online-theme.theme.css')
+  const fileName = /\.css$/i.test(name) ? name : `${name}.theme.css`
+  const target = await downloadFile(url, downloadDir('themes'), fileName, 3_000_000)
+  return selectDiscordTheme(target, true)
+}
+
+async function installWallpaperUrl(url: string): Promise<ThemeState> {
+  const name = safeFileName(new URL(url).pathname, 'wallpaper')
+  const extension = extname(name).toLowerCase()
+  if (!IMAGE_EXTENSIONS.has(extension) && !VIDEO_EXTENSIONS.has(extension)) {
+    throw new Error('Use an image, GIF, or video link.')
+  }
+  const target = await downloadFile(url, downloadDir('wallpapers'), name, 40_000_000)
+  return applyWallpaperFile(target)
+}
+
+/** Installs a theme from a direct link, deciding by file extension. */
+export async function installOnlineTheme(url: string): Promise<ThemeInstallResult> {
+  let pathname: string
+  try {
+    pathname = new URL(url).pathname
+  } catch {
+    throw new Error("That link doesn't look valid.")
+  }
+  const extension = extname(pathname).toLowerCase()
+  if (extension === '.css') {
+    return { kind: 'discord', theme: await installThemeCss(url) }
+  }
+  if (IMAGE_EXTENSIONS.has(extension) || VIDEO_EXTENSIONS.has(extension)) {
+    return { kind: 'wallpaper', theme: await installWallpaperUrl(url) }
+  }
+  throw new Error('Use a .theme.css, image, GIF, or video link.')
+}
+
+/** Picks a theme or wallpaper file and installs it from the local disk. */
+export async function installOnlineThemeFromFile(
+  win: BrowserWindow | null
+): Promise<ThemeInstallResult | null> {
+  const options: OpenDialogOptions = {
+    title: 'Install a theme or wallpaper',
+    properties: ['openFile'],
+    filters: [
+      {
+        name: 'Themes and wallpapers',
+        extensions: [
+          'css',
+          'png',
+          'jpg',
+          'jpeg',
+          'webp',
+          'gif',
+          'bmp',
+          'mp4',
+          'm4v',
+          'webm',
+          'ogv',
+          'ogg',
+          'mov'
+        ]
+      }
+    ]
+  }
+  const result = win
+    ? await dialog.showOpenDialog(win, options)
+    : await dialog.showOpenDialog(options)
+  if (result.canceled || result.filePaths.length === 0) return null
+
+  const sourcePath = result.filePaths[0]
+  if (extname(sourcePath).toLowerCase() === '.css') {
+    const target = copyInto(downloadDir('themes'), sourcePath)
+    return { kind: 'discord', theme: await selectDiscordTheme(target, true) }
+  }
+  if (!wallpaperKind(sourcePath)) throw new Error('Use a theme CSS, image, GIF, or video file.')
+  const target = copyInto(downloadDir('wallpapers'), sourcePath)
+  return { kind: 'wallpaper', theme: applyWallpaperFile(target) }
+}
+
+export function listThemeWallpapers(): ThemeWallpaper[] {
+  const directory = downloadDir('wallpapers')
+  const active = getSettings().theme.backgroundPath
+  const entries: ThemeWallpaper[] = []
+  for (const file of readdirSync(directory)) {
+    const full = join(directory, file)
+    const kind = wallpaperKind(full)
+    if (!kind) continue
+    entries.push({
+      name: file,
+      path: full,
+      url: registerMediaFile(full),
+      kind,
+      active: active === full
+    })
+  }
+  return entries.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function assertWallpaperPath(filePath: string): string {
+  const directory = resolve(downloadDir('wallpapers'))
+  const target = resolve(filePath)
+  if (target !== directory && !target.startsWith(`${directory}${sep}`)) {
+    throw new Error('That wallpaper is not in the Harbor wallpaper folder.')
+  }
+  if (!existsSync(target)) throw new Error('That wallpaper no longer exists.')
+  return target
+}
+
+export function applyDownloadedWallpaper(filePath: string): ThemeState {
+  return applyWallpaperFile(assertWallpaperPath(filePath))
+}
+
+export function removeDownloadedWallpaper(filePath: string): ThemeWallpaper[] {
+  const target = assertWallpaperPath(filePath)
+  try {
+    unlinkSync(target)
+  } catch {
+    throw new Error('Could not delete that wallpaper.')
+  }
+  if (getSettings().theme.backgroundPath === target) {
+    writeTheme({
+      ...getSettings().theme,
+      backgroundPath: '',
+      backgroundKind: 'none',
+      backgroundName: '',
+      backgroundSource: ''
+    })
+  }
+  return listThemeWallpapers()
 }
