@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.23.0 — 2026-12-11
+
+- Site icons now use each site's own artwork instead of a small favicon service. Harbor reads the web-app manifest (often a 512 px icon), apple-touch-icon, and sized <link rel=icon> entries, picks the largest usable image, and trims transparent or uniform margins so the logo fills its circular tile — Vimm's icon, for example, was a circle on a white square and now fills the circle. This applies to every site added, and existing sites can be updated with the new Refresh icons button in the Sites header or right-click → Refresh icon. Custom uploaded icons are left untouched.
+
 ## v0.22.1 — 2026-12-11
 
 - Text in the launcher can no longer be highlighted or copied by accident. The body uses user-select: none, so headings, cards, sidebar labels, hints, and the rest of the chrome ignore drag-selection, while inputs, textareas, and contenteditable fields opt back in — the search bar, Steam API key, qBittorrent credentials, and editors keep selecting and pasting normally.
