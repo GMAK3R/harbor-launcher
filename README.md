@@ -29,7 +29,7 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Switching tabs keeps the open page exactly where you left it; selecting or reopening a site loads its saved URL.
 - Embedded pages are recolored to Harbor's dark palette with Dark Reader; toggle it in Settings → Appearance.
 - Magnet links clicked inside the panel are handed straight to qBittorrent.
-- Edit, re-icon, or remove each site at any time.
+- Right-click any site tile for Open, Open in default browser, Edit site (name, URL, icon), Copy link, and Remove.
 
 ### Downloads
 

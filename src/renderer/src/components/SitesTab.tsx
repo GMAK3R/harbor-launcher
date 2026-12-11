@@ -4,13 +4,18 @@ import {
   ArrowRight,
   ExternalLink,
   Globe2,
+  Link2,
   Loader2,
+  Pencil,
   Plus,
   RotateCw,
+  Trash2,
   X
 } from 'lucide-react'
 import type { BrowserState, Settings, Site } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
+import ConfirmDialog from './ConfirmDialog'
+import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import SiteDialog from './SiteDialog'
 
 interface Props {
@@ -24,6 +29,8 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const [sites, setSites] = useState<Site[]>([])
   const [loaded, setLoaded] = useState(false)
   const [dialog, setDialog] = useState<{ site?: Site } | null>(null)
+  const [menu, setMenu] = useState<{ site: Site; x: number; y: number } | null>(null)
+  const [removeTarget, setRemoveTarget] = useState<Site | null>(null)
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -114,6 +121,53 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const openRequestedSite = (site: Site): void => {
     pendingUrlRef.current = site.url
     onActiveSiteChange(site.id)
+  }
+
+  const buildSiteMenu = (site: Site): ContextMenuItem[] => [
+    { label: 'Open', icon: <Globe2 size={15} />, onClick: () => openRequestedSite(site) },
+    {
+      label: 'Open in default browser',
+      icon: <ExternalLink size={15} />,
+      onClick: () => {
+        window.api.browser.openExternal(site.url).catch((error) => notify(getErrorMessage(error)))
+      }
+    },
+    { separator: true },
+    { label: 'Edit site…', icon: <Pencil size={15} />, onClick: () => setDialog({ site }) },
+    {
+      label: 'Copy link',
+      icon: <Link2 size={15} />,
+      onClick: () => {
+        window.api.app
+          .copyText(site.url)
+          .then(() => notify('Link copied to clipboard.'))
+          .catch((error) => notify(getErrorMessage(error)))
+      }
+    },
+    { separator: true },
+    {
+      label: 'Remove site…',
+      icon: <Trash2 size={15} />,
+      danger: true,
+      onClick: () => setRemoveTarget(site)
+    }
+  ]
+
+  const confirmRemoveSite = async (): Promise<void> => {
+    if (!removeTarget) return
+    try {
+      const next = await window.api.sites.remove(removeTarget.id)
+      setSites(next)
+      notify(`Removed ${removeTarget.name}.`)
+      if (removeTarget.id === activeSiteId) {
+        await window.api.browser.close()
+        onActiveSiteChange(null)
+        setBrowserState(null)
+      }
+      setRemoveTarget(null)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
   }
 
   const openAddress = (): void => {
@@ -225,11 +279,25 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
       ) : (
         <div className="sites-grid">
           {sites.map((site) => (
-            <div className="site-tile" key={site.id}>
+            <div
+              className={`site-tile ${menu?.site.id === site.id ? 'menu-open' : ''}`}
+              key={site.id}
+              onContextMenu={(event) => {
+                event.preventDefault()
+                setMenu({ site, x: event.clientX, y: event.clientY })
+              }}
+            >
               <button
                 className="site-avatar"
                 style={{ width: iconSize, height: iconSize }}
                 onClick={() => openRequestedSite(site)}
+                onKeyDown={(event) => {
+                  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                    event.preventDefault()
+                    const rect = event.currentTarget.getBoundingClientRect()
+                    setMenu({ site, x: rect.left + rect.width / 2, y: rect.bottom })
+                  }
+                }}
                 title={site.url}
               >
                 {site.icon ? (
@@ -241,9 +309,6 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
               <div className="site-meta">
                 <button className="site-name" onClick={() => openRequestedSite(site)}>
                   {site.name}
-                </button>
-                <button className="site-edit" onClick={() => setDialog({ site })}>
-                  Edit
                 </button>
               </div>
             </div>
@@ -274,6 +339,26 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
             setDialog(null)
           }}
           notify={notify}
+        />
+      )}
+
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          title={menu.site.name}
+          items={buildSiteMenu(menu.site)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+
+      {removeTarget && (
+        <ConfirmDialog
+          title="Remove site"
+          message={`Remove ${removeTarget.name} from your sites? Its icon will be deleted.`}
+          confirmLabel="Remove"
+          onConfirm={confirmRemoveSite}
+          onClose={() => setRemoveTarget(null)}
         />
       )}
     </section>

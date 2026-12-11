@@ -73,6 +73,7 @@ const api: HarborApi = {
   app: {
     version: () => ipcRenderer.invoke('app:version'),
     platform: process.platform,
+    copyText: (text: string) => ipcRenderer.invoke('app:copyText', text),
     onNotify: (callback: (message: string) => void) => {
       const listener = (_event: IpcRendererEvent, message: string): void => callback(message)
       ipcRenderer.on('app:notify', listener)

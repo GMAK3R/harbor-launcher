@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, shell } from 'electron'
 import { listSites, addSite, updateSite, removeSite } from './sites'
 import {
   listGames,
@@ -104,4 +104,7 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('app:copyText', (_event, text: string) => {
+    clipboard.writeText(text)
+  })
 }

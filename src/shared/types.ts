@@ -151,6 +151,7 @@ export interface HarborApi {
   app: {
     version: () => Promise<string>
     platform: string
+    copyText: (text: string) => Promise<void>
     onNotify: (callback: (message: string) => void) => () => void
   }
 }
