@@ -16,6 +16,7 @@ import {
   applyStoreMetadataToGame,
   launchGame,
   installGame,
+  getGamePreview,
   setGameHidden,
   fallbackGameArt,
   resolveOwnedArt,
@@ -110,6 +111,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:scanStores', () => scanGameStores())
   ipcMain.handle('games:restoreHidden', () => restoreHiddenStoreGames())
   ipcMain.handle('games:install', (_event, id: string) => installGame(id))
+  ipcMain.handle('games:preview', (_event, id: string) => getGamePreview(id))
   ipcMain.handle('games:setHidden', (_event, id: string, hidden: boolean) =>
     setGameHidden(id, hidden)
   )

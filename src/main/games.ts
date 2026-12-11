@@ -17,7 +17,8 @@ import {
 import { fetchStoreMetadata } from './stores'
 import { resolveEpicArtUrl } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
-import type { Game, GameUpdate } from '../shared/types'
+import { fetchEpicPreview, fetchSteamPreview } from './previews'
+import type { Game, GamePreview, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
   const game = readGames().find((entry) => entry.id === id)
@@ -27,6 +28,28 @@ function findGame(id: string): StoredGame {
 
 export function listGames(): Game[] {
   return readGames().map(toGame)
+}
+
+/** Preview media and description for the Library's detail sheet. */
+export async function getGamePreview(id: string): Promise<GamePreview> {
+  const game = findGame(id)
+  const fallback: GamePreview = { description: game.description ?? null, images: [] }
+
+  if (game.source === 'steam' && game.storeId) {
+    const preview = await fetchSteamPreview(game.storeId)
+    return {
+      description: preview.description ?? fallback.description,
+      images: preview.images
+    }
+  }
+  if (game.source === 'epic') {
+    const preview = await fetchEpicPreview(game.name)
+    return {
+      description: preview.description ?? fallback.description,
+      images: preview.images
+    }
+  }
+  return fallback
 }
 
 async function pickExecutable(win: BrowserWindow | null): Promise<string | null> {

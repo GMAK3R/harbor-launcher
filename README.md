@@ -46,6 +46,7 @@
 - Add any game executable with a native file picker; icons are pulled from the exe automatically.
 - Import official metadata — box art, description, and review score — from **Steam, itch.io, GOG, or the Epic Games Store** by searching a title or pasting a store link.
 - Full-bleed box-art cards with a Windows Explorer-style right-click menu: Play, Open store page, Show in folder, Edit game, and Remove.
+- **Game previews:** clicking a card opens a detail sheet with store screenshots and a short description (Steam app-details screenshots, Epic catalog media), the store/review/owned state, and a theme-accented **Play** or **Install** button. Store page, Edit, Hide, and Remove live beside it.
 - Filter the library by **All, Steam, Epic, Exe, or Hidden**; hand-added entries carry an **Exe** badge so their origin is obvious at a glance. The last filter and search are remembered when you switch tabs or restart.
 - **Box-art size:** a grid icon and slider in the Library toolbar scales the cards from 120 to 280 px, starting at the smallest size. It applies to installed, ready-to-install, and hidden grids, and is remembered next launch.
 - **Search:** a compact magnifier next to the filter chips expands on click to about three characters and grows to the right as you type, filtering both the installed grid and the Ready to install shelf. Escape or the × clears it.

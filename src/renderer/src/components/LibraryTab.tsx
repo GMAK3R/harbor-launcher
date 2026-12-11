@@ -22,6 +22,7 @@ import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import GameEditorDialog from './GameEditorDialog'
 import StoreGameDialog from './StoreGameDialog'
 import LibrarySearch from './LibrarySearch'
+import GamePreviewDialog from './GamePreviewDialog'
 
 interface Props {
   notify: (message: string) => void
@@ -60,6 +61,7 @@ export default function LibraryTab({
   const [removeTarget, setRemoveTarget] = useState<Game | null>(null)
   const [storeDialogOpen, setStoreDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<Game | null>(null)
+  const [previewTarget, setPreviewTarget] = useState<Game | null>(null)
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
@@ -405,9 +407,7 @@ export default function LibraryTab({
         key={game.id}
         onClick={() => {
           if (hiddenCard) return
-          if (installableCard) install(game)
-          else if (canPlay(game)) launch(game)
-          else openStore(game)
+          setPreviewTarget(game)
         }}
         onDoubleClick={hiddenCard ? () => void setHidden(game, false) : undefined}
         onContextMenu={(event) => {
@@ -462,7 +462,7 @@ export default function LibraryTab({
           {hiddenCard ? (
             <span className="game-hover-review">Double-click to show</span>
           ) : installableCard ? (
-            <span className="game-hover-review">Click to install</span>
+            <span className="game-hover-review">Click to preview</span>
           ) : (
             game.review && <span className="game-hover-review">{game.review}</span>
           )}
@@ -667,6 +667,37 @@ export default function LibraryTab({
           onClose={() => setEditTarget(null)}
           onUpdated={reload}
           notify={notify}
+        />
+      )}
+
+      {previewTarget && (
+        <GamePreviewDialog
+          game={previewTarget}
+          notify={notify}
+          onClose={() => setPreviewTarget(null)}
+          onLaunch={(game) => {
+            void launch(game)
+            setPreviewTarget(null)
+          }}
+          onInstall={(game) => {
+            void install(game)
+            setPreviewTarget(null)
+          }}
+          onOpenStore={(game) => {
+            void openStore(game)
+          }}
+          onEdit={(game) => {
+            setPreviewTarget(null)
+            setEditTarget(game)
+          }}
+          onHide={(game) => {
+            void setHidden(game, true)
+            setPreviewTarget(null)
+          }}
+          onRemove={(game) => {
+            setPreviewTarget(null)
+            setRemoveTarget(game)
+          }}
         />
       )}
 

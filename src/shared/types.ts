@@ -59,6 +59,11 @@ export interface Game {
   addedAt: number
 }
 
+export interface GamePreview {
+  description: string | null
+  images: string[]
+}
+
 export interface StoreScanSummary {
   steam: number
   epic: number
@@ -300,6 +305,7 @@ export interface HarborApi {
     scanStores: () => Promise<StoreScanSummary>
     restoreHidden: () => Promise<StoreScanSummary>
     install: (id: string) => Promise<void>
+    preview: (id: string) => Promise<GamePreview>
     setHidden: (id: string, hidden: boolean) => Promise<Game[]>
     fallbackArt: (id: string) => Promise<Game[]>
     resolveOwnedArt: () => Promise<Game[]>
