@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.16.0 — 2026-12-11
+
+- Discord themes now actually restyle Harbor. Applying a theme reads its palette (following @import chains and remote stylesheets), retints every surface, the sidebar, borders, and the accent color, and caches the result so it applies instantly on the next launch. Themes that leave text to Discord fall back to Harbor's own text color, theme cards are clickable with palette swatches, and the old inject-into-Discord behavior is now a separate opt-in checkbox.
+
 ## v0.15.0 — 2026-12-11
 
 - Added a resizable sidebar — drag its edge to widen or narrow the rail, pull it below 150 px for icon-only navigation, and the width you pick is remembered next launch. Double-click the handle to collapse or restore it.
