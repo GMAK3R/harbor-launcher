@@ -306,7 +306,9 @@ export async function resolveOwnedArt(): Promise<Game[]> {
     while (queue.length > 0 && Date.now() < deadline) {
       const game = queue.shift()
       if (!game) break
-      const url = await resolveEpicArtUrl(game.name)
+      // Epic's catalog doesn't know every owned title (Death Stranding, for
+      // example), so fall back to the LaunchBox index before giving up.
+      const url = (await resolveEpicArtUrl(game.name)) ?? lookupLaunchBoxArt(game.name)
       if (!url) continue
       game.imageUrl = url
       changed = true
