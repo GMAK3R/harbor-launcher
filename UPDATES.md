@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.19.0 — 2026-12-11
+
+- The Library now has a Ready to install shelf under your installed games. Epic owned games come from the launcher's local library cache, Steam owned games from the Steam Web API once you paste a free key in Settings → Game library, and both are listed with greyed-out box art and a centered download badge. Clicking a cover opens the store client's installer (com.epicgames.launcher://…?action=installer or steam://install/…). Epic artwork is filled in progressively from the store catalog, installed/owned flags stay in sync across scans, and removing an owned entry keeps it hidden until you restore it in Settings.
+
 ## v0.18.1 — 2026-12-11
 
 - Epic Games are now detected on the current Epic launcher. Harbor reads installations.jsonl from the launcher's data folder in addition to the older LauncherInstalled.dat, takes display names from the launcher's library cache, and fetches portrait box art from Epic's store catalog. Rocket League in particular is now imported as "Rocket League" with its cover, its store link, and launches through com.epicgames.launcher://apps/Sugar. .egstore manifests named .manifest are handled too, and scans stop calling the store after 20 seconds if it is unreachable.
