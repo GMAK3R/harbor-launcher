@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.21.2 — 2026-12-11
+
+- Box art no longer disappears permanently when a remote image fails. Cards now retry once: Harbor looks the title up in the LaunchBox index first, then falls back to the official Steam store header, which is letterboxed into a portrait cover. If neither exists, the tile keeps its letter or install badge instead of hiding forever. This fixes Battlefield 6 (LaunchBox art) and Mage Arena (padded Steam header), and applies to the Ready to install shelf too.
+
 ## v0.21.1 — 2026-12-11
 
 - Owned-but-not-installed games can no longer be edited. The Edit action is hidden for them in the right-click menu, and the main process rejects both metadata edits and executable changes until the game is actually installed, so store entries can't drift from what Steam and Epic report.
