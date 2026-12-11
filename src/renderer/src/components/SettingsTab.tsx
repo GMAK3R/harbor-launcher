@@ -306,6 +306,8 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             <input
               id="steam-api-key"
               className="input"
+              type="password"
+              autoComplete="off"
               placeholder="Paste a key to list owned Steam games"
               value={form.steamApiKey}
               onChange={(event) => setForm({ ...form, steamApiKey: event.target.value })}
