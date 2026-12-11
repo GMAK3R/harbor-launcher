@@ -27,6 +27,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
+  const pendingUrlRef = useRef<string | null>(null)
   const iconSize = settings?.iconSize ?? 64
 
   const reload = useCallback(async (): Promise<void> => {
@@ -67,7 +68,23 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     if (!viewport) return
     const rect = viewport.getBoundingClientRect()
     window.api.browser.setBounds({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
-    window.api.browser.open(activeSite.url).catch((error) => notify(getErrorMessage(error)))
+
+    const requestedUrl = pendingUrlRef.current
+    pendingUrlRef.current = null
+    if (requestedUrl) {
+      window.api.browser.open(requestedUrl).catch((error) => notify(getErrorMessage(error)))
+      return
+    }
+
+    // Returning to this tab should keep the page the user navigated to.
+    window.api.browser.getState().then((state) => {
+      if (state) {
+        setBrowserState(state)
+        window.api.browser.setVisible(true)
+      } else {
+        window.api.browser.open(activeSite.url).catch((error) => notify(getErrorMessage(error)))
+      }
+    })
   }, [activeSite?.id, notify])
 
   useEffect(() => {
@@ -92,6 +109,11 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     await window.api.browser.close()
     onActiveSiteChange(null)
     setBrowserState(null)
+  }
+
+  const openRequestedSite = (site: Site): void => {
+    pendingUrlRef.current = site.url
+    onActiveSiteChange(site.id)
   }
 
   const openAddress = (): void => {
@@ -207,7 +229,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
               <button
                 className="site-avatar"
                 style={{ width: iconSize, height: iconSize }}
-                onClick={() => onActiveSiteChange(site.id)}
+                onClick={() => openRequestedSite(site)}
                 title={site.url}
               >
                 {site.icon ? (
@@ -217,7 +239,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
                 )}
               </button>
               <div className="site-meta">
-                <button className="site-name" onClick={() => onActiveSiteChange(site.id)}>
+                <button className="site-name" onClick={() => openRequestedSite(site)}>
                   {site.name}
                 </button>
                 <button className="site-edit" onClick={() => setDialog({ site })}>

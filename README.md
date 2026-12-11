@@ -26,6 +26,7 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Pin any website as a circular tile — Discord-profile sized, adjustable from 48 to 96 px.
 - Upload a custom icon or let Harbor fetch the site's favicon automatically.
 - Tiles open in an embedded browser panel with back / forward / reload and an address bar, so reviews and pages stay inside the launcher.
+- Switching tabs keeps the open page exactly where you left it; selecting or reopening a site loads its saved URL.
 - Embedded pages are recolored to Harbor's dark palette with Dark Reader; toggle it in Settings → Appearance.
 - Magnet links clicked inside the panel are handed straight to qBittorrent.
 - Edit, re-icon, or remove each site at any time.
