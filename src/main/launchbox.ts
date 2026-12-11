@@ -254,12 +254,97 @@ export async function buildLaunchBoxIndex(): Promise<LaunchBoxInfo> {
   return getLaunchBoxInfo()
 }
 
-/** LaunchBox portrait art URL for a title, or null when it isn't indexed. */
+const IGNORED_TOKENS = new Set([
+  'the',
+  'a',
+  'an',
+  'of',
+  'and',
+  'edition',
+  'deluxe',
+  'definitive',
+  'beta',
+  'tech',
+  'public',
+  'testing',
+  'test',
+  'pre',
+  'game',
+  'editor',
+  'resource',
+  'archiver',
+  'season',
+  'remastered'
+])
+
+const ROMAN_TOKENS: Record<string, string> = {
+  i: '1',
+  ii: '2',
+  iii: '3',
+  iv: '4',
+  v: '5',
+  vi: '6',
+  vii: '7',
+  viii: '8',
+  ix: '9',
+  x: '10'
+}
+
+function normalizeToken(token: string): string {
+  return ROMAN_TOKENS[token] ?? token
+}
+
+function tokenize(value: string): string[] {
+  return value
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/([a-zA-Z])(\d)/g, '$1 $2')
+    .replace(/(\d)([a-zA-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter((token) => token && !IGNORED_TOKENS.has(token))
+    .map(normalizeToken)
+}
+
+/**
+ * LaunchBox portrait art URL for a title. Falls back to the base game when a
+ * store name carries a subtitle, beta label, or tool suffix that the database
+ * doesn't use (e.g. "The Outer Worlds: Murder on Eridanos" -> base cover).
+ */
 export function lookupLaunchBoxArt(title: string): string | null {
   const index = readIndex()
   if (!index) return null
-  const file = index.games[normalizeTitle(title)]
-  return file ? `${IMAGE_BASE}${encodeURIComponent(file)}` : null
+  const toUrl = (file: string): string => `${IMAGE_BASE}${encodeURIComponent(file)}`
+
+  const exact = index.games[normalizeTitle(title)]
+  if (exact) return toUrl(exact)
+
+  const baseTitle = title.split(':')[0]
+  if (baseTitle !== title) {
+    const baseExact = index.games[normalizeTitle(baseTitle)]
+    if (baseExact) return toUrl(baseExact)
+  }
+
+  const tokens = tokenize(title)
+  if (tokens.length < 2) return null
+
+  // Try the full name first, then progressively drop trailing words so DLC,
+  // season, beta, and tool suffixes still resolve to the base game's cover.
+  for (let count = tokens.length; count >= 2; count -= 1) {
+    const probe = tokens.slice(0, count)
+    let best: { file: string; length: number } | null = null
+    for (const [key, file] of Object.entries(index.games)) {
+      const candidateTokens = key.split(' ').map(normalizeToken)
+      if (!probe.every((token) => candidateTokens.includes(token))) continue
+      // Prefer the shortest matching key: the closest to the base game.
+      if (!best || candidateTokens.length < best.length) {
+        best = { file, length: candidateTokens.length }
+      }
+    }
+    if (best) return toUrl(best.file)
+  }
+  return null
 }
 
 function fetchImage(url: string): Promise<Buffer | null> {
