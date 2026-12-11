@@ -36,6 +36,8 @@ interface OnlineSource {
   url: string
   kind: string
   description: string
+  /** Shows a Detected / Not installed chip from the Discord theme folders. */
+  detection?: string
 }
 
 const ONLINE_SOURCES: OnlineSource[] = [
@@ -43,7 +45,8 @@ const ONLINE_SOURCES: OnlineSource[] = [
     name: 'BetterDiscord Themes',
     url: 'https://betterdiscord.app/themes',
     kind: 'Discord CSS',
-    description: 'Community themes for BetterDiscord, Vencord, and Vesktop.'
+    description: 'Community themes for BetterDiscord, Vencord, and Vesktop.',
+    detection: 'BetterDiscord'
   },
   {
     name: 'Wallpaper Engine Workshop',
@@ -297,9 +300,9 @@ export default function ThemesTab({ theme, notify }: Props) {
     await savePatch({ discordUseArtwork: enabled })
   }
 
-  const vencordDetected = Boolean(
-    discord?.folders.find((folder) => folder.source === 'Vencord')?.rootExists
-  )
+  const isStoreDetected = (source: string): boolean =>
+    Boolean(discord?.folders.find((folder) => folder.source === source)?.rootExists)
+  const vencordDetected = isStoreDetected('Vencord')
 
   return (
     <section className="page themes-page">
@@ -564,6 +567,13 @@ export default function ThemesTab({ theme, notify }: Props) {
                 </div>
                 <div className="online-source-actions">
                   <span className="store-chip">{source.kind}</span>
+                  {source.detection && (
+                    <span
+                      className={`store-chip ${isStoreDetected(source.detection) ? '' : 'off'}`}
+                    >
+                      {isStoreDetected(source.detection) ? 'Detected' : 'Not installed'}
+                    </span>
+                  )}
                   <button
                     className="btn btn-ghost btn-small"
                     onClick={() => openOnlineSource(source.url)}
