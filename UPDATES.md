@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.18.1 — 2026-12-11
+
+- Epic Games are now detected on the current Epic launcher. Harbor reads installations.jsonl from the launcher's data folder in addition to the older LauncherInstalled.dat, takes display names from the launcher's library cache, and fetches portrait box art from Epic's store catalog. Rocket League in particular is now imported as "Rocket League" with its cover, its store link, and launches through com.epicgames.launcher://apps/Sugar. .egstore manifests named .manifest are handled too, and scans stop calling the store after 20 seconds if it is unreachable.
+
 ## v0.18.0 — 2026-12-11
 
 - The Library now scans your Steam and Epic installs. Steam is read from every library folder (including secondary drives) via appmanifest files, Epic from the launcher's installed-games list, and both are imported with official box art where available. Store entries launch through the client with steam://rungameid and com.epicgames.launcher:// so updates, cloud saves, and DRM keep working. Harbor scans on launch by default, the Library has a Scan Steam & Epic button, cards show a Steam/Epic badge, removed store games stay hidden until restored in Settings, and the sidebar width now saves on its own so it can't overwrite the rest of your settings.
