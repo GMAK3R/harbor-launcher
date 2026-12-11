@@ -10,9 +10,9 @@ import { startMediaServer } from './media'
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
-    // SPT Launcher-shaped default: wide and short.
-    width: 1070,
-    height: 550,
+    // Wide, short default matching the captured window size.
+    width: 1200,
+    height: 680,
     minWidth: 900,
     minHeight: 480,
     show: false,

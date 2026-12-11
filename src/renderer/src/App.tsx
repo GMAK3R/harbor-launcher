@@ -163,7 +163,7 @@ export default function App() {
             notify={notify}
             hasSteamKey={Boolean(settings?.steamApiKey)}
             onOpenSettings={() => setTab('settings')}
-            cardSize={settings?.libraryCardSize ?? 170}
+            cardSize={settings?.libraryCardSize ?? 120}
             onCardSizeChange={handleCardSizeChange}
           />
         )}

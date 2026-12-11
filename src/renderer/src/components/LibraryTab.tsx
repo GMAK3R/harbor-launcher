@@ -46,7 +46,7 @@ export default function LibraryTab({
   notify,
   hasSteamKey = false,
   onOpenSettings,
-  cardSize = 170,
+  cardSize = 120,
   onCardSizeChange
 }: Props) {
   const [games, setGames] = useState<Game[]>([])
