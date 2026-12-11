@@ -179,15 +179,17 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
 
   return (
     <section className={`page sites-page ${activeSite ? 'browser-open' : ''}`}>
-      <header className="page-header">
-        <div>
-          <h1>Sites</h1>
-          <p className="page-subtitle">Pin your favorite places. Icons are yours to customize.</p>
-        </div>
-        <button className="btn btn-primary" onClick={() => setDialog({})}>
-          <Plus size={16} /> Add site
-        </button>
-      </header>
+      {!activeSite && (
+        <header className="page-header">
+          <div>
+            <h1>Sites</h1>
+            <p className="page-subtitle">Pin your favorite places. Icons are yours to customize.</p>
+          </div>
+          <button className="btn btn-primary" onClick={() => setDialog({})}>
+            <Plus size={16} /> Add site
+          </button>
+        </header>
+      )}
 
       {activeSite ? (
         <div className="browser-shell">

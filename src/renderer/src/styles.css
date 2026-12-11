@@ -218,7 +218,13 @@ input:focus-visible {
 }
 
 .sites-page.browser-open {
+  padding: 0;
   overflow: hidden;
+}
+
+.sites-page.browser-open .browser-shell {
+  border: none;
+  border-radius: 0;
 }
 
 .page-header {
