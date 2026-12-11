@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.4.0 — 2026-12-11
+
+- The Library now supports full game editing: attach or change executables, rename entries, write descriptions, upload custom box art, and fetch official metadata for exe-added games by searching Steam by name or pasting a Steam / itch.io / GOG / Epic link.
+
 ## v0.3.0 — 2026-12-11
 
 - Embedded sites now render in Harbor's dark theme via Dark Reader, tuned to the app palette, with a live toggle under Settings, Appearance.
