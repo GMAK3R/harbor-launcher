@@ -46,7 +46,8 @@
 - Add any game executable with a native file picker; icons are pulled from the exe automatically.
 - Import official metadata — box art, description, and review score — from **Steam, itch.io, GOG, or the Epic Games Store** by searching a title or pasting a store link.
 - Full-bleed box-art cards with a Windows Explorer-style right-click menu: Play, Open store page, Show in folder, Edit game, and Remove.
-- Filter the library by **All, Steam, Epic, or Exe**; hand-added entries carry an **Exe** badge so their origin is obvious at a glance.
+- Filter the library by **All, Steam, Epic, Exe, or Hidden**; hand-added entries carry an **Exe** badge so their origin is obvious at a glance.
+- **Hide vs remove:** Steam and Epic entries are never deleted from your account — right-click → *Hide from library* moves them to the **Hidden** filter, where a double-click (or *Show in library*) brings them back. Hand-added **Exe** entries can also be removed permanently, which deletes only the shortcut.
 - **Missing box art:** covers that Steam, Epic, or an executable can't provide are filled from the LaunchBox Games Database. Harbor downloads its metadata once on request (Settings → Game library, ~110 MB), keeps a compact 38k-cover index, and fills gaps automatically on later scans. Wide Steam header art is letterboxed instead of being cropped into a zoomed-in slice.
 - Edit any entry: rename it, attach or change the executable, write notes, upload custom box art, or open its store page.
 

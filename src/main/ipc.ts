@@ -9,6 +9,7 @@ import {
   applyStoreMetadataToGame,
   launchGame,
   installGame,
+  setGameHidden,
   resolveOwnedArt,
   openGameStore,
   removeGame,
@@ -94,6 +95,9 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:scanStores', () => scanGameStores())
   ipcMain.handle('games:restoreHidden', () => restoreHiddenStoreGames())
   ipcMain.handle('games:install', (_event, id: string) => installGame(id))
+  ipcMain.handle('games:setHidden', (_event, id: string, hidden: boolean) =>
+    setGameHidden(id, hidden)
+  )
   ipcMain.handle('games:resolveOwnedArt', () => resolveOwnedArt())
   ipcMain.handle('games:launchboxInfo', () => getLaunchBoxInfo())
   ipcMain.handle('games:buildLaunchbox', () => buildLaunchBoxIndex())

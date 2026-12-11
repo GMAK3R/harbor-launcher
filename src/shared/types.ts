@@ -52,6 +52,8 @@ export interface Game {
   installed?: boolean
   /** Remote box art URL for entries that are not cached locally. */
   imageUrl?: string
+  /** Hidden from the normal library view; shown under the Hidden filter. */
+  hidden?: boolean
   addedAt: number
 }
 
@@ -275,6 +277,7 @@ export interface HarborApi {
     scanStores: () => Promise<StoreScanSummary>
     restoreHidden: () => Promise<StoreScanSummary>
     install: (id: string) => Promise<void>
+    setHidden: (id: string, hidden: boolean) => Promise<Game[]>
     resolveOwnedArt: () => Promise<Game[]>
     launchboxInfo: () => Promise<LaunchBoxInfo>
     buildLaunchbox: () => Promise<LaunchBoxInfo>

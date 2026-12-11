@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import {
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FolderOpen,
   Gamepad2,
   Globe2,
@@ -27,12 +29,13 @@ interface Props {
 
 const INSTALLABLE_PAGE_SIZE = 60
 
-type StoreFilter = 'all' | 'steam' | 'epic' | 'exe'
+type StoreFilter = 'all' | 'steam' | 'epic' | 'exe' | 'hidden'
 const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'steam', label: 'Steam' },
   { value: 'epic', label: 'Epic' },
-  { value: 'exe', label: 'Exe' }
+  { value: 'exe', label: 'Exe' },
+  { value: 'hidden', label: 'Hidden' }
 ]
 
 export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings }: Props) {
@@ -112,6 +115,19 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
       await window.api.games.install(game.id)
       notify(
         `Opening ${game.source === 'epic' ? 'Epic Games' : 'Steam'} to install ${game.name}.`
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const setHidden = async (game: Game, hidden: boolean): Promise<void> => {
+    try {
+      setGames(await window.api.games.setHidden(game.id, hidden))
+      notify(
+        hidden
+          ? `${game.name} hidden — find it under the Hidden filter.`
+          : `${game.name} is back in your library.`
       )
     } catch (error) {
       notify(getErrorMessage(error))
@@ -206,25 +222,50 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
     }
     items.push({ label: 'Edit game…', icon: <Pencil size={15} />, onClick: () => setEditTarget(game) })
     items.push({ separator: true })
-    items.push({
-      label: 'Remove from library…',
-      icon: <Trash2 size={15} />,
-      danger: true,
-      onClick: () => setRemoveTarget(game)
-    })
+    if (game.hidden) {
+      items.push({
+        label: 'Show in library',
+        icon: <Eye size={15} />,
+        onClick: () => setHidden(game, false)
+      })
+    } else {
+      items.push({
+        label: 'Hide from library',
+        icon: <EyeOff size={15} />,
+        onClick: () => setHidden(game, true)
+      })
+    }
+    // Store games stay tied to their account, so they can only be hidden.
+    // Hand-added executables can be removed permanently.
+    if (!game.source || game.source === 'manual') {
+      items.push({
+        label: 'Remove from library…',
+        icon: <Trash2 size={15} />,
+        danger: true,
+        onClick: () => setRemoveTarget(game)
+      })
+    }
     return items
   }
 
+  const isHiddenView = storeFilter === 'hidden'
+  const hiddenGames = games.filter((game) => game.hidden)
+
   const matchesFilter = (game: Game): boolean => {
+    if (game.hidden) return false
     if (storeFilter === 'all') return true
     if (storeFilter === 'exe') return !game.source || game.source === 'manual'
     return game.source === storeFilter
   }
 
-  const installed = games.filter((game) => game.installed !== false && matchesFilter(game))
-  const installable = games
-    .filter((game) => game.installed === false && matchesFilter(game))
-    .sort((a, b) => a.name.localeCompare(b.name))
+  const installed = isHiddenView
+    ? []
+    : games.filter((game) => game.installed !== false && matchesFilter(game))
+  const installable = isHiddenView
+    ? []
+    : games
+        .filter((game) => game.installed === false && matchesFilter(game))
+        .sort((a, b) => a.name.localeCompare(b.name))
   const visibleInstallable = showAllInstallable
     ? installable
     : installable.slice(0, INSTALLABLE_PAGE_SIZE)
@@ -232,18 +273,23 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
   const openMenu = (game: Game, x: number, y: number): void => setMenu({ game, x, y })
 
   const renderCard = (game: Game): ReactElement => {
-    const installableCard = game.installed === false
+    const hiddenCard = game.hidden === true
+    const installableCard = game.installed === false && !hiddenCard
     const cover = game.cover ?? game.imageUrl
     return (
       <button
         type="button"
         className={`game-card ${installableCard ? 'installable' : ''} ${
-          menu?.game.id === game.id ? 'menu-open' : ''
-        }`}
+          hiddenCard ? 'is-hidden' : ''
+        } ${menu?.game.id === game.id ? 'menu-open' : ''}`}
         key={game.id}
-        onClick={() =>
-          installableCard ? install(game) : canPlay(game) ? launch(game) : openStore(game)
-        }
+        onClick={() => {
+          if (hiddenCard) return
+          if (installableCard) install(game)
+          else if (canPlay(game)) launch(game)
+          else openStore(game)
+        }}
+        onDoubleClick={hiddenCard ? () => void setHidden(game, false) : undefined}
         onContextMenu={(event) => {
           event.preventDefault()
           openMenu(game, event.clientX, event.clientY)
@@ -256,9 +302,11 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
           }
         }}
         title={
-          installableCard
-            ? `Install ${game.name}${game.store ? ` via ${game.store}` : ''}`
-            : game.description ?? game.name
+          hiddenCard
+            ? `Double-click to show ${game.name}`
+            : installableCard
+              ? `Install ${game.name}${game.store ? ` via ${game.store}` : ''}`
+              : game.description ?? game.name
         }
       >
         <span className="game-source">
@@ -285,9 +333,16 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
             <Download size={26} strokeWidth={2.2} />
           </span>
         )}
+        {hiddenCard && (
+          <span className="hidden-badge" aria-hidden="true">
+            <EyeOff size={24} strokeWidth={2.2} />
+          </span>
+        )}
         <span className="game-hover">
           <span className="game-hover-title">{game.name}</span>
-          {installableCard ? (
+          {hiddenCard ? (
+            <span className="game-hover-review">Double-click to show</span>
+          ) : installableCard ? (
             <span className="game-hover-review">Click to install</span>
           ) : (
             game.review && <span className="game-hover-review">{game.review}</span>
@@ -367,10 +422,20 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
               ))}
             </div>
             <span className="filter-count">
-              {installed.length + installable.length} shown
+              {isHiddenView ? hiddenGames.length : installed.length + installable.length} shown
             </span>
           </div>
 
+          {isHiddenView ? (
+            hiddenGames.length > 0 ? (
+              <div className="games-grid">{hiddenGames.map(renderCard)}</div>
+            ) : (
+              <p className="hint library-filter-empty">
+                No hidden games. Right-click a game and choose “Hide from library”.
+              </p>
+            )
+          ) : (
+            <>
           {installed.length === 0 && installable.length === 0 && (
             <p className="hint library-filter-empty">No games match this filter.</p>
           )}
@@ -429,6 +494,8 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
               )}
             </section>
           )}
+            </>
+          )}
         </>
       )}
 
@@ -436,11 +503,9 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
         <ConfirmDialog
           title="Remove game"
           message={`Remove ${removeTarget.name} from the library? ${
-            removeTarget.installed === false
-              ? `It stays in your ${removeTarget.store ?? 'store'} account and can be restored in Settings → Game library.`
-              : removeTarget.exePath
-                ? 'The game stays installed — only the shortcut is deleted.'
-                : 'The store entry and its saved art are deleted.'
+            removeTarget.exePath
+              ? 'The game stays installed — only the shortcut is deleted.'
+              : 'Its entry and saved art are deleted.'
           }`}
           confirmLabel="Remove"
           onConfirm={removeGame}

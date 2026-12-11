@@ -963,6 +963,45 @@ input:focus-visible {
   margin-top: 14px;
 }
 
+.game-card.is-hidden {
+  border-style: dashed;
+}
+
+.game-card.is-hidden .game-cover-full,
+.game-card.is-hidden .game-icon-full {
+  filter: grayscale(1) brightness(0.55);
+  opacity: 0.75;
+  transition: filter 0.18s ease, opacity 0.18s ease;
+}
+
+.game-card.is-hidden:hover .game-cover-full,
+.game-card.is-hidden:hover .game-icon-full {
+  filter: grayscale(0.35) brightness(0.9);
+  opacity: 1;
+}
+
+.hidden-badge {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.hidden-badge svg {
+  box-sizing: content-box;
+  width: 24px;
+  height: 24px;
+  padding: 12px;
+  border-radius: 50%;
+  background: rgba(6, 10, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f2f6fa;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
 .game-card:hover,
 .game-card:focus-visible {
   transform: translateY(-2px);

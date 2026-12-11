@@ -29,6 +29,8 @@ const api: HarborApi = {
     scanStores: () => ipcRenderer.invoke('games:scanStores'),
     restoreHidden: () => ipcRenderer.invoke('games:restoreHidden'),
     install: (id: string) => ipcRenderer.invoke('games:install', id),
+    setHidden: (id: string, hidden: boolean) =>
+      ipcRenderer.invoke('games:setHidden', id, hidden),
     resolveOwnedArt: () => ipcRenderer.invoke('games:resolveOwnedArt'),
     launchboxInfo: () => ipcRenderer.invoke('games:launchboxInfo'),
     buildLaunchbox: () => ipcRenderer.invoke('games:buildLaunchbox'),

@@ -171,6 +171,15 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
   return listGames()
 }
 
+export function setGameHidden(id: string, hidden: boolean): Game[] {
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+  game.hidden = hidden || undefined
+  writeGames(games)
+  return listGames()
+}
+
 export async function installGame(id: string): Promise<void> {
   const game = findGame(id)
   if (game.installed !== false) {
@@ -275,6 +284,9 @@ export async function showGameInFolder(id: string): Promise<void> {
 export function removeGame(id: string): Game[] {
   const games = readGames()
   const game = games.find((entry) => entry.id === id)
+  if (game?.source && game.source !== 'manual') {
+    throw new Error('Store games can be hidden instead of removed.')
+  }
   if (game) {
     removeIcon(game.iconFile)
     removeIcon(game.coverFile)

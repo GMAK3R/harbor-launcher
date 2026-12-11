@@ -30,6 +30,7 @@ export interface StoredGame {
   installPath?: string
   installed?: boolean
   imageUrl?: string
+  hidden?: boolean
   addedAt: number
 }
 
@@ -280,6 +281,7 @@ export function toGame(stored: StoredGame): Game {
     itemId: stored.itemId,
     installPath: stored.installPath,
     installed: stored.installed,
-    imageUrl: stored.imageUrl
+    imageUrl: stored.imageUrl,
+    hidden: stored.hidden
   }
 }
