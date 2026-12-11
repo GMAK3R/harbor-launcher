@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.21.1 — 2026-12-11
+
+- Owned-but-not-installed games can no longer be edited. The Edit action is hidden for them in the right-click menu, and the main process rejects both metadata edits and executable changes until the game is actually installed, so store entries can't drift from what Steam and Epic report.
+
 ## v0.21.0 — 2026-12-11
 
 - Games can now be hidden. Right-click any Steam or Epic entry and choose Hide from library: it moves to the new Hidden filter at the top, shown dimmed with an eye-off badge, and a double-click (or Show in library) brings it back. Hidden state survives rescans. Store games can no longer be removed at all — the remove option now appears only for hand-added Exe entries and the main process refuses to delete store games — so a Steam or Epic library can't be accidentally wiped. Exe entries can still be hidden or removed permanently.
