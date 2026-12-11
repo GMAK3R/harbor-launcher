@@ -7,12 +7,13 @@ import {
   writeGames,
   saveIconFromBuffer,
   saveCoverFromBuffer,
+  saveCoverFromDataUrl,
   removeIcon,
   toGame,
   type StoredGame
 } from './store'
 import { fetchStoreMetadata } from './stores'
-import type { Game } from '../shared/types'
+import type { Game, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
   const game = readGames().find((entry) => entry.id === id)
@@ -24,7 +25,7 @@ export function listGames(): Game[] {
   return readGames().map(toGame)
 }
 
-export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
+async function pickExecutable(win: BrowserWindow | null): Promise<string | null> {
   const options: OpenDialogOptions = {
     title: 'Select a game executable',
     properties: ['openFile'],
@@ -33,19 +34,29 @@ export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
       { name: 'All files', extensions: ['*'] }
     ]
   }
-
   const result = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options)
   if (result.canceled || result.filePaths.length === 0) return null
+  return result.filePaths[0]
+}
 
-  const exePath = result.filePaths[0]
-  const name = basename(exePath).replace(/\.[^.]+$/, '')
-  let iconFile: string | undefined
+async function extractIcon(exePath: string, existing?: string): Promise<string | undefined> {
   try {
     const icon = await app.getFileIcon(exePath, { size: 'large' })
-    if (!icon.isEmpty()) iconFile = saveIconFromBuffer(icon.toPNG())
+    if (icon.isEmpty()) return undefined
+    const saved = saveIconFromBuffer(icon.toPNG())
+    if (saved && existing) removeIcon(existing)
+    return saved
   } catch {
-    // The icon is optional.
+    return undefined
   }
+}
+
+export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
+  const exePath = await pickExecutable(win)
+  if (!exePath) return null
+
+  const name = basename(exePath).replace(/\.[^.]+$/, '')
+  const iconFile = await extractIcon(exePath)
 
   const stored: StoredGame = {
     id: randomUUID(),
@@ -56,6 +67,24 @@ export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
   }
   writeGames([...readGames(), stored])
   return toGame(stored)
+}
+
+export async function chooseGameExecutable(
+  win: BrowserWindow | null,
+  id: string
+): Promise<Game | null> {
+  const exePath = await pickExecutable(win)
+  if (!exePath) return null
+
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+
+  const iconFile = await extractIcon(exePath, game.iconFile)
+  game.exePath = exePath
+  if (iconFile) game.iconFile = iconFile
+  writeGames(games)
+  return toGame(game)
 }
 
 export async function addGameFromStore(url: string): Promise<Game> {
@@ -91,6 +120,52 @@ export async function addGameFromStore(url: string): Promise<Game> {
   }
   writeGames([...games, stored])
   return toGame(stored)
+}
+
+export async function applyStoreMetadataToGame(id: string, url: string): Promise<Game> {
+  const metadata = await fetchStoreMetadata(url)
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+
+  let coverFile: string | undefined
+  if (metadata.coverBuffer) coverFile = saveCoverFromBuffer(metadata.coverBuffer)
+
+  game.name = metadata.name
+  game.store = metadata.store
+  game.storeUrl = metadata.storeUrl
+  game.description = metadata.description
+  game.review = metadata.review
+  if (coverFile) {
+    removeIcon(game.coverFile)
+    game.coverFile = coverFile
+  }
+  writeGames(games)
+  return toGame(game)
+}
+
+export function updateGame(id: string, input: GameUpdate): Game[] {
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+
+  if (typeof input.name === 'string') {
+    const name = input.name.trim()
+    if (!name) throw new Error('Give the game a name.')
+    game.name = name
+  }
+  if (typeof input.description === 'string') {
+    game.description = input.description.trim() || undefined
+  }
+  if (input.coverDataUrl === null) {
+    removeIcon(game.coverFile)
+    game.coverFile = undefined
+  } else if (typeof input.coverDataUrl === 'string') {
+    game.coverFile = saveCoverFromDataUrl(input.coverDataUrl, game.coverFile)
+  }
+
+  writeGames(games)
+  return listGames()
 }
 
 export async function launchGame(id: string): Promise<void> {

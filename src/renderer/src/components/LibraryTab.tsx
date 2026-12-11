@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, FolderOpen, Gamepad2, Globe2, Play, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, FolderOpen, Gamepad2, Globe2, Pencil, Play, Plus, Trash2 } from 'lucide-react'
 import type { Game } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
+import GameEditorDialog from './GameEditorDialog'
 import StoreGameDialog from './StoreGameDialog'
 
 interface Props {
@@ -14,6 +15,7 @@ export default function LibraryTab({ notify }: Props) {
   const [loaded, setLoaded] = useState(false)
   const [removeTarget, setRemoveTarget] = useState<Game | null>(null)
   const [storeDialogOpen, setStoreDialogOpen] = useState(false)
+  const [editTarget, setEditTarget] = useState<Game | null>(null)
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -30,6 +32,7 @@ export default function LibraryTab({ notify }: Props) {
       if (game) {
         await reload()
         notify(`Added ${game.name} to your library.`)
+        setEditTarget(game)
       }
     } catch (error) {
       notify(getErrorMessage(error))
@@ -167,6 +170,13 @@ export default function LibraryTab({ notify }: Props) {
                   </button>
                 )}
                 <button
+                  className="icon-btn"
+                  onClick={() => setEditTarget(game)}
+                  title="Edit game"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
                   className="icon-btn danger"
                   onClick={() => setRemoveTarget(game)}
                   title="Remove from library"
@@ -200,6 +210,15 @@ export default function LibraryTab({ notify }: Props) {
 
       {storeDialogOpen && (
         <StoreGameDialog onClose={() => setStoreDialogOpen(false)} onAdded={handleStoreAdded} />
+      )}
+
+      {editTarget && (
+        <GameEditorDialog
+          game={editTarget}
+          onClose={() => setEditTarget(null)}
+          onUpdated={reload}
+          notify={notify}
+        />
       )}
     </section>
   )

@@ -29,6 +29,19 @@ export interface Game {
   addedAt: number
 }
 
+export interface GameUpdate {
+  name?: string
+  description?: string
+  /** undefined = unchanged, null = remove, string = new image data URL */
+  coverDataUrl?: string | null
+}
+
+export interface SteamSearchResult {
+  appId: string
+  name: string
+  image?: string
+}
+
 export interface QbConnectionSettings {
   url: string
   username: string
@@ -98,6 +111,10 @@ export interface HarborApi {
     list: () => Promise<Game[]>
     add: () => Promise<Game | null>
     addFromStore: (url: string) => Promise<Game>
+    update: (id: string, input: GameUpdate) => Promise<Game[]>
+    chooseExecutable: (id: string) => Promise<Game | null>
+    applyStore: (id: string, url: string) => Promise<Game>
+    searchSteam: (term: string) => Promise<SteamSearchResult[]>
     launch: (id: string) => Promise<void>
     openStore: (id: string) => Promise<void>
     remove: (id: string) => Promise<Game[]>

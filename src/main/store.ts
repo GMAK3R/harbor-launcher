@@ -96,11 +96,22 @@ export function iconDataUrl(file?: string): string | undefined {
 }
 
 export function saveIconFromDataUrl(dataUrl: string, existing?: string): string {
+  return saveImageFromDataUrl(dataUrl, 128, existing)
+}
+
+export function saveCoverFromDataUrl(dataUrl: string, existing?: string): string {
+  return saveImageFromDataUrl(dataUrl, 420, existing)
+}
+
+function saveImageFromDataUrl(dataUrl: string, maxWidth: number, existing?: string): string {
   const match = /^data:image\/(png|jpe?g|webp|gif|bmp);base64,(.+)$/i.exec(dataUrl)
   if (!match) throw new Error('Unsupported image — use PNG, JPEG, WebP, GIF, or BMP.')
   let image = nativeImage.createFromBuffer(Buffer.from(match[2], 'base64'))
   if (image.isEmpty()) throw new Error('That image could not be read.')
-  image = image.resize({ width: 128, quality: 'best' })
+  const { width } = image.getSize()
+  if (width > maxWidth) {
+    image = image.resize({ width: maxWidth, quality: 'best' })
+  }
   const filename = `${randomUUID()}.png`
   fs.writeFileSync(join(iconsDir(), filename), image.toPNG())
   if (existing) removeIcon(existing)

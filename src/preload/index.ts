@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   BrowserState,
+  GameUpdate,
   HarborApi,
   QbConnectionSettings,
   Rect,
@@ -19,6 +20,10 @@ const api: HarborApi = {
     list: () => ipcRenderer.invoke('games:list'),
     add: () => ipcRenderer.invoke('games:add'),
     addFromStore: (url: string) => ipcRenderer.invoke('games:addFromStore', url),
+    update: (id: string, input: GameUpdate) => ipcRenderer.invoke('games:update', id, input),
+    chooseExecutable: (id: string) => ipcRenderer.invoke('games:chooseExecutable', id),
+    applyStore: (id: string, url: string) => ipcRenderer.invoke('games:applyStore', id, url),
+    searchSteam: (term: string) => ipcRenderer.invoke('games:searchSteam', term),
     launch: (id: string) => ipcRenderer.invoke('games:launch', id),
     openStore: (id: string) => ipcRenderer.invoke('games:openStore', id),
     remove: (id: string) => ipcRenderer.invoke('games:remove', id),

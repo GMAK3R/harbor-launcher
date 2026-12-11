@@ -1,3 +1,5 @@
+import type { SteamSearchResult } from '../shared/types'
+
 export interface StoreMetadata {
   name: string
   store: string
@@ -137,27 +139,46 @@ function extractPageMeta(html: string, baseUrl: URL): PageMeta {
   }
 }
 
+async function withRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await operation()
+    } catch (error) {
+      lastError = error
+      if (attempt < attempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 600))
+      }
+    }
+  }
+  throw lastError
+}
+
 async function fetchText(url: string): Promise<string> {
-  const response = await fetch(url, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      'Accept-Language': 'en-US,en;q=0.9',
-      Accept: 'text/html,application/xhtml+xml'
-    },
-    signal: AbortSignal.timeout(20000),
-    redirect: 'follow'
+  return withRetry(async () => {
+    const response = await fetch(url, {
+      headers: {
+        'User-Agent': USER_AGENT,
+        'Accept-Language': 'en-US,en;q=0.9',
+        Accept: 'text/html,application/xhtml+xml'
+      },
+      signal: AbortSignal.timeout(20000),
+      redirect: 'follow'
+    })
+    if (!response.ok) throw new Error(`Could not load the store page (HTTP ${response.status}).`)
+    return await response.text()
   })
-  if (!response.ok) throw new Error(`Could not load the store page (HTTP ${response.status}).`)
-  return await response.text()
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
-    headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
-    signal: AbortSignal.timeout(15000)
+  return withRetry(async () => {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
+      signal: AbortSignal.timeout(15000)
+    })
+    if (!response.ok) throw new Error(`Store request failed (HTTP ${response.status}).`)
+    return (await response.json()) as T
   })
-  if (!response.ok) throw new Error(`Store request failed (HTTP ${response.status}).`)
-  return (await response.json()) as T
 }
 
 async function fetchImage(url: string): Promise<Buffer | undefined> {
@@ -254,6 +275,24 @@ async function fetchOfficialPage(url: URL, store: string): Promise<StoreMetadata
     description: meta.description,
     coverBuffer
   }
+}
+
+export async function searchSteam(term: string): Promise<SteamSearchResult[]> {
+  const query = term.trim()
+  if (!query) return []
+  const payload = await fetchJson<{
+    items?: Array<{ type?: string; id?: number; name?: string; tiny_image?: string }>
+  }>(
+    `https://store.steampowered.com/api/storesearch/?term=${encodeURIComponent(query)}&l=english&cc=US`
+  )
+  return (payload.items ?? [])
+    .filter((item) => item.type === 'app' && typeof item.id === 'number' && item.name)
+    .slice(0, 6)
+    .map((item) => ({
+      appId: String(item.id),
+      name: String(item.name),
+      image: typeof item.tiny_image === 'string' ? item.tiny_image : undefined
+    }))
 }
 
 export async function fetchStoreMetadata(rawUrl: string): Promise<StoreMetadata> {

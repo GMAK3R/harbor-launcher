@@ -3,11 +3,12 @@ import { X } from 'lucide-react'
 
 interface Props {
   title: string
+  wide?: boolean
   onClose: () => void
   children: ReactNode
 }
 
-export default function Modal({ title, onClose, children }: Props) {
+export default function Modal({ title, wide, onClose, children }: Props) {
   useEffect(() => {
     const handler = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') onClose()
@@ -23,7 +24,7 @@ export default function Modal({ title, onClose, children }: Props) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="modal">
+      <div className={`modal ${wide ? 'wide' : ''}`}>
         <div className="modal-header">
           <h2>{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Close">

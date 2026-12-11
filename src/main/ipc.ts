@@ -4,11 +4,15 @@ import {
   listGames,
   addGame,
   addGameFromStore,
+  updateGame,
+  chooseGameExecutable,
+  applyStoreMetadataToGame,
   launchGame,
   openGameStore,
   removeGame,
   showGameInFolder
 } from './games'
+import { searchSteam } from './stores'
 import { getSettings, saveSettings, dataDir } from './store'
 import {
   getQbSnapshot,
@@ -31,7 +35,7 @@ import {
   browserOpenExternal,
   setBrowserDarkSites
 } from './browser'
-import type { QbConnectionSettings, Rect, Settings, SiteInput } from '../shared/types'
+import type { GameUpdate, QbConnectionSettings, Rect, Settings, SiteInput } from '../shared/types'
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('sites:list', () => listSites())
@@ -42,6 +46,14 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:list', () => listGames())
   ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))
   ipcMain.handle('games:addFromStore', (_event, url: string) => addGameFromStore(url))
+  ipcMain.handle('games:update', (_event, id: string, input: GameUpdate) => updateGame(id, input))
+  ipcMain.handle('games:chooseExecutable', (event, id: string) =>
+    chooseGameExecutable(BrowserWindow.fromWebContents(event.sender), id)
+  )
+  ipcMain.handle('games:applyStore', (_event, id: string, url: string) =>
+    applyStoreMetadataToGame(id, url)
+  )
+  ipcMain.handle('games:searchSteam', (_event, term: string) => searchSteam(term))
   ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
   ipcMain.handle('games:openStore', (_event, id: string) => openGameStore(id))
   ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))
