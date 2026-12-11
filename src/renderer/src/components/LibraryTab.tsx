@@ -20,6 +20,7 @@ import ConfirmDialog from './ConfirmDialog'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import GameEditorDialog from './GameEditorDialog'
 import StoreGameDialog from './StoreGameDialog'
+import LibrarySearch from './LibrarySearch'
 
 interface Props {
   notify: (message: string) => void
@@ -48,6 +49,7 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
   const [scanning, setScanning] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
   const [storeFilter, setStoreFilter] = useState<StoreFilter>('all')
+  const [query, setQuery] = useState('')
   const artAttempted = useRef(new Set<string>())
   const [failedArt, setFailedArt] = useState<Record<string, string>>({})
 
@@ -281,7 +283,16 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
   }
 
   const isHiddenView = storeFilter === 'hidden'
-  const hiddenGames = games.filter((game) => game.hidden)
+  const normalizeSearch = (value: string): string =>
+    value
+      .toLowerCase()
+      .replace(/[®™©]/g, '')
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim()
+  const normalizedQuery = normalizeSearch(query)
+  const matchesQuery = (game: Game): boolean =>
+    !normalizedQuery || normalizeSearch(game.name).includes(normalizedQuery)
+  const hiddenGames = games.filter((game) => game.hidden && matchesQuery(game))
 
   const matchesFilter = (game: Game): boolean => {
     if (game.hidden) return false
@@ -292,11 +303,15 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
 
   const installed = isHiddenView
     ? []
-    : games.filter((game) => game.installed !== false && matchesFilter(game))
+    : games.filter(
+        (game) => game.installed !== false && matchesFilter(game) && matchesQuery(game)
+      )
   const installable = isHiddenView
     ? []
     : games
-        .filter((game) => game.installed === false && matchesFilter(game))
+        .filter(
+          (game) => game.installed === false && matchesFilter(game) && matchesQuery(game)
+        )
         .sort((a, b) => a.name.localeCompare(b.name))
   const visibleInstallable = showAllInstallable
     ? installable
@@ -441,17 +456,20 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
       ) : (
         <>
           <div className="library-toolbar">
-            <div className="filter-chips" role="group" aria-label="Filter library">
-              {STORE_FILTERS.map((filter) => (
-                <button
-                  key={filter.value}
-                  type="button"
-                  className={`filter-chip ${storeFilter === filter.value ? 'active' : ''}`}
-                  onClick={() => setStoreFilter(filter.value)}
-                >
-                  {filter.label}
-                </button>
-              ))}
+            <div className="library-toolbar-left">
+              <div className="filter-chips" role="group" aria-label="Filter library">
+                {STORE_FILTERS.map((filter) => (
+                  <button
+                    key={filter.value}
+                    type="button"
+                    className={`filter-chip ${storeFilter === filter.value ? 'active' : ''}`}
+                    onClick={() => setStoreFilter(filter.value)}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+              <LibrarySearch value={query} onChange={setQuery} />
             </div>
             <span className="filter-count">
               {isHiddenView ? hiddenGames.length : installed.length + installable.length} shown
@@ -463,13 +481,19 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
               <div className="games-grid">{hiddenGames.map(renderCard)}</div>
             ) : (
               <p className="hint library-filter-empty">
-                No hidden games. Right-click a game and choose “Hide from library”.
+                {normalizedQuery
+                  ? `No hidden games match “${query.trim()}”.`
+                  : 'No hidden games. Right-click a game and choose “Hide from library”.'}
               </p>
             )
           ) : (
             <>
           {installed.length === 0 && installable.length === 0 && (
-            <p className="hint library-filter-empty">No games match this filter.</p>
+            <p className="hint library-filter-empty">
+              {normalizedQuery
+                ? `No games match “${query.trim()}”.`
+                : 'No games match this filter.'}
+            </p>
           )}
 
           {installed.length > 0 && (
