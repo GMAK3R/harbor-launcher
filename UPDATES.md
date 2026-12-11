@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.5.1 — 2026-12-11
+
+- Fixed embedded sites opening blank. The browser view was receiving zero-size bounds because a DOMRect was passed over IPC; bounds are now normalized to a plain rectangle, so pages fill the panel correctly.
+
 ## v0.5.0 — 2026-12-11
 
 - Library cards are now full-bleed box art with no action icons. Hover shows the title and review score; right-click opens a Windows Explorer-style menu with Play, Open store page, Show in folder, Edit game, and Remove from library.
