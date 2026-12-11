@@ -1857,18 +1857,18 @@ input[type='range'] {
 .game-preview {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .preview-gallery {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .preview-main {
   width: 100%;
-  max-height: 320px;
+  max-height: min(220px, 30vh);
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border: 1px solid var(--border);
@@ -1878,7 +1878,7 @@ input[type='range'] {
 
 .preview-loading {
   width: 100%;
-  max-height: 320px;
+  max-height: min(220px, 30vh);
   aspect-ratio: 16 / 9;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1915,8 +1915,8 @@ input[type='range'] {
 }
 
 .preview-thumb {
-  width: 82px;
-  height: 46px;
+  width: 70px;
+  height: 39px;
   flex-shrink: 0;
   padding: 0;
   overflow: hidden;
@@ -1944,7 +1944,7 @@ input[type='range'] {
 .preview-info {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .preview-meta {
@@ -1962,7 +1962,7 @@ input[type='range'] {
 }
 
 .preview-description {
-  max-height: 150px;
+  max-height: min(90px, 15vh);
   margin: 0;
   overflow-y: auto;
   color: var(--text);
@@ -1978,8 +1978,8 @@ input[type='range'] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 4px;
+  gap: 10px;
+  margin-top: 2px;
 }
 
 .preview-store {
@@ -1987,11 +1987,16 @@ input[type='range'] {
 }
 
 .preview-launch {
-  min-width: 180px;
-  padding: 18px 32px;
-  border-radius: 12px;
-  font-size: 16px;
+  min-width: 150px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-size: 14px;
   margin-left: auto;
+}
+
+.preview-launch svg {
+  width: 17px;
+  height: 17px;
 }
 
 .game-editor {
