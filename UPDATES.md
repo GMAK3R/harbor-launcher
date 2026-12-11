@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.24.0 — 2026-12-11
+
+- Added an Online themes card to the Themes tab. It lists curated sources for Discord CSS (BetterDiscord Themes, DiscordStyles, Vencord) and wallpapers (Wallpaper Engine Workshop, MotionBGS), plus an optional 18+ section behind a toggle with an age warning. Visit opens a source in your browser; back in Harbor you can paste a direct .theme.css / image / GIF / video link or use Install file… to copy one in. Downloads are saved to the launcher data folder (data/themes and data/wallpapers), applied immediately, and downloaded Discord themes show up in the normal theme list with a Harbor source chip. Downloaded wallpapers get a thumbnail library on the card with Apply/Remove, and removing the active wallpaper clears the background.
+
 ## v0.23.0 — 2026-12-11
 
 - Site icons now use each site's own artwork instead of a small favicon service. Harbor reads the web-app manifest (often a 512 px icon), apple-touch-icon, and sized <link rel=icon> entries, picks the largest usable image, and trims transparent or uniform margins so the logo fills its circular tile — Vimm's icon, for example, was a circle on a white square and now fills the circle. This applies to every site added, and existing sites can be updated with the new Refresh icons button in the Sites header or right-click → Refresh icon. Custom uploaded icons are left untouched.
