@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.8.0 — 2026-12-11
+
+- Added built-in ad and tracker blocking for embedded sites using the Ghostery engine with EasyList, EasyPrivacy, and uBlock-compatible filter lists — the open ecosystem Brave's blocker is built on. Includes cosmetic filtering, a cached filter engine, and a Settings, Privacy toggle.
+
 ## v0.7.0 — 2026-12-11
 
 - Opening a site now hides the Sites header, subtitle, and Add site button, and the embedded page fills the entire right-hand content area edge-to-edge with the toolbar on top.
