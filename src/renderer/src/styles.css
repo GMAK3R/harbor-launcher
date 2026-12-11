@@ -754,6 +754,51 @@ input:focus-visible {
 
 /* ---------- Downloads ---------- */
 
+.fdm-card {
+  margin-bottom: 18px;
+}
+
+.fdm-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.fdm-card-header h2 {
+  margin: 0 0 4px;
+}
+
+.fdm-card-header .card-sub {
+  margin-bottom: 14px;
+}
+
+.fdm-card-header .btn {
+  flex-shrink: 0;
+}
+
+.fdm-row {
+  display: flex;
+  gap: 10px;
+}
+
+.fdm-row .input {
+  flex: 1;
+}
+
+.fdm-status {
+  margin-top: 9px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fdm-card .banner {
+  margin-bottom: 0;
+}
+
 .conn-chip {
   display: inline-flex;
   align-items: center;

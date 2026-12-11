@@ -16,6 +16,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [testing, setTesting] = useState(false)
   const [testResult, setTestResult] = useState<QbTestResult | null>(null)
   const [dataFolder, setDataFolder] = useState('')
+  const [fdmDetected, setFdmDetected] = useState<string | null>(null)
 
   useEffect(() => {
     setForm(settings)
@@ -23,12 +24,23 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
 
   useEffect(() => {
     window.api.settings.dataFolder().then(setDataFolder)
+    window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
   }, [])
 
   const updateQb = (key: keyof QbConnectionSettings, value: string): void => {
     if (!form) return
     setForm({ ...form, qbittorrent: { ...form.qbittorrent, [key]: value } })
     setTestResult(null)
+  }
+
+  const chooseFdm = async (): Promise<void> => {
+    if (!form) return
+    try {
+      const chosen = await window.api.fdm.chooseExecutable()
+      if (chosen) setForm({ ...form, fdmPath: chosen })
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
   }
 
   const save = async (): Promise<void> => {
@@ -138,6 +150,43 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                   ? `Connected — qBittorrent ${testResult.version}`
                   : testResult.error}
               </span>
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <h2>Free Download Manager</h2>
+          <p className="card-sub">
+            Harbor can send direct HTTP, HTTPS, and FTP links to FDM from the Downloads tab.
+            Leave the path empty to auto-detect a default install; progress stays in FDM.
+          </p>
+          <div className="field">
+            <label>FDM executable</label>
+            <div className="editor-exe-row">
+              <span className={`path-box exe-box ${form.fdmPath || fdmDetected ? '' : 'empty'}`}>
+                {form.fdmPath || fdmDetected || 'Not found'}
+              </span>
+              <button type="button" className="btn btn-ghost btn-small" onClick={chooseFdm}>
+                Browse…
+              </button>
+            </div>
+          </div>
+          <div className="form-actions">
+            <span className="hint">
+              {form.fdmPath
+                ? 'Custom path, saved with Settings.'
+                : fdmDetected
+                  ? 'Auto-detected — leave blank to keep using this path.'
+                  : 'Install Free Download Manager or browse to fdm.exe.'}
+            </span>
+            {form.fdmPath && (
+              <button
+                type="button"
+                className="link-btn muted"
+                onClick={() => setForm({ ...form, fdmPath: '' })}
+              >
+                Use auto-detect
+              </button>
             )}
           </div>
         </div>

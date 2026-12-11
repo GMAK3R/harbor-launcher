@@ -55,6 +55,13 @@ export interface Settings {
   darkSites: boolean
   /** Block ads and trackers on embedded web pages. */
   blockAds: boolean
+  /** Optional override for the Free Download Manager executable. */
+  fdmPath: string
+}
+
+export interface FdmInfo {
+  path: string | null
+  detectedPath: string | null
 }
 
 export interface Torrent {
@@ -127,6 +134,12 @@ export interface HarborApi {
     save: (settings: Settings) => Promise<Settings>
     dataFolder: () => Promise<string>
     openDataFolder: () => Promise<void>
+  }
+  fdm: {
+    info: () => Promise<FdmInfo>
+    chooseExecutable: () => Promise<string | null>
+    add: (links: string[]) => Promise<void>
+    open: () => Promise<void>
   }
   qb: {
     snapshot: () => Promise<QbSnapshot>

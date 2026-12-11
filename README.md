@@ -40,6 +40,16 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Paste magnet links or `.torrent` URLs and send them straight to qBittorrent.
 - Filter by all / downloading / completed.
 
+### Free Download Manager
+
+Harbor can hand direct HTTP/HTTPS/FTP links to Free Download Manager. It auto-detects the default FDM install (or you can browse to `fdm.exe` in Settings) and sends links with FDM's silent command line:
+
+```
+fdm.exe --url <link> --silent
+```
+
+FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Torrents and magnets stay on the qBittorrent side.
+
 ### Ad blocking
 
 Embedded sites are filtered by the Ghostery adblocker engine using EasyList, EasyPrivacy, and uBlock Origin-compatible rules — the same open filter ecosystem Brave's blocker is built on. Lists are downloaded once and cached in your user data folder. Toggle it under **Settings → Privacy**.

@@ -35,6 +35,12 @@ const api: HarborApi = {
     dataFolder: () => ipcRenderer.invoke('settings:dataFolder'),
     openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
   },
+  fdm: {
+    info: () => ipcRenderer.invoke('fdm:info'),
+    chooseExecutable: () => ipcRenderer.invoke('fdm:chooseExecutable'),
+    add: (links: string[]) => ipcRenderer.invoke('fdm:add', links),
+    open: () => ipcRenderer.invoke('fdm:open')
+  },
   qb: {
     snapshot: () => ipcRenderer.invoke('qb:snapshot'),
     test: (settings: QbConnectionSettings) => ipcRenderer.invoke('qb:test', settings),

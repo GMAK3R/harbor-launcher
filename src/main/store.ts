@@ -29,7 +29,8 @@ export const DEFAULT_SETTINGS: Settings = {
   qbittorrent: { url: '', username: 'admin', password: '' },
   iconSize: 64,
   darkSites: true,
-  blockAds: true
+  blockAds: true,
+  fdmPath: ''
 }
 
 function ensureDir(dir: string): string {

@@ -15,6 +15,7 @@ import {
 import { searchSteam } from './stores'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
+import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
   getQbSnapshot,
   testQbConnection,
@@ -69,6 +70,13 @@ export function registerIpcHandlers(): void {
     setAdBlockingEnabled(settings.blockAds)
     return getSettings()
   })
+  ipcMain.handle('fdm:info', () => getFdmInfo())
+  ipcMain.handle('fdm:chooseExecutable', (event) =>
+    chooseFdmExecutable(BrowserWindow.fromWebContents(event.sender))
+  )
+  ipcMain.handle('fdm:add', (_event, links: string[]) => addFdmDownloads(links))
+  ipcMain.handle('fdm:open', () => openFdm())
+
   ipcMain.handle('settings:dataFolder', () => dataDir())
   ipcMain.handle('settings:openDataFolder', async () => {
     await shell.openPath(dataDir())

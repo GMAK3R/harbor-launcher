@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowDown,
   ArrowUp,
+  Download,
+  ExternalLink,
   FolderOpen,
   Gauge,
   Loader2,
@@ -10,7 +12,7 @@ import {
   Plus,
   Trash2
 } from 'lucide-react'
-import type { QbSnapshot, Torrent } from '@shared/types'
+import type { FdmInfo, QbSnapshot, Torrent } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import { formatBytes, formatEta, formatPercent, formatSpeed } from '../lib/format'
 import { isComplete, isDownloading, isError, isPaused, torrentStateLabel } from '../lib/torrents'
@@ -39,6 +41,16 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
   const [adding, setAdding] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<Torrent | null>(null)
   const [deleteFiles, setDeleteFiles] = useState(false)
+  const [fdm, setFdm] = useState<FdmInfo | null>(null)
+  const [fdmText, setFdmText] = useState('')
+  const [sendingFdm, setSendingFdm] = useState(false)
+
+  useEffect(() => {
+    window.api.fdm
+      .info()
+      .then(setFdm)
+      .catch(() => setFdm({ path: null, detectedPath: null }))
+  }, [])
 
   const torrents = snapshot?.torrents ?? []
 
@@ -51,6 +63,34 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
     if (filter === 'completed') return list.filter((torrent) => isComplete(torrent))
     return list
   }, [torrents, filter])
+
+  const sendToFdm = async (): Promise<void> => {
+    const links = fdmText
+      .split(/\s+/)
+      .map((value) => value.trim())
+      .filter(Boolean)
+    if (links.length === 0) return
+    setSendingFdm(true)
+    try {
+      await window.api.fdm.add(links)
+      setFdmText('')
+      notify(
+        `Sent ${links.length === 1 ? 'link' : `${links.length} links`} to Free Download Manager.`
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setSendingFdm(false)
+    }
+  }
+
+  const openFdm = async (): Promise<void> => {
+    try {
+      await window.api.fdm.open()
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
 
   const handleAdd = async (): Promise<void> => {
     const urls = magnetText
@@ -100,7 +140,9 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
       <header className="page-header">
         <div>
           <h1>Downloads</h1>
-          <p className="page-subtitle">Live progress straight from qBittorrent.</p>
+          <p className="page-subtitle">
+            Torrent progress from qBittorrent, direct links through Free Download Manager.
+          </p>
         </div>
         {snapshot?.configured && (
           <span className="conn-chip">
@@ -109,6 +151,60 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
           </span>
         )}
       </header>
+
+      <div className="card fdm-card">
+        <div className="fdm-card-header">
+          <div>
+            <h2>Free Download Manager</h2>
+            <p className="card-sub">
+              Send direct HTTP, HTTPS, or FTP links to FDM. Progress stays in FDM&apos;s own
+              window.
+            </p>
+          </div>
+          {fdm?.path && (
+            <button className="btn btn-ghost" onClick={openFdm}>
+              <ExternalLink size={15} /> Open FDM
+            </button>
+          )}
+        </div>
+
+        {fdm === null ? (
+          <span className="hint">Checking for Free Download Manager…</span>
+        ) : fdm.path ? (
+          <>
+            <div className="fdm-row">
+              <input
+                className="input"
+                placeholder="Paste a direct download link…"
+                value={fdmText}
+                onChange={(event) => setFdmText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') void sendToFdm()
+                }}
+                disabled={sendingFdm}
+                spellCheck={false}
+              />
+              <button
+                className="btn btn-primary"
+                onClick={sendToFdm}
+                disabled={sendingFdm || !fdmText.trim()}
+              >
+                <Download size={16} /> {sendingFdm ? 'Sending…' : 'Send to FDM'}
+              </button>
+            </div>
+            <div className="fdm-status" title={fdm.path}>
+              Found: {fdm.path}
+            </div>
+          </>
+        ) : (
+          <div className="banner fdm-missing">
+            <span>Free Download Manager wasn&apos;t found on this PC.</span>
+            <button className="btn btn-ghost" onClick={onGoToSettings}>
+              Set path in Settings
+            </button>
+          </div>
+        )}
+      </div>
 
       {!snapshot ? (
         <div className="empty-state">
