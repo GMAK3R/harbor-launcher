@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.24.1 — 2026-12-11
+
+- Trimmed the Online themes sources to just BetterDiscord Themes and the Wallpaper Engine Workshop, both with Visit buttons. Removed DiscordStyles, MotionBGS, the 18+ toggle, and all adult sources. Vencord stays as a detection-only row that reports Detected or Not installed using its theme folder, with no Visit button.
+
 ## v0.24.0 — 2026-12-11
 
 - Added an Online themes card to the Themes tab. It lists curated sources for Discord CSS (BetterDiscord Themes, DiscordStyles, Vencord) and wallpapers (Wallpaper Engine Workshop, MotionBGS), plus an optional 18+ section behind a toggle with an age warning. Visit opens a source in your browser; back in Harbor you can paste a direct .theme.css / image / GIF / video link or use Install file… to copy one in. Downloads are saved to the launcher data folder (data/themes and data/wallpapers), applied immediately, and downloaded Discord themes show up in the normal theme list with a Harbor source chip. Downloaded wallpapers get a thumbnail library on the card with Apply/Remove, and removing the active wallpaper clears the background.
