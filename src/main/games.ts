@@ -6,10 +6,12 @@ import {
   readGames,
   writeGames,
   saveIconFromBuffer,
+  saveCoverFromBuffer,
   removeIcon,
   toGame,
   type StoredGame
 } from './store'
+import { fetchStoreMetadata } from './stores'
 import type { Game } from '../shared/types'
 
 function findGame(id: string): StoredGame {
@@ -56,8 +58,46 @@ export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
   return toGame(stored)
 }
 
+export async function addGameFromStore(url: string): Promise<Game> {
+  const metadata = await fetchStoreMetadata(url)
+  const games = readGames()
+  const existing = games.find((entry) => entry.storeUrl === metadata.storeUrl)
+
+  let coverFile: string | undefined
+  if (metadata.coverBuffer) coverFile = saveCoverFromBuffer(metadata.coverBuffer)
+
+  if (existing) {
+    existing.name = metadata.name
+    existing.store = metadata.store
+    existing.description = metadata.description
+    existing.review = metadata.review
+    if (coverFile) {
+      removeIcon(existing.coverFile)
+      existing.coverFile = coverFile
+    }
+    writeGames(games)
+    return toGame(existing)
+  }
+
+  const stored: StoredGame = {
+    id: randomUUID(),
+    name: metadata.name,
+    store: metadata.store,
+    storeUrl: metadata.storeUrl,
+    description: metadata.description,
+    review: metadata.review,
+    coverFile,
+    addedAt: Date.now()
+  }
+  writeGames([...games, stored])
+  return toGame(stored)
+}
+
 export async function launchGame(id: string): Promise<void> {
   const game = findGame(id)
+  if (!game.exePath) {
+    throw new Error('This entry has no executable. Open its store page instead.')
+  }
   if (!fs.existsSync(game.exePath)) {
     throw new Error('That executable no longer exists at its saved path.')
   }
@@ -65,14 +105,25 @@ export async function launchGame(id: string): Promise<void> {
   if (error) throw new Error(error)
 }
 
+export async function openGameStore(id: string): Promise<void> {
+  const game = findGame(id)
+  if (!game.storeUrl) throw new Error('This game has no store link.')
+  await shell.openExternal(game.storeUrl)
+}
+
 export function showGameInFolder(id: string): void {
-  shell.showItemInFolder(findGame(id).exePath)
+  const game = findGame(id)
+  if (!game.exePath) return
+  shell.showItemInFolder(game.exePath)
 }
 
 export function removeGame(id: string): Game[] {
   const games = readGames()
   const game = games.find((entry) => entry.id === id)
-  if (game) removeIcon(game.iconFile)
+  if (game) {
+    removeIcon(game.iconFile)
+    removeIcon(game.coverFile)
+  }
   writeGames(games.filter((entry) => entry.id !== id))
   return listGames()
 }

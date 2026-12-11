@@ -230,6 +230,12 @@ input:focus-visible {
   flex-shrink: 0;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .page-header h1 {
   font-size: 24px;
   margin: 0 0 4px;
@@ -598,6 +604,14 @@ input:focus-visible {
   line-height: 1.55;
 }
 
+.empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* ---------- Games ---------- */
 
 .games-grid {
@@ -619,7 +633,7 @@ input:focus-visible {
 .game-art {
   position: relative;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 2 / 3;
   border: none;
   border-radius: 10px;
   overflow: hidden;
@@ -635,13 +649,24 @@ input:focus-visible {
 .game-art img {
   width: 100%;
   height: 100%;
-  padding: 12px;
+  padding: 16px;
+  object-fit: contain;
+}
+
+.game-art img.game-cover {
+  padding: 0;
+  object-fit: cover;
+}
+
+.game-art img.game-icon {
+  padding: 20%;
   object-fit: contain;
 }
 
 .game-play {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   background: rgba(5, 10, 14, 0.45);
@@ -650,16 +675,55 @@ input:focus-visible {
   transition: opacity 0.15s;
 }
 
+.game-review {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(6, 12, 16, 0.78);
+  color: #d1fae5;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
 .game-art:hover .game-play {
   opacity: 1;
 }
 
+.game-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .game-title {
+  flex: 1;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.store-chip {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .game-actions {
@@ -1073,6 +1137,13 @@ input[type='range'] {
 .hint {
   color: var(--text-muted);
   font-size: 11.5px;
+}
+
+.store-examples {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.55;
 }
 
 .form-error {

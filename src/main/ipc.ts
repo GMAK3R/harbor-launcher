@@ -1,6 +1,14 @@
 import { app, BrowserWindow, ipcMain, shell } from 'electron'
 import { listSites, addSite, updateSite, removeSite } from './sites'
-import { listGames, addGame, launchGame, removeGame, showGameInFolder } from './games'
+import {
+  listGames,
+  addGame,
+  addGameFromStore,
+  launchGame,
+  openGameStore,
+  removeGame,
+  showGameInFolder
+} from './games'
 import { getSettings, saveSettings, dataDir } from './store'
 import {
   getQbSnapshot,
@@ -32,7 +40,9 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('games:list', () => listGames())
   ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))
+  ipcMain.handle('games:addFromStore', (_event, url: string) => addGameFromStore(url))
   ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
+  ipcMain.handle('games:openStore', (_event, id: string) => openGameStore(id))
   ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))
   ipcMain.handle('games:showInFolder', (_event, id: string) => {
     showGameInFolder(id)

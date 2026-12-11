@@ -17,8 +17,15 @@ export interface SiteInput {
 export interface Game {
   id: string
   name: string
-  exePath: string
+  exePath?: string
   icon?: string
+  /** Box art fetched from an official store page. */
+  cover?: string
+  store?: string
+  storeUrl?: string
+  description?: string
+  /** e.g. "Very Positive · 94% of 12,345" */
+  review?: string
   addedAt: number
 }
 
@@ -88,7 +95,9 @@ export interface HarborApi {
   games: {
     list: () => Promise<Game[]>
     add: () => Promise<Game | null>
+    addFromStore: (url: string) => Promise<Game>
     launch: (id: string) => Promise<void>
+    openStore: (id: string) => Promise<void>
     remove: (id: string) => Promise<Game[]>
     showInFolder: (id: string) => Promise<void>
   }

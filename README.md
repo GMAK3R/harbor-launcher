@@ -14,9 +14,10 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 
 ### Library
 
-- Add any game executable with a native file picker.
-- Icons are pulled straight from the executable automatically.
-- One click to launch; jump to the install folder when you need it.
+- Add any game executable with a native file picker; icons are pulled straight from the exe automatically.
+- Add official store entries: paste a Steam app link or ID, an itch.io page, GOG, or Epic Games Store URL to pull in the official box art, description, and review score.
+- Store entries show box art with a review badge; click the art or the link button to open the store page.
+- One click to launch installed games; jump to the install folder when you need it.
 
 ### Sites
 

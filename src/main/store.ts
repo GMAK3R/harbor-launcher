@@ -15,8 +15,13 @@ export interface StoredSite {
 export interface StoredGame {
   id: string
   name: string
-  exePath: string
+  exePath?: string
   iconFile?: string
+  coverFile?: string
+  store?: string
+  storeUrl?: string
+  description?: string
+  review?: string
   addedAt: number
 }
 
@@ -102,9 +107,20 @@ export function saveIconFromDataUrl(dataUrl: string, existing?: string): string 
 }
 
 export function saveIconFromBuffer(buffer: Buffer): string | undefined {
+  return saveImageFromBuffer(buffer, 128)
+}
+
+export function saveCoverFromBuffer(buffer: Buffer): string | undefined {
+  return saveImageFromBuffer(buffer, 420)
+}
+
+function saveImageFromBuffer(buffer: Buffer, maxWidth: number): string | undefined {
   let image = nativeImage.createFromBuffer(buffer)
   if (image.isEmpty()) return undefined
-  image = image.resize({ width: 128, quality: 'best' })
+  const { width } = image.getSize()
+  if (width > maxWidth) {
+    image = image.resize({ width: maxWidth, quality: 'best' })
+  }
   const filename = `${randomUUID()}.png`
   fs.writeFileSync(join(iconsDir(), filename), image.toPNG())
   return filename
@@ -135,6 +151,11 @@ export function toGame(stored: StoredGame): Game {
     name: stored.name,
     exePath: stored.exePath,
     addedAt: stored.addedAt,
-    icon: iconDataUrl(stored.iconFile)
+    icon: iconDataUrl(stored.iconFile),
+    cover: iconDataUrl(stored.coverFile),
+    store: stored.store,
+    storeUrl: stored.storeUrl,
+    description: stored.description,
+    review: stored.review
   }
 }

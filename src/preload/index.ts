@@ -18,7 +18,9 @@ const api: HarborApi = {
   games: {
     list: () => ipcRenderer.invoke('games:list'),
     add: () => ipcRenderer.invoke('games:add'),
+    addFromStore: (url: string) => ipcRenderer.invoke('games:addFromStore', url),
     launch: (id: string) => ipcRenderer.invoke('games:launch', id),
+    openStore: (id: string) => ipcRenderer.invoke('games:openStore', id),
     remove: (id: string) => ipcRenderer.invoke('games:remove', id),
     showInFolder: (id: string) => ipcRenderer.invoke('games:showInFolder', id)
   },
