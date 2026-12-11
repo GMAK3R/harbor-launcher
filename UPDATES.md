@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.21.3 — 2026-12-11
+
+- The Steam Web API key is now masked with the usual password dots while typing or pasting. The field uses a password input with autocomplete off, so the key isn't shoulder-surfable, and it still saves and scans exactly as before.
+
 ## v0.21.2 — 2026-12-11
 
 - Box art no longer disappears permanently when a remote image fails. Cards now retry once: Harbor looks the title up in the LaunchBox index first, then falls back to the official Steam store header, which is letterboxed into a portrait cover. If neither exists, the tile keeps its letter or install badge instead of hiding forever. This fixes Battlefield 6 (LaunchBox art) and Mage Arena (padded Steam header), and applies to the Ready to install shelf too.
