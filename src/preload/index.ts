@@ -47,7 +47,14 @@ const api: HarborApi = {
   browser: {
     open: (url: string) => ipcRenderer.invoke('browser:open', url),
     close: () => ipcRenderer.invoke('browser:close'),
-    setBounds: (rect: Rect) => ipcRenderer.send('browser:setBounds', rect),
+    // DOMRect loses its values in structured clone — always send a plain rectangle.
+    setBounds: (rect: Rect) =>
+      ipcRenderer.send('browser:setBounds', {
+        x: Number(rect.x) || 0,
+        y: Number(rect.y) || 0,
+        width: Number(rect.width) || 0,
+        height: Number(rect.height) || 0
+      }),
     setVisible: (visible: boolean) => ipcRenderer.send('browser:setVisible', visible),
     back: () => ipcRenderer.send('browser:back'),
     forward: () => ipcRenderer.send('browser:forward'),

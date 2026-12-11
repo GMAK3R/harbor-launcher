@@ -66,7 +66,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     const viewport = viewportRef.current
     if (!viewport) return
     const rect = viewport.getBoundingClientRect()
-    window.api.browser.setBounds(rect)
+    window.api.browser.setBounds({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
     window.api.browser.open(activeSite.url).catch((error) => notify(getErrorMessage(error)))
   }, [activeSite?.id, notify])
 
@@ -74,10 +74,12 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     const viewport = viewportRef.current
     if (!viewport) return
     const observer = new ResizeObserver(() => {
-      window.api.browser.setBounds(viewport.getBoundingClientRect())
+      const rect = viewport.getBoundingClientRect()
+      window.api.browser.setBounds({ x: rect.x, y: rect.y, width: rect.width, height: rect.height })
     })
     observer.observe(viewport)
-    window.api.browser.setBounds(viewport.getBoundingClientRect())
+    const initial = viewport.getBoundingClientRect()
+    window.api.browser.setBounds({ x: initial.x, y: initial.y, width: initial.width, height: initial.height })
     return () => observer.disconnect()
   }, [activeSite?.id])
 
