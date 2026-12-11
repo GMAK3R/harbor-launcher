@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.26.2 — 2026-12-11
+
+- The game preview sheet is now compact and scroll-free: the hero image is capped (220 px / 30vh), thumbnails and gaps are smaller, and the description is limited, so the Play button is visible without scrolling. Play/Install is now just slightly larger than Visit store page instead of double size, still right-aligned and in the theme accent.
+
 ## v0.26.1 — 2026-12-11
 
 - The game preview sheet now has just two actions: Visit store page on the left, and a double-size Play (or Install for owned games) button on the right in the theme accent color. Edit, Hide, and Remove were removed from the sheet and remain available in the card's right-click menu.
