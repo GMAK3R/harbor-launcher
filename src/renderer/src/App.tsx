@@ -6,28 +6,7 @@ import ThemesTab from './components/ThemesTab'
 import DownloadsTab from './components/DownloadsTab'
 import SettingsTab from './components/SettingsTab'
 import type { QbSnapshot, Settings, ThemeState } from '@shared/types'
-
-function hexToRgba(hex: string, alpha: number): string {
-  const match = /^#([0-9a-f]{6})$/i.exec(hex)
-  if (!match) return `rgba(45, 212, 191, ${alpha})`
-  const value = Number.parseInt(match[1], 16)
-  const r = (value >> 16) & 255
-  const g = (value >> 8) & 255
-  const b = value & 255
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-function lightenHex(hex: string, amount: number): string {
-  const match = /^#([0-9a-f]{6})$/i.exec(hex)
-  if (!match) return '#38bdf8'
-  const value = Number.parseInt(match[1], 16)
-  const mix = (channel: number): number =>
-    Math.round(channel + (255 - channel) * amount)
-  const r = mix((value >> 16) & 255)
-  const g = mix((value >> 8) & 255)
-  const b = mix(value & 255)
-  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
-}
+import { discordPaletteStyle, hexToRgba, lightenHex, readableInk } from './lib/colors'
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('sites')
@@ -100,11 +79,14 @@ export default function App() {
     [settings]
   )
 
+  const palette = theme?.applyDiscordTheme ? theme.discordPalette : null
   const accentStyle = theme
     ? ({
+        ...(palette ? discordPaletteStyle(palette) : null),
         '--accent': theme.accent,
         '--accent-soft': hexToRgba(theme.accent, 0.12),
-        '--accent-2': lightenHex(theme.accent, 0.35)
+        '--accent-2': lightenHex(theme.accent, 0.35),
+        '--accent-ink': readableInk(theme.accent)
       } as CSSProperties)
     : undefined
 

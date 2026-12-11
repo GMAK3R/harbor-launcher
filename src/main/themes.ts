@@ -10,6 +10,7 @@ import {
 } from 'fs'
 import { basename, dirname, extname, join, normalize, resolve, sep } from 'path'
 import type {
+  DiscordPalette,
   DiscordThemeFolder,
   DiscordThemeInfo,
   DiscordThemeItem,
@@ -22,6 +23,7 @@ import type {
 import { getSettings, saveSettings } from './store'
 import { registerMediaDirectory, registerMediaFile } from './media'
 import { refreshDiscordTheme } from './browser'
+import { bundleDiscordTheme, extractPalette } from './discord-css'
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'])
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.webm', '.ogv', '.ogg', '.mov'])
@@ -46,6 +48,65 @@ function uniqueFilePath(directory: string, filename: string): string {
   return join(directory, `${base}-${Date.now()}${extension}`)
 }
 
+interface PaletteCacheEntry {
+  path: string
+  mtimeMs: number
+  palette: DiscordPalette | null
+}
+
+let paletteCache: PaletteCacheEntry | null = null
+
+function cachedPalette(themePath: string): DiscordPalette | null {
+  if (!themePath) return null
+  try {
+    const mtimeMs = statSync(themePath).mtimeMs
+    if (paletteCache?.path === themePath && paletteCache.mtimeMs === mtimeMs) {
+      return paletteCache.palette
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+/**
+ * Reads a Discord theme (following its `@import`s) and caches the palette it
+ * defines. Remote imports mean this has to be async, so callers prime the cache
+ * before a theme state is read rather than blocking on every render.
+ */
+async function ensurePalette(themePath: string): Promise<DiscordPalette | null> {
+  let mtimeMs: number
+  try {
+    mtimeMs = statSync(themePath).mtimeMs
+  } catch {
+    return null
+  }
+  if (paletteCache?.path === themePath && paletteCache.mtimeMs === mtimeMs) {
+    return paletteCache.palette
+  }
+  const css = await bundleDiscordTheme(themePath)
+  const palette = css ? extractPalette(css) : null
+  paletteCache = { path: themePath, mtimeMs, palette }
+  return palette
+}
+
+/**
+ * Warms the palette cache on startup without blocking window creation, and
+ * refreshes the cached copy when the theme file (or its remote imports) changed.
+ */
+export async function primeDiscordTheme(): Promise<void> {
+  const theme = getSettings().theme
+  if (!theme.applyDiscordTheme || !theme.discordThemePath) return
+  const before = cachedPalette(theme.discordThemePath)
+  const palette = await ensurePalette(theme.discordThemePath)
+  if (!palette) return
+  const changed = JSON.stringify(palette) !== JSON.stringify(theme.discordPalette)
+  if (changed) {
+    saveSettings({ ...getSettings(), theme: { ...getSettings().theme, discordPalette: palette } })
+  }
+  if (changed || !before) broadcastTheme()
+}
+
 export function getThemeState(): ThemeState {
   const theme = getSettings().theme
   let backgroundUrl: string | null = null
@@ -58,7 +119,11 @@ export function getThemeState(): ThemeState {
           )
         : registerMediaFile(theme.backgroundPath)
   }
-  return { ...theme, backgroundUrl }
+  const discordPalette =
+    theme.applyDiscordTheme && theme.discordThemePath
+      ? cachedPalette(theme.discordThemePath) ?? theme.discordPalette
+      : null
+  return { ...theme, backgroundUrl, discordPalette }
 }
 
 function broadcastTheme(): ThemeState {
@@ -75,7 +140,7 @@ function writeTheme(theme: ThemeSettings): ThemeState {
   return broadcastTheme()
 }
 
-export function updateTheme(patch: ThemeUpdate): ThemeState {
+export async function updateTheme(patch: ThemeUpdate): Promise<ThemeState> {
   const theme: ThemeSettings = { ...getSettings().theme }
   if (typeof patch.accent === 'string') {
     const accent = normaliseAccent(patch.accent)
@@ -85,6 +150,13 @@ export function updateTheme(patch: ThemeUpdate): ThemeState {
   if (typeof patch.blur === 'number') theme.blur = clamp(patch.blur, 0, 30)
   if (typeof patch.applyDiscordTheme === 'boolean') {
     theme.applyDiscordTheme = patch.applyDiscordTheme && Boolean(theme.discordThemePath)
+    if (theme.applyDiscordTheme && theme.discordThemePath) {
+      theme.discordPalette = (await ensurePalette(theme.discordThemePath)) ?? theme.discordPalette
+    }
+  }
+  if (typeof patch.discordInjectIntoPages === 'boolean') {
+    theme.discordInjectIntoPages =
+      patch.discordInjectIntoPages && Boolean(theme.discordThemePath)
   }
   const state = writeTheme(theme)
   refreshDiscordTheme()
@@ -452,7 +524,10 @@ export async function openDiscordThemeFolder(source: string): Promise<void> {
   if (error) throw new Error(error)
 }
 
-export function selectDiscordTheme(themePath: string | null, apply: boolean): ThemeState {
+export async function selectDiscordTheme(
+  themePath: string | null,
+  apply: boolean
+): Promise<ThemeState> {
   let selectedPath = ''
   if (themePath) {
     const resolved = resolve(themePath)
@@ -468,10 +543,19 @@ export function selectDiscordTheme(themePath: string | null, apply: boolean): Th
     selectedPath = resolved
   }
 
+  const palette = selectedPath ? await ensurePalette(selectedPath) : null
+  if (!selectedPath) paletteCache = null
+
+  const previous = getSettings().theme
   const theme: ThemeSettings = {
-    ...getSettings().theme,
+    ...previous,
     discordThemePath: selectedPath,
-    applyDiscordTheme: Boolean(selectedPath) && apply
+    applyDiscordTheme: Boolean(selectedPath) && apply,
+    discordInjectIntoPages: selectedPath ? previous.discordInjectIntoPages : false,
+    discordPalette: palette,
+    // Adopt the theme's own accent so the launcher matches it out of the box;
+    // the accent picker can still override it afterwards.
+    accent: palette?.accent ?? previous.accent
   }
   const state = writeTheme(theme)
   refreshDiscordTheme()

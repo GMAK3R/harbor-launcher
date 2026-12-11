@@ -35,7 +35,9 @@ export const DEFAULT_THEME: ThemeSettings = {
   dim: 42,
   blur: 0,
   discordThemePath: '',
-  applyDiscordTheme: false
+  applyDiscordTheme: false,
+  discordInjectIntoPages: false,
+  discordPalette: null
 }
 
 export const DEFAULT_SETTINGS: Settings = {

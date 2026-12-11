@@ -149,8 +149,12 @@ export default function ThemesTab({ theme, notify }: Props) {
 
   const selectDiscordTheme = async (item: DiscordThemeInfo['themes'][number]): Promise<void> => {
     try {
-      await window.api.themes.selectDiscordTheme(item.path, true)
-      notify(`Applied ${item.name} to embedded Discord.`)
+      const state = await window.api.themes.selectDiscordTheme(item.path, true)
+      if (state.discordPalette) {
+        notify(`${item.name} is now styling Harbor.`)
+      } else {
+        notify(`${item.name} was selected, but it doesn't define a Discord palette to read.`)
+      }
     } catch (error) {
       notify(getErrorMessage(error))
     }
@@ -175,6 +179,10 @@ export default function ThemesTab({ theme, notify }: Props) {
 
   const toggleDiscordApply = async (enabled: boolean): Promise<void> => {
     await savePatch({ applyDiscordTheme: enabled })
+  }
+
+  const toggleDiscordInject = async (enabled: boolean): Promise<void> => {
+    await savePatch({ discordInjectIntoPages: enabled })
   }
 
   return (
@@ -423,8 +431,8 @@ export default function ThemesTab({ theme, notify }: Props) {
             <div>
               <h2>Discord themes</h2>
               <p className="card-sub">
-                Manage themes for Vencord, BetterDiscord, or Vesktop. A selected theme can be
-                injected into Discord pages opened inside Harbor.
+                Retint Harbor with a theme from Vencord, BetterDiscord, or Vesktop. Pick one and
+                Harbor adopts its darkest surfaces, text, and accent color.
               </p>
             </div>
             <div className="header-actions">
@@ -482,27 +490,42 @@ export default function ThemesTab({ theme, notify }: Props) {
                 <div className="discord-themes">
                   {discord.themes.map((item) => {
                     const active = theme?.discordThemePath === item.path
+                    const palette = active ? theme?.discordPalette : null
                     return (
-                      <div
+                      <button
+                        type="button"
                         className={`discord-theme ${active ? 'active' : ''}`}
                         key={`${item.source}-${item.path}`}
+                        onClick={() => void selectDiscordTheme(item)}
+                        title={item.path}
                       >
-                        <div className="discord-theme-info">
+                        <span className="discord-theme-info">
                           <span className="discord-theme-name">{item.name}</span>
                           <span className="store-chip">{item.source}</span>
-                        </div>
-                        <div className="discord-theme-actions">
-                          <button
-                            className={`btn btn-small ${
-                              active ? 'btn-ghost' : 'btn-primary'
-                            }`}
-                            onClick={() => void selectDiscordTheme(item)}
-                          >
-                            {active ? <Check size={13} /> : null}
-                            {active ? 'Applied' : 'Apply'}
-                          </button>
-                        </div>
-                      </div>
+                        </span>
+                        <span className="discord-theme-actions">
+                          {palette && (
+                            <span className="discord-swatches" aria-hidden="true">
+                              {[palette.background, palette.panel, palette.accent, palette.text].map(
+                                (color, index) => (
+                                  <span
+                                    className="discord-swatch"
+                                    key={`${color}-${index}`}
+                                    style={{ background: color }}
+                                  />
+                                )
+                              )}
+                            </span>
+                          )}
+                          {active ? (
+                            <span className="discord-applied">
+                              <Check size={13} /> In use
+                            </span>
+                          ) : (
+                            <span className="discord-use">Use</span>
+                          )}
+                        </span>
+                      </button>
                     )
                   })}
                 </div>
@@ -510,20 +533,42 @@ export default function ThemesTab({ theme, notify }: Props) {
 
               {theme?.discordThemePath && (
                 <div className="discord-apply">
-                  <label className="checkbox-row setting-check">
-                    <input
-                      type="checkbox"
-                      checked={theme.applyDiscordTheme}
-                      onChange={(event) => void toggleDiscordApply(event.target.checked)}
-                    />
-                    <span>
-                      Apply to Discord pages opened in Harbor
-                      <span className="hint">
-                        Experimental — themes are CSS built for the Discord client. For the
-                        Discord app itself, enable the theme in Vencord or BetterDiscord.
+                  <div className="discord-apply-options">
+                    <label className="checkbox-row setting-check">
+                      <input
+                        type="checkbox"
+                        checked={theme.applyDiscordTheme}
+                        onChange={(event) => void toggleDiscordApply(event.target.checked)}
+                      />
+                      <span>
+                        Use this palette in Harbor
+                        <span className="hint">
+                          Colors are read from the theme's Discord variables. The accent picker
+                          above still works and overrides it.
+                        </span>
                       </span>
-                    </span>
-                  </label>
+                    </label>
+                    {theme.applyDiscordTheme && !theme.discordPalette && (
+                      <p className="hint">
+                        Harbor couldn't read a palette from this theme. It may only use
+                        theme-specific variables — try another theme.
+                      </p>
+                    )}
+                    <label className="checkbox-row setting-check">
+                      <input
+                        type="checkbox"
+                        checked={theme.discordInjectIntoPages}
+                        onChange={(event) => void toggleDiscordInject(event.target.checked)}
+                      />
+                      <span>
+                        Also inject into Discord pages opened in Harbor
+                        <span className="hint">
+                          Experimental — themes are CSS built for the Discord client. For the
+                          Discord app itself, enable the theme in Vencord or BetterDiscord.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
                   <button className="link-btn muted" onClick={() => void clearDiscordTheme()}>
                     Disable theme
                   </button>

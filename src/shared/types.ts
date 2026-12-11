@@ -63,7 +63,23 @@ export interface ThemeSettings {
   dim: number
   blur: number
   discordThemePath: string
+  /** Retint Harbor with the palette of the selected Discord theme. */
   applyDiscordTheme: boolean
+  /** Also inject the theme CSS into Discord pages opened inside Harbor. */
+  discordInjectIntoPages: boolean
+  /** Cached palette so the theme applies instantly on launch. */
+  discordPalette: DiscordPalette | null
+}
+
+/** Palette pulled from a Discord theme's CSS and mapped onto Harbor's tokens. */
+export interface DiscordPalette {
+  background: string
+  panel: string
+  elevated: string
+  text: string
+  textMuted: string
+  accent: string
+  scheme: 'dark' | 'light'
 }
 
 export interface ThemeState extends ThemeSettings {
@@ -75,6 +91,7 @@ export interface ThemeUpdate {
   dim?: number
   blur?: number
   applyDiscordTheme?: boolean
+  discordInjectIntoPages?: boolean
 }
 
 export interface WallpaperEngineItem {

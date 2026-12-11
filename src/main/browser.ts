@@ -1,9 +1,9 @@
 import { BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
-import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
 import { getSettings, readSites } from './store'
 import { addTorrents } from './qbittorrent'
+import { bundleDiscordTheme } from './discord-css'
 
 let session: { view: WebContentsView; win: BrowserWindow } | null = null
 let attached = false
@@ -58,8 +58,11 @@ function isDiscordUrl(url: string): boolean {
   }
 }
 
+let injectToken = 0
+
 async function applyDiscordThemeToView(): Promise<void> {
   if (!session) return
+  const token = ++injectToken
   const wc = session.view.webContents
 
   if (discordCssKey) {
@@ -72,11 +75,14 @@ async function applyDiscordThemeToView(): Promise<void> {
   }
 
   const theme = getSettings().theme
-  if (!theme.applyDiscordTheme || !theme.discordThemePath) return
-  if (!existsSync(theme.discordThemePath) || !isDiscordUrl(wc.getURL())) return
+  if (!theme.discordInjectIntoPages || !theme.discordThemePath) return
+  if (!isDiscordUrl(wc.getURL())) return
 
   try {
-    const css = readFileSync(theme.discordThemePath, 'utf8')
+    // Bundled first so themes that are a bare `@import` (and themes pointing at
+    // local fonts or images) still apply inside the embedded page.
+    const css = await bundleDiscordTheme(theme.discordThemePath)
+    if (!css || token !== injectToken || !isDiscordUrl(wc.getURL())) return
     discordCssKey = await wc.insertCSS(css, { cssOrigin: 'user' })
   } catch (error) {
     console.error('Harbor could not apply the selected Discord theme:', error)
@@ -102,6 +108,9 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
   wc.on('did-navigate', pushState)
   wc.on('did-navigate-in-page', () => {
     pushState()
+    void applyDiscordThemeToView()
+  })
+  wc.on('dom-ready', () => {
     void applyDiscordThemeToView()
   })
   wc.on('did-finish-load', () => {

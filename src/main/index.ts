@@ -1,6 +1,7 @@
 import { app, BrowserWindow, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { registerIpcHandlers } from './ipc'
+import { primeDiscordTheme } from './themes'
 import { closeBrowser } from './browser'
 import { setupAdBlocker } from './adblock'
 import { setupDownloadRouting } from './downloads'
@@ -48,6 +49,9 @@ app.whenReady().then(async () => {
   )
   registerIpcHandlers()
   createWindow()
+  // Resolving a Discord theme can involve fetching remote @imports; do it after
+  // the window exists so startup stays instant and the palette streams in.
+  void primeDiscordTheme()
   setupDownloadRouting()
   void setupAdBlocker()
 

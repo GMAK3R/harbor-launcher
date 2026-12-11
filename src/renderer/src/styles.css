@@ -2,6 +2,14 @@
   --bg: #0a0e13;
   --bg-panel: #0d141c;
   --bg-elevated: #101821;
+  --bg-deep: #0a0f15;
+  --bg-sidebar: #0d141d;
+  --bg-input: #0e151d;
+  --bg-chip: #151c24;
+  --bg-tile-a: #1b2733;
+  --bg-tile-b: #131b24;
+  --bg-tile-a-alt: #16212c;
+  --bg-tile-b-alt: #0e161f;
   --bg-hover: rgba(255, 255, 255, 0.05);
   --border: rgba(148, 163, 184, 0.12);
   --border-strong: rgba(148, 163, 184, 0.24);
@@ -9,6 +17,7 @@
   --text-muted: #8b99a8;
   --accent: #2dd4bf;
   --accent-2: #38bdf8;
+  --accent-ink: #041514;
   --accent-soft: rgba(45, 212, 191, 0.12);
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.12);
@@ -43,12 +52,12 @@ input {
 
 button:focus-visible,
 input:focus-visible {
-  outline: 2px solid rgba(45, 212, 191, 0.5);
+  outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
   outline-offset: 1px;
 }
 
 ::selection {
-  background: rgba(45, 212, 191, 0.3);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 ::-webkit-scrollbar {
@@ -71,7 +80,7 @@ input:focus-visible {
   height: 100vh;
   display: flex;
   background:
-    radial-gradient(1100px 700px at 90% -10%, rgba(45, 212, 191, 0.07), transparent 60%),
+    radial-gradient(1100px 700px at 90% -10%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 60%),
     var(--bg);
 }
 
@@ -99,7 +108,7 @@ input:focus-visible {
 .wallpaper-dim {
   position: absolute;
   inset: 0;
-  background: #0a0e13;
+  background: var(--bg);
 }
 
 .app > .sidebar,
@@ -130,7 +139,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   padding: 20px 14px 16px;
-  background: linear-gradient(180deg, #0d141d, #0a0f15);
+  background: linear-gradient(180deg, var(--bg-sidebar), var(--bg-deep));
   border-right: 1px solid var(--border);
   transition: width 0.16s ease;
 }
@@ -243,9 +252,9 @@ input:focus-visible {
   border-radius: 10px;
   display: grid;
   place-items: center;
-  color: #041514;
+  color: var(--accent-ink);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  box-shadow: 0 4px 14px rgba(45, 212, 191, 0.25);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .nav {
@@ -328,7 +337,7 @@ input:focus-visible {
 
 .status-dot.online {
   background: var(--accent);
-  box-shadow: 0 0 8px rgba(45, 212, 191, 0.6);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .status-dot.offline {
@@ -420,7 +429,7 @@ input:focus-visible {
 
 .btn-primary {
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #041716;
+  color: var(--accent-ink);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -528,7 +537,7 @@ input:focus-visible {
   place-items: center;
   cursor: pointer;
   color: var(--text);
-  background: linear-gradient(135deg, #1b2733, #131b24);
+  background: linear-gradient(135deg, var(--bg-tile-a), var(--bg-tile-b));
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -542,7 +551,7 @@ input:focus-visible {
   transform: translateY(-3px) scale(1.04);
   box-shadow:
     0 10px 26px rgba(0, 0, 0, 0.45),
-    0 0 0 3px rgba(45, 212, 191, 0.45);
+    0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .site-initial {
@@ -617,7 +626,7 @@ input:focus-visible {
   gap: 10px;
   padding: 8px 12px;
   flex-shrink: 0;
-  background: #0e151d;
+  background: var(--bg-input);
   border-bottom: 1px solid var(--border);
 }
 
@@ -683,7 +692,7 @@ input:focus-visible {
 .browser-viewport {
   flex: 1;
   min-height: 0;
-  background: #0a0e13;
+  background: var(--bg);
 }
 
 /* ---------- Empty states ---------- */
@@ -766,7 +775,7 @@ input:focus-visible {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: linear-gradient(135deg, #16212c, #0e161f);
+  background: linear-gradient(135deg, var(--bg-tile-a-alt), var(--bg-tile-b-alt));
   color: var(--accent);
   cursor: pointer;
   font: inherit;
@@ -777,7 +786,7 @@ input:focus-visible {
 .game-card:hover,
 .game-card:focus-visible {
   transform: translateY(-2px);
-  border-color: rgba(45, 212, 191, 0.45);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
 
@@ -1035,7 +1044,7 @@ input:focus-visible {
 
 .filter-chip.active {
   background: var(--accent-soft);
-  border-color: rgba(45, 212, 191, 0.35);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   color: var(--accent);
 }
 
@@ -1369,7 +1378,7 @@ input:focus-visible {
   display: grid;
   place-items: center;
   color: var(--accent);
-  background: linear-gradient(135deg, #1b2733, #131b24);
+  background: linear-gradient(135deg, var(--bg-tile-a), var(--bg-tile-b));
   transition: width 0.15s, height 0.15s;
 }
 
@@ -1474,7 +1483,7 @@ input[type='range'] {
   padding: 20px;
   border: 1px solid var(--border-strong);
   border-radius: 16px;
-  background: #101821;
+  background: var(--bg-elevated);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 
@@ -1504,7 +1513,7 @@ input[type='range'] {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: linear-gradient(135deg, #16212c, #0e161f);
+  background: linear-gradient(135deg, var(--bg-tile-a-alt), var(--bg-tile-b-alt));
   color: var(--accent);
   font-size: 30px;
   font-weight: 700;
@@ -1708,7 +1717,7 @@ input[type='range'] {
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, #1b2733, #131b24);
+  background: linear-gradient(135deg, var(--bg-tile-a), var(--bg-tile-b));
   color: var(--accent);
   font-size: 22px;
   font-weight: 700;
@@ -1737,7 +1746,7 @@ input[type='range'] {
   padding: 5px;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
-  background: #151c24;
+  background: var(--bg-chip);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(12px);
   animation: context-menu-in 0.09s ease-out;
@@ -2133,6 +2142,7 @@ input[type='range'] {
 
 .discord-theme {
   display: flex;
+  width: 100%;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -2140,10 +2150,21 @@ input[type='range'] {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.discord-theme:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-elevated);
 }
 
 .discord-theme.active {
   border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .discord-theme-info {
@@ -2163,6 +2184,42 @@ input[type='range'] {
 
 .discord-theme-actions {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.discord-swatches {
+  display: flex;
+  gap: 3px;
+}
+
+.discord-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+}
+
+.discord-applied {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.discord-use {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.discord-apply-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .discord-apply {
@@ -2191,7 +2248,7 @@ input[type='range'] {
   padding: 10px 16px;
   border: 1px solid var(--border-strong);
   border-radius: 10px;
-  background: #101821;
+  background: var(--bg-elevated);
   color: var(--text);
   font-size: 12.5px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
