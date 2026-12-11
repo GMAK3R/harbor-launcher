@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.3.0 — 2026-12-11
+
+- Embedded sites now render in Harbor's dark theme via Dark Reader, tuned to the app palette, with a live toggle under Settings, Appearance.
+
 ## v0.2.0 — 2026-12-11
 
 - Added official store support in the Library: paste Steam app links or IDs, itch.io pages, GOG, or Epic Games Store links to import official box art, descriptions, and Steam review scores, with a one-click store page button. Repack and key-reseller pages are rejected.
