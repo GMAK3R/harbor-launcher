@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.7.0 — 2026-12-11
+
+- Opening a site now hides the Sites header, subtitle, and Add site button, and the embedded page fills the entire right-hand content area edge-to-edge with the toolbar on top.
+
 ## v0.6.0 — 2026-12-11
 
 - Site tiles now have the same right-click treatment as game cards: Open, Open in default browser, Edit site (name, URL, icon), Copy link, and Remove site with a confirmation. The old hover Edit link was removed.
