@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   BrowserState,
+  DirectDownload,
   GameUpdate,
   HarborApi,
   QbConnectionSettings,
@@ -40,6 +41,24 @@ const api: HarborApi = {
     chooseExecutable: () => ipcRenderer.invoke('fdm:chooseExecutable'),
     add: (links: string[]) => ipcRenderer.invoke('fdm:add', links),
     open: () => ipcRenderer.invoke('fdm:open')
+  },
+  downloads: {
+    list: () => ipcRenderer.invoke('downloads:list'),
+    pause: (id: string) => ipcRenderer.invoke('downloads:pause', id),
+    resume: (id: string) => ipcRenderer.invoke('downloads:resume', id),
+    cancel: (id: string) => ipcRenderer.invoke('downloads:cancel', id),
+    remove: (id: string) => ipcRenderer.invoke('downloads:remove', id),
+    clearFinished: () => ipcRenderer.invoke('downloads:clearFinished'),
+    openFile: (id: string) => ipcRenderer.invoke('downloads:openFile', id),
+    openFolder: (id: string) => ipcRenderer.invoke('downloads:openFolder', id),
+    onUpdated: (callback: (downloads: DirectDownload[]) => void) => {
+      const listener = (_event: IpcRendererEvent, downloads: DirectDownload[]): void =>
+        callback(downloads)
+      ipcRenderer.on('downloads:updated', listener)
+      return () => {
+        ipcRenderer.removeListener('downloads:updated', listener)
+      }
+    }
   },
   qb: {
     snapshot: () => ipcRenderer.invoke('qb:snapshot'),

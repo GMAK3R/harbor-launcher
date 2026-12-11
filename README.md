@@ -40,6 +40,7 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Paste magnet links or `.torrent` URLs and send them straight to qBittorrent.
 - Paste direct links into the Free Download Manager panel to hand them to FDM.
 - Per-site FDM routing: right-click a site to send its direct downloads to FDM (opt-in).
+- Browser-style direct download tracker: live progress, speed, ETA, pause/resume, cancel, open file/folder, and clear finished.
 - Filter by all / downloading / completed.
 
 ### Free Download Manager
@@ -52,7 +53,7 @@ fdm.exe --url <link> --silent
 
 The FDM panel in Downloads sends links manually. You can also opt in per site: right-click a site and check **Route downloads through FDM**. Direct downloads started on that site are then cancelled in Chromium and handed to FDM. This is off by default — enable it only for sites whose downloads work with a URL-only handoff. Magnet links are never routed here; they still go to qBittorrent and remain tracked in Downloads.
 
-When the per-site option is off, Harbor shows a native Save As dialog for each embedded-site download, defaulting to your Downloads folder and remembering the last folder you picked for the session. Cancelling the dialog cancels the download.
+When the per-site option is off, Harbor shows a native Save As dialog for each embedded-site download, defaulting to your Downloads folder and remembering the last folder you picked for the session. Cancelling the dialog cancels the download. These Chromium downloads also appear in the **Direct downloads** tracker below the torrent queue with live progress and controls; FDM-handled downloads remain tracked only in FDM.
 
 FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Downloads that depend on site cookies may fail because FDM receives only the URL; leave the per-site option off for those.
 

@@ -17,6 +17,16 @@ import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
+  listDirectDownloads,
+  pauseDirectDownload,
+  resumeDirectDownload,
+  cancelDirectDownload,
+  removeDirectDownload,
+  clearFinishedDirectDownloads,
+  openDirectDownload,
+  showDirectDownloadInFolder
+} from './direct-downloads'
+import {
   getQbSnapshot,
   testQbConnection,
   addTorrents,
@@ -76,6 +86,17 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle('fdm:add', (_event, links: string[]) => addFdmDownloads(links))
   ipcMain.handle('fdm:open', () => openFdm())
+
+  ipcMain.handle('downloads:list', () => listDirectDownloads())
+  ipcMain.handle('downloads:pause', (_event, id: string) => pauseDirectDownload(id))
+  ipcMain.handle('downloads:resume', (_event, id: string) => resumeDirectDownload(id))
+  ipcMain.handle('downloads:cancel', (_event, id: string) => cancelDirectDownload(id))
+  ipcMain.handle('downloads:remove', (_event, id: string) => removeDirectDownload(id))
+  ipcMain.handle('downloads:clearFinished', () => clearFinishedDirectDownloads())
+  ipcMain.handle('downloads:openFile', (_event, id: string) => openDirectDownload(id))
+  ipcMain.handle('downloads:openFolder', (_event, id: string) => {
+    showDirectDownloadInFolder(id)
+  })
 
   ipcMain.handle('settings:dataFolder', () => dataDir())
   ipcMain.handle('settings:openDataFolder', async () => {

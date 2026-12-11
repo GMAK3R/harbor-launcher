@@ -4,15 +4,17 @@ import {
   ArrowUp,
   Download,
   ExternalLink,
+  File,
   FolderOpen,
   Gauge,
   Loader2,
   Pause,
   Play,
   Plus,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react'
-import type { FdmInfo, QbSnapshot, Torrent } from '@shared/types'
+import type { DirectDownload, FdmInfo, QbSnapshot, Torrent } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import { formatBytes, formatEta, formatPercent, formatSpeed } from '../lib/format'
 import { isComplete, isDownloading, isError, isPaused, torrentStateLabel } from '../lib/torrents'
@@ -24,6 +26,14 @@ interface Props {
   snapshot: QbSnapshot | null
   notify: (message: string) => void
   onGoToSettings: () => void
+}
+
+const DIRECT_STATE_LABELS: Record<DirectDownload['state'], string> = {
+  downloading: 'Downloading',
+  paused: 'Paused',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+  interrupted: 'Interrupted'
 }
 
 function stateTone(torrent: Torrent): string {
@@ -44,12 +54,25 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
   const [fdm, setFdm] = useState<FdmInfo | null>(null)
   const [fdmText, setFdmText] = useState('')
   const [sendingFdm, setSendingFdm] = useState(false)
+  const [directDownloads, setDirectDownloads] = useState<DirectDownload[]>([])
 
   useEffect(() => {
     window.api.fdm
       .info()
       .then(setFdm)
       .catch(() => setFdm({ path: null, detectedPath: null }))
+  }, [])
+
+  useEffect(() => {
+    let alive = true
+    window.api.downloads.list().then((list) => {
+      if (alive) setDirectDownloads(list)
+    })
+    const unsubscribe = window.api.downloads.onUpdated((list) => setDirectDownloads(list))
+    return () => {
+      alive = false
+      unsubscribe()
+    }
   }, [])
 
   const torrents = snapshot?.torrents ?? []
@@ -63,6 +86,10 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
     if (filter === 'completed') return list.filter((torrent) => isComplete(torrent))
     return list
   }, [torrents, filter])
+
+  const hasFinishedDirect = directDownloads.some(
+    (download) => download.state !== 'downloading' && download.state !== 'paused'
+  )
 
   const sendToFdm = async (): Promise<void> => {
     const links = fdmText
@@ -87,6 +114,62 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
   const openFdm = async (): Promise<void> => {
     try {
       await window.api.fdm.open()
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const pauseDirect = async (id: string): Promise<void> => {
+    try {
+      await window.api.downloads.pause(id)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const resumeDirect = async (id: string): Promise<void> => {
+    try {
+      await window.api.downloads.resume(id)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const cancelDirect = async (id: string): Promise<void> => {
+    try {
+      await window.api.downloads.cancel(id)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const removeDirect = async (id: string): Promise<void> => {
+    try {
+      await window.api.downloads.remove(id)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const clearFinishedDirect = async (): Promise<void> => {
+    try {
+      await window.api.downloads.clearFinished()
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const openDirectFile = async (id: string): Promise<void> => {
+    try {
+      await window.api.downloads.openFile(id)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const openDirectFolder = async (id: string): Promise<void> => {
+    try {
+      await window.api.downloads.openFolder(id)
     } catch (error) {
       notify(getErrorMessage(error))
     }
@@ -387,6 +470,159 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
           )}
         </>
       )}
+
+      <section className="direct-downloads">
+        <div className="direct-section-header">
+          <h2>Direct downloads</h2>
+          {hasFinishedDirect && (
+            <button className="link-btn muted" onClick={clearFinishedDirect}>
+              Clear finished
+            </button>
+          )}
+        </div>
+
+        {directDownloads.length === 0 ? (
+          <p className="hint direct-empty">No direct downloads this session.</p>
+        ) : (
+          <div className="direct-list">
+            {directDownloads.map((download) => {
+              const active =
+                download.state === 'downloading' || download.state === 'paused'
+              const knownSize = download.totalBytes > 0
+              const percent = knownSize
+                ? Math.min(100, (download.receivedBytes / download.totalBytes) * 100)
+                : 0
+              const tone =
+                download.state === 'downloading'
+                  ? 'active'
+                  : download.state === 'completed'
+                    ? 'done'
+                    : download.state === 'paused'
+                      ? ''
+                      : 'error'
+
+              return (
+                <div className="direct-row" key={download.id}>
+                  <div className="direct-icon">
+                    <File size={18} />
+                  </div>
+                  <div className="direct-main">
+                    <div className="direct-title-row">
+                      <span className="direct-name" title={download.savePath || download.name}>
+                        {download.name}
+                      </span>
+                      <span className={`state-chip ${tone}`}>
+                        {DIRECT_STATE_LABELS[download.state]}
+                      </span>
+                    </div>
+                    <div
+                      className={`progress-track ${!knownSize && download.state === 'downloading' ? 'indeterminate' : ''}`}
+                    >
+                      <div
+                        className="progress-fill"
+                        style={{
+                          width:
+                            download.state === 'completed'
+                              ? '100%'
+                              : knownSize
+                                ? `${percent}%`
+                                : undefined
+                        }}
+                      />
+                    </div>
+                    <div className="torrent-meta">
+                      <span>
+                        {download.state === 'completed'
+                          ? '100%'
+                          : knownSize
+                            ? formatPercent(download.receivedBytes / download.totalBytes)
+                            : formatBytes(download.receivedBytes)}
+                      </span>
+                      <span>
+                        {formatBytes(download.receivedBytes)}
+                        {knownSize ? ` / ${formatBytes(download.totalBytes)}` : ''}
+                      </span>
+                      {download.state === 'downloading' && (
+                        <span className="down">
+                          <ArrowDown size={12} />
+                          {formatSpeed(download.speed)}
+                        </span>
+                      )}
+                      {download.state === 'downloading' &&
+                        knownSize &&
+                        download.speed > 0 &&
+                        download.receivedBytes < download.totalBytes && (
+                          <span>
+                            ETA{' '}
+                            {formatEta(
+                              (download.totalBytes - download.receivedBytes) / download.speed
+                            )}
+                          </span>
+                        )}
+                    </div>
+                  </div>
+                  <div className="direct-actions">
+                    {download.state === 'downloading' && (
+                      <button
+                        className="icon-btn"
+                        onClick={() => pauseDirect(download.id)}
+                        title="Pause"
+                      >
+                        <Pause size={15} />
+                      </button>
+                    )}
+                    {download.state === 'paused' && (
+                      <button
+                        className="icon-btn"
+                        onClick={() => resumeDirect(download.id)}
+                        title="Resume"
+                      >
+                        <Play size={15} />
+                      </button>
+                    )}
+                    {active && (
+                      <button
+                        className="icon-btn danger"
+                        onClick={() => cancelDirect(download.id)}
+                        title="Cancel"
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
+                    {download.state === 'completed' && (
+                      <button
+                        className="icon-btn"
+                        onClick={() => openDirectFile(download.id)}
+                        title="Open file"
+                      >
+                        <ExternalLink size={15} />
+                      </button>
+                    )}
+                    {!active && (
+                      <button
+                        className="icon-btn"
+                        onClick={() => openDirectFolder(download.id)}
+                        title="Show in folder"
+                      >
+                        <FolderOpen size={15} />
+                      </button>
+                    )}
+                    {!active && (
+                      <button
+                        className="icon-btn danger"
+                        onClick={() => removeDirect(download.id)}
+                        title="Remove from list"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </section>
 
       {deleteTarget && (
         <Modal title="Remove torrent" onClose={() => setDeleteTarget(null)}>

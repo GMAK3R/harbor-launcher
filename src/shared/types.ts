@@ -68,6 +68,25 @@ export interface FdmInfo {
   detectedPath: string | null
 }
 
+export type DirectDownloadState =
+  | 'downloading'
+  | 'paused'
+  | 'completed'
+  | 'cancelled'
+  | 'interrupted'
+
+export interface DirectDownload {
+  id: string
+  name: string
+  url: string
+  savePath: string
+  receivedBytes: number
+  totalBytes: number
+  speed: number
+  state: DirectDownloadState
+  startedAt: number
+}
+
 export interface Torrent {
   hash: string
   name: string
@@ -144,6 +163,17 @@ export interface HarborApi {
     chooseExecutable: () => Promise<string | null>
     add: (links: string[]) => Promise<void>
     open: () => Promise<void>
+  }
+  downloads: {
+    list: () => Promise<DirectDownload[]>
+    pause: (id: string) => Promise<void>
+    resume: (id: string) => Promise<void>
+    cancel: (id: string) => Promise<void>
+    remove: (id: string) => Promise<void>
+    clearFinished: () => Promise<void>
+    openFile: (id: string) => Promise<void>
+    openFolder: (id: string) => Promise<void>
+    onUpdated: (callback: (downloads: DirectDownload[]) => void) => () => void
   }
   qb: {
     snapshot: () => Promise<QbSnapshot>

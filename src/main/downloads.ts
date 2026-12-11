@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, session, type SaveDialogOptions } from 'ele
 import { basename, dirname, join } from 'path'
 import { getActiveSiteFdmRouting, isEmbeddedBrowserContents } from './browser'
 import { addFdmDownloads, getFdmPath } from './fdm'
+import { trackDirectDownload } from './direct-downloads'
 
 let lastDownloadDirectory: string | null = null
 
@@ -55,6 +56,7 @@ export function setupDownloadRouting(): void {
 
       lastDownloadDirectory = dirname(target)
       item.setSavePath(target)
+      trackDirectDownload(item)
       item.once('done', (_event, state) => {
         if (state === 'completed') notify(`Saved ${basename(target)}.`)
       })
