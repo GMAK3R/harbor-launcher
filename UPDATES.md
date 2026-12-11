@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.25.3 — 2026-12-11
+
+- Epic games without a cover now match more intelligently against the LaunchBox index. Subtitles after a colon, DLC/season/beta/tool suffixes, and roman numerals (Chivalry II) are stripped or normalized until the base game is found, so those entries inherit its box art. Every previously artless Epic title in your library now has a cover.
+
 ## v0.25.2 — 2026-12-11
 
 - Epic owned games that Epic's catalog can't identify now fall back to LaunchBox box art instead of showing a letter tile. Death Stranding is fixed this way, along with several other owned titles, while games Epic does know (Rocket League, for example) keep their official store art. The remaining artless entries are betas, DLC, and tools that have no box art in either database.
