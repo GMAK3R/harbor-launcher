@@ -29,8 +29,8 @@
 | Sites | Library |
 | :---: | :---: |
 | ![Sites](docs/sites.png) | ![Library](docs/library.png) |
-| **Downloads** | **Settings** |
-| ![Downloads](docs/downloads.png) | ![Settings](docs/settings.png) |
+| **Downloads** | **Themes** |
+| ![Downloads](docs/downloads.png) | ![Themes](docs/themes.png) |
 
 ## Features
 
