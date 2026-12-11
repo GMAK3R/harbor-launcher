@@ -220,7 +220,15 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
         onClick: () => window.api.games.showInFolder(game.id)
       })
     }
-    items.push({ label: 'Edit game…', icon: <Pencil size={15} />, onClick: () => setEditTarget(game) })
+    // Owned-but-not-installed entries belong to the store and are refreshed by
+    // scans, so editing is only available once the game is installed.
+    if (game.installed !== false) {
+      items.push({
+        label: 'Edit game…',
+        icon: <Pencil size={15} />,
+        onClick: () => setEditTarget(game)
+      })
+    }
     items.push({ separator: true })
     if (game.hidden) {
       items.push({

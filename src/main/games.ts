@@ -82,6 +82,9 @@ export async function chooseGameExecutable(
   const games = readGames()
   const game = games.find((entry) => entry.id === id)
   if (!game) throw new Error('Game not found.')
+  if (game.installed === false) {
+    throw new Error('Install this game before attaching an executable.')
+  }
 
   const iconFile = await extractIcon(exePath, game.iconFile)
   game.exePath = exePath
@@ -151,6 +154,9 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
   const games = readGames()
   const game = games.find((entry) => entry.id === id)
   if (!game) throw new Error('Game not found.')
+  if (game.installed === false) {
+    throw new Error('Install this game before editing it.')
+  }
 
   if (typeof input.name === 'string') {
     const name = input.name.trim()
