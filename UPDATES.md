@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.18.0 — 2026-12-11
+
+- The Library now scans your Steam and Epic installs. Steam is read from every library folder (including secondary drives) via appmanifest files, Epic from the launcher's installed-games list, and both are imported with official box art where available. Store entries launch through the client with steam://rungameid and com.epicgames.launcher:// so updates, cloud saves, and DRM keep working. Harbor scans on launch by default, the Library has a Scan Steam & Epic button, cards show a Steam/Epic badge, removed store games stay hidden until restored in Settings, and the sidebar width now saves on its own so it can't overwrite the rest of your settings.
+
 ## v0.17.0 — 2026-12-11
 
 - Discord themes with images now work. Applying a theme like GGO Kirito pulls its wallpaper into the launcher — remote artwork is downloaded once, cached under the app data folder, and served through Harbor's media server, so it renders offline and comes back on next launch. Palette reading also got smarter: named colors and bare RGB triplets are understood, private variable names are matched after stripping colour suffixes, translucent surfaces are composited instead of flattened, .theme-light blocks no longer overwrite a dark palette, and icons/avatars/sprites are ignored when choosing artwork. The Themes tab shows an artwork thumbnail plus a toggle, and the apply button shows progress while a theme downloads.
