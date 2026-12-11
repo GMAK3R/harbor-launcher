@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.5.3 — 2026-12-11
+
+- Returning to the Sites tab now preserves the page you were on instead of reloading the saved site URL. Selecting a site or reopening it still loads its saved link.
+
 ## v0.5.2 — 2026-12-11
 
 - Fixed qBittorrent 5.3+ Web API compatibility. Successful logins now return HTTP 204 with a QBT_SID_<port> cookie; Harbor accepts both the legacy 200 Ok response and the new one, so the Downloads tab connects and no longer re-logs in on every poll.
