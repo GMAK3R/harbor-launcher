@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.5.0 — 2026-12-11
+
+- Library cards are now full-bleed box art with no action icons. Hover shows the title and review score; right-click opens a Windows Explorer-style menu with Play, Open store page, Show in folder, Edit game, and Remove from library.
+
 ## v0.4.0 — 2026-12-11
 
 - The Library now supports full game editing: attach or change executables, rename entries, write descriptions, upload custom box art, and fetch official metadata for exe-added games by searching Steam by name or pasting a Steam / itch.io / GOG / Epic link.
