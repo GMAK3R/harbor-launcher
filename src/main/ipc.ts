@@ -129,6 +129,14 @@ export function registerIpcHandlers(): void {
     const next = Math.max(72, Math.min(360, Math.round(Number(width) || settings.sidebarWidth)))
     saveSettings({ ...settings, sidebarWidth: next })
   })
+  ipcMain.handle('settings:setLibraryCardSize', (_event, size: number) => {
+    const settings = getSettings()
+    const next = Math.max(
+      120,
+      Math.min(300, Math.round(Number(size) || settings.libraryCardSize))
+    )
+    saveSettings({ ...settings, libraryCardSize: next })
+  })
   ipcMain.handle('settings:save', (_event, settings: Settings) => {
     saveSettings(settings)
     setBrowserDarkSites(settings.darkSites)

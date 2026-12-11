@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import {
   Download,
   ExternalLink,
@@ -7,6 +7,7 @@ import {
   FolderOpen,
   Gamepad2,
   Globe2,
+  LayoutGrid,
   Loader2,
   Pencil,
   Play,
@@ -26,6 +27,8 @@ interface Props {
   notify: (message: string) => void
   hasSteamKey?: boolean
   onOpenSettings?: () => void
+  cardSize?: number
+  onCardSizeChange?: (size: number) => void
 }
 
 const INSTALLABLE_PAGE_SIZE = 60
@@ -39,7 +42,13 @@ const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
   { value: 'hidden', label: 'Hidden' }
 ]
 
-export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings }: Props) {
+export default function LibraryTab({
+  notify,
+  hasSteamKey = false,
+  onOpenSettings,
+  cardSize = 170,
+  onCardSizeChange
+}: Props) {
   const [games, setGames] = useState<Game[]>([])
   const [loaded, setLoaded] = useState(false)
   const [removeTarget, setRemoveTarget] = useState<Game | null>(null)
@@ -49,6 +58,8 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
   const [scanning, setScanning] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
   const [storeFilter, setStoreFilter] = useState<StoreFilter>('all')
+  const [artSize, setArtSize] = useState(cardSize)
+  const artSizeTimer = useRef<number | null>(null)
   const [query, setQuery] = useState('')
   const artAttempted = useRef(new Set<string>())
   const [failedArt, setFailedArt] = useState<Record<string, string>>({})
@@ -92,6 +103,24 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
       cancelled = true
     }
   }, [notify])
+
+  useEffect(() => {
+    setArtSize(cardSize)
+  }, [cardSize])
+
+  useEffect(() => {
+    return () => {
+      if (artSizeTimer.current) window.clearTimeout(artSizeTimer.current)
+    }
+  }, [])
+
+  const changeArtSize = (size: number): void => {
+    setArtSize(size)
+    if (artSizeTimer.current) window.clearTimeout(artSizeTimer.current)
+    artSizeTimer.current = window.setTimeout(() => onCardSizeChange?.(size), 150)
+  }
+
+  const gridStyle = { '--library-card-size': `${artSize}px` } as CSSProperties
 
   const addGame = async (): Promise<void> => {
     try {
@@ -471,14 +500,30 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
               </div>
               <LibrarySearch value={query} onChange={setQuery} />
             </div>
-            <span className="filter-count">
-              {isHiddenView ? hiddenGames.length : installed.length + installable.length} shown
-            </span>
+            <div className="library-toolbar-right">
+              <label className="library-size" title="Box art size">
+                <LayoutGrid size={14} />
+                <input
+                  type="range"
+                  min={120}
+                  max={280}
+                  step={10}
+                  value={artSize}
+                  onChange={(event) => changeArtSize(Number(event.target.value))}
+                  aria-label="Box art size"
+                />
+              </label>
+              <span className="filter-count">
+                {isHiddenView ? hiddenGames.length : installed.length + installable.length} shown
+              </span>
+            </div>
           </div>
 
           {isHiddenView ? (
             hiddenGames.length > 0 ? (
-              <div className="games-grid">{hiddenGames.map(renderCard)}</div>
+              <div className="games-grid" style={gridStyle}>
+                {hiddenGames.map(renderCard)}
+              </div>
             ) : (
               <p className="hint library-filter-empty">
                 {normalizedQuery
@@ -497,7 +542,7 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
           )}
 
           {installed.length > 0 && (
-            <div className="games-grid">
+            <div className="games-grid" style={gridStyle}>
               {installed.map(renderCard)}
 
               <button className="game-card add-game-card" onClick={addGame}>
@@ -536,7 +581,7 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
                 </button>
               )}
 
-              <div className="games-grid installable-grid">
+              <div className="games-grid installable-grid" style={gridStyle}>
                 {visibleInstallable.map(renderCard)}
               </div>
 

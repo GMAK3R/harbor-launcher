@@ -69,6 +69,15 @@ export default function App() {
     if (tab !== 'sites') window.api.browser.setVisible(false)
   }, [tab])
 
+  const handleCardSizeChange = useCallback((size: number) => {
+    setSettings((previous) =>
+      previous && previous.libraryCardSize !== size
+        ? { ...previous, libraryCardSize: size }
+        : previous
+    )
+    void window.api.settings.setLibraryCardSize(size)
+  }, [])
+
   const handleSidebarWidthChange = useCallback((width: number) => {
     setSettings((previous) =>
       previous && previous.sidebarWidth !== width ? { ...previous, sidebarWidth: width } : previous
@@ -154,6 +163,8 @@ export default function App() {
             notify={notify}
             hasSteamKey={Boolean(settings?.steamApiKey)}
             onOpenSettings={() => setTab('settings')}
+            cardSize={settings?.libraryCardSize ?? 170}
+            onCardSizeChange={handleCardSizeChange}
           />
         )}
         {tab === 'themes' && <ThemesTab theme={theme} notify={notify} />}

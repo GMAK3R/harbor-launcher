@@ -61,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scanStoresOnLaunch: true,
   steamApiKey: '',
   ignoredStoreGames: [],
+  libraryCardSize: 170,
   sidebarWidth: 228,
   theme: DEFAULT_THEME
 }

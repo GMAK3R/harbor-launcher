@@ -48,6 +48,8 @@ const api: HarborApi = {
     get: () => ipcRenderer.invoke('settings:get'),
     save: (settings: Settings) => ipcRenderer.invoke('settings:save', settings),
     setSidebarWidth: (width: number) => ipcRenderer.invoke('settings:setSidebarWidth', width),
+    setLibraryCardSize: (size: number) =>
+      ipcRenderer.invoke('settings:setLibraryCardSize', size),
     dataFolder: () => ipcRenderer.invoke('settings:dataFolder'),
     openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
   },

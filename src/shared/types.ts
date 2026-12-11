@@ -200,6 +200,8 @@ export interface Settings {
   steamApiKey: string
   /** Store entries removed from the library, kept out of future scans. */
   ignoredStoreGames: string[]
+  /** Minimum width of a Library box-art card, in pixels. */
+  libraryCardSize: number
   sidebarWidth: number
   theme: ThemeSettings
 }
@@ -309,6 +311,8 @@ export interface HarborApi {
     save: (settings: Settings) => Promise<Settings>
     /** Persists only the sidebar width, leaving other settings untouched. */
     setSidebarWidth: (width: number) => Promise<void>
+    /** Persists only the Library box-art size. */
+    setLibraryCardSize: (size: number) => Promise<void>
     dataFolder: () => Promise<string>
     openDataFolder: () => Promise<void>
   }
