@@ -278,6 +278,7 @@ export interface HarborApi {
     restoreHidden: () => Promise<StoreScanSummary>
     install: (id: string) => Promise<void>
     setHidden: (id: string, hidden: boolean) => Promise<Game[]>
+    fallbackArt: (id: string) => Promise<Game[]>
     resolveOwnedArt: () => Promise<Game[]>
     launchboxInfo: () => Promise<LaunchBoxInfo>
     buildLaunchbox: () => Promise<LaunchBoxInfo>

@@ -254,6 +254,14 @@ export async function buildLaunchBoxIndex(): Promise<LaunchBoxInfo> {
   return getLaunchBoxInfo()
 }
 
+/** LaunchBox portrait art URL for a title, or null when it isn't indexed. */
+export function lookupLaunchBoxArt(title: string): string | null {
+  const index = readIndex()
+  if (!index) return null
+  const file = index.games[normalizeTitle(title)]
+  return file ? `${IMAGE_BASE}${encodeURIComponent(file)}` : null
+}
+
 function fetchImage(url: string): Promise<Buffer | null> {
   return new Promise((resolve) => {
     const controller = new AbortController()

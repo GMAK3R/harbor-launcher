@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactElement } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import {
   Download,
   ExternalLink,
@@ -48,6 +48,8 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
   const [scanning, setScanning] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
   const [storeFilter, setStoreFilter] = useState<StoreFilter>('all')
+  const artAttempted = useRef(new Set<string>())
+  const [failedArt, setFailedArt] = useState<Record<string, string>>({})
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -119,6 +121,28 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
     } catch (error) {
       notify(getErrorMessage(error))
     }
+  }
+
+  const handleArtError = (game: Game): void => {
+    const before = game.cover ?? game.imageUrl ?? ''
+    if (artAttempted.current.has(game.id)) {
+      setFailedArt((previous) => ({ ...previous, [game.id]: before }))
+      return
+    }
+    artAttempted.current.add(game.id)
+    window.api.games
+      .fallbackArt(game.id)
+      .then((next) => {
+        setGames(next)
+        const updated = next.find((entry) => entry.id === game.id)
+        const after = updated?.cover ?? updated?.imageUrl ?? ''
+        if (!after || after === before) {
+          setFailedArt((previous) => ({ ...previous, [game.id]: before }))
+        }
+      })
+      .catch(() => {
+        setFailedArt((previous) => ({ ...previous, [game.id]: before }))
+      })
   }
 
   const setHidden = async (game: Game, hidden: boolean): Promise<void> => {
@@ -284,6 +308,7 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
     const hiddenCard = game.hidden === true
     const installableCard = game.installed === false && !hiddenCard
     const cover = game.cover ?? game.imageUrl
+    const artFailed = failedArt[game.id] === (cover ?? '')
     return (
       <button
         type="button"
@@ -320,16 +345,15 @@ export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings
         <span className="game-source">
           {game.source === 'steam' ? 'Steam' : game.source === 'epic' ? 'Epic' : 'Exe'}
         </span>
-        {cover ? (
+        {cover && !artFailed ? (
           <img
+            key={cover}
             className={`game-cover-full ${installableCard ? 'installable-cover' : ''}`}
             src={cover}
             alt={game.name}
             draggable={false}
             loading={installableCard ? 'lazy' : 'eager'}
-            onError={(event) => {
-              event.currentTarget.style.display = 'none'
-            }}
+            onError={() => handleArtError(game)}
           />
         ) : installableCard ? null : game.icon ? (
           <img className="game-icon-full" src={game.icon} alt="" draggable={false} />

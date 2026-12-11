@@ -48,7 +48,7 @@
 - Full-bleed box-art cards with a Windows Explorer-style right-click menu: Play, Open store page, Show in folder, Edit game, and Remove.
 - Filter the library by **All, Steam, Epic, Exe, or Hidden**; hand-added entries carry an **Exe** badge so their origin is obvious at a glance.
 - **Hide vs remove:** Steam and Epic entries are never deleted from your account — right-click → *Hide from library* moves them to the **Hidden** filter, where a double-click (or *Show in library*) brings them back. Hand-added **Exe** entries can also be removed permanently, which deletes only the shortcut.
-- **Missing box art:** covers that Steam, Epic, or an executable can't provide are filled from the LaunchBox Games Database. Harbor downloads its metadata once on request (Settings → Game library, ~110 MB), keeps a compact 38k-cover index, and fills gaps automatically on later scans. Wide Steam header art is letterboxed instead of being cropped into a zoomed-in slice.
+- **Missing box art:** covers that Steam, Epic, or an executable can't provide are filled from the LaunchBox Games Database. Harbor downloads its metadata once on request (Settings → Game library, ~110 MB), keeps a compact 38k-cover index, and fills gaps automatically on later scans. Wide Steam header art is letterboxed instead of being cropped into a zoomed-in slice. Cards also self-heal: if a remote cover fails to load, Harbor retries with LaunchBox art and then the game's Steam store header instead of leaving the tile blank.
 - Edit any installed entry: rename it, attach or change the executable, write notes, upload custom box art, or open its store page. Owned-but-not-installed games can't be edited until they're installed.
 
 ### Sites

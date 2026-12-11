@@ -1,4 +1,4 @@
-import { app, dialog, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
+import { app, dialog, net, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
 import { randomUUID } from 'crypto'
 import { basename } from 'path'
 import fs from 'fs'
@@ -16,6 +16,7 @@ import {
 } from './store'
 import { fetchStoreMetadata } from './stores'
 import { resolveEpicArtUrl } from './store-scan'
+import { lookupLaunchBoxArt } from './launchbox'
 import type { Game, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
@@ -175,6 +176,80 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
 
   writeGames(games)
   return listGames()
+}
+
+const ART_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+async function fetchSteamHeaderUrl(appId: string): Promise<string | null> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12000)
+  try {
+    const response = await net.fetch(
+      `https://store.steampowered.com/api/appdetails?appids=${appId}&filters=basic`,
+      { signal: controller.signal, headers: { 'User-Agent': ART_USER_AGENT } }
+    )
+    if (!response.ok) return null
+    const payload = (await response.json()) as Record<
+      string,
+      { success?: boolean; data?: { header_image?: string } }
+    >
+    return payload?.[appId]?.data?.header_image ?? null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function fetchImageBuffer(url: string): Promise<Buffer | null> {
+  try {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15000)
+    try {
+      const response = await net.fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': ART_USER_AGENT }
+      })
+      if (!response.ok) return null
+      const buffer = Buffer.from(await response.arrayBuffer())
+      return buffer.length > 512 && buffer.length < 20_000_000 ? buffer : null
+    } finally {
+      clearTimeout(timer)
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Called when a card's remote art fails to load. Tries LaunchBox's portrait
+ * cover first, then the official Steam store header (letterboxed to portrait).
+ */
+export async function fallbackGameArt(id: string): Promise<Game[]> {
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+
+  let changed = false
+  const launchboxArt = lookupLaunchBoxArt(game.name)
+  if (launchboxArt && launchboxArt !== game.imageUrl) {
+    game.imageUrl = launchboxArt
+    changed = true
+  } else if (game.source === 'steam' && game.storeId) {
+    const header = await fetchSteamHeaderUrl(game.storeId)
+    const buffer = header ? await fetchImageBuffer(header) : null
+    const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
+    if (saved) {
+      if (game.coverFile) removeIcon(game.coverFile)
+      game.coverFile = saved
+      game.imageUrl = undefined
+      changed = true
+    }
+  }
+
+  if (changed) writeGames(games)
+  return games.map(toGame)
 }
 
 export function setGameHidden(id: string, hidden: boolean): Game[] {
