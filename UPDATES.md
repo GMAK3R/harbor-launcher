@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.15.0 — 2026-12-11
+
+- Added a resizable sidebar — drag its edge to widen or narrow the rail, pull it below 150 px for icon-only navigation, and the width you pick is remembered next launch. Double-click the handle to collapse or restore it.
+
 ## v0.14.0 — 2026-12-11
 
 - Added Wallpaper Engine web wallpaper support. Web projects are served through Harbor's local media server and rendered in a sandboxed iframe, so HTML/CSS/JS wallpapers work as launcher backgrounds alongside video wallpapers. Scene and application wallpapers still open in Wallpaper Engine.
