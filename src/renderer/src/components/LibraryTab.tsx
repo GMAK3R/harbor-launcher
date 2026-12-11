@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactElement } from 'react'
 import {
+  Download,
   ExternalLink,
   FolderOpen,
   Gamepad2,
@@ -20,9 +21,13 @@ import StoreGameDialog from './StoreGameDialog'
 
 interface Props {
   notify: (message: string) => void
+  hasSteamKey?: boolean
+  onOpenSettings?: () => void
 }
 
-export default function LibraryTab({ notify }: Props) {
+const INSTALLABLE_PAGE_SIZE = 60
+
+export default function LibraryTab({ notify, hasSteamKey = false, onOpenSettings }: Props) {
   const [games, setGames] = useState<Game[]>([])
   const [loaded, setLoaded] = useState(false)
   const [removeTarget, setRemoveTarget] = useState<Game | null>(null)
@@ -30,6 +35,7 @@ export default function LibraryTab({ notify }: Props) {
   const [editTarget, setEditTarget] = useState<Game | null>(null)
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [scanning, setScanning] = useState(false)
+  const [showAllInstallable, setShowAllInstallable] = useState(false)
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -37,8 +43,39 @@ export default function LibraryTab({ notify }: Props) {
   }, [])
 
   useEffect(() => {
-    reload().catch((error) => notify(getErrorMessage(error)))
-  }, [reload, notify])
+    let cancelled = false
+    const pendingArt = (list: Game[]): number =>
+      list.filter((game) => game.source === 'epic' && game.installed === false && !game.imageUrl)
+        .length
+
+    const load = async (): Promise<void> => {
+      let list = await window.api.games.list()
+      if (cancelled) return
+      setGames(list)
+      setLoaded(true)
+
+      // Epic owned games get their art lazily from the store catalog. Each pass
+      // resolves a batch; keep going while it is making progress so the wall of
+      // placeholders fills in without blocking the page.
+      let remaining = pendingArt(list)
+      let passes = 0
+      while (!cancelled && remaining > 0 && passes < 8) {
+        passes += 1
+        const next = await window.api.games.resolveOwnedArt()
+        if (cancelled) return
+        const nextRemaining = pendingArt(next)
+        list = next
+        setGames(next)
+        if (nextRemaining === 0 || nextRemaining >= remaining) break
+        remaining = nextRemaining
+        await new Promise((resolve) => setTimeout(resolve, 1200))
+      }
+    }
+    load().catch((error) => notify(getErrorMessage(error)))
+    return () => {
+      cancelled = true
+    }
+  }, [notify])
 
   const addGame = async (): Promise<void> => {
     try {
@@ -61,6 +98,17 @@ export default function LibraryTab({ notify }: Props) {
     }
   }
 
+  const install = async (game: Game): Promise<void> => {
+    try {
+      await window.api.games.install(game.id)
+      notify(
+        `Opening ${game.source === 'epic' ? 'Epic Games' : 'Steam'} to install ${game.name}.`
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
   const scanStores = async (): Promise<void> => {
     setScanning(true)
     try {
@@ -71,13 +119,22 @@ export default function LibraryTab({ notify }: Props) {
         .filter(Boolean)
         .join(' and ')
       if (summary.added > 0) {
+        const ownedNote = summary.owned > 0 ? `, ${summary.owned} owned ready to install` : ''
         notify(
-          `Added ${summary.added} game${summary.added === 1 ? '' : 's'} from ${stores || 'your stores'} (${found} found).`
+          `Added ${summary.added} game${summary.added === 1 ? '' : 's'} from ${stores || 'your stores'} (${found} installed${ownedNote}).`
         )
-      } else if (found === 0) {
-        notify(summary.errors[0] ?? 'No Steam or Epic games were found on this PC.')
+      } else if (summary.errors.length > 0) {
+        notify(summary.errors[0])
+      } else if (found === 0 && summary.owned === 0) {
+        notify('No Steam or Epic games were found on this PC.')
       } else {
         notify(`All ${found} installed store games are already in your library.`)
+      }
+      if (summary.games.some((game) => game.source === 'epic' && game.installed === false && !game.imageUrl)) {
+        void window.api.games
+          .resolveOwnedArt()
+          .then(setGames)
+          .catch(() => undefined)
       }
     } catch (error) {
       notify(getErrorMessage(error))
@@ -115,7 +172,13 @@ export default function LibraryTab({ notify }: Props) {
 
   const buildMenuItems = (game: Game): ContextMenuItem[] => {
     const items: ContextMenuItem[] = []
-    if (canPlay(game)) {
+    if (game.installed === false) {
+      items.push({
+        label: 'Install',
+        icon: <Download size={15} />,
+        onClick: () => install(game)
+      })
+    } else if (canPlay(game)) {
       items.push({ label: 'Play', icon: <Play size={15} />, onClick: () => launch(game) })
     }
     if (game.storeUrl) {
@@ -125,7 +188,7 @@ export default function LibraryTab({ notify }: Props) {
         onClick: () => openStore(game)
       })
     }
-    if (game.exePath || game.installPath) {
+    if (game.installed !== false && (game.exePath || game.installPath)) {
       items.push({
         label: 'Show in folder',
         icon: <FolderOpen size={15} />,
@@ -143,12 +206,91 @@ export default function LibraryTab({ notify }: Props) {
     return items
   }
 
+  const installed = games.filter((game) => game.installed !== false)
+  const installable = games
+    .filter((game) => game.installed === false)
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const visibleInstallable = showAllInstallable
+    ? installable
+    : installable.slice(0, INSTALLABLE_PAGE_SIZE)
+
+  const openMenu = (game: Game, x: number, y: number): void => setMenu({ game, x, y })
+
+  const renderCard = (game: Game): ReactElement => {
+    const installableCard = game.installed === false
+    const cover = game.cover ?? game.imageUrl
+    return (
+      <button
+        type="button"
+        className={`game-card ${installableCard ? 'installable' : ''} ${
+          menu?.game.id === game.id ? 'menu-open' : ''
+        }`}
+        key={game.id}
+        onClick={() =>
+          installableCard ? install(game) : canPlay(game) ? launch(game) : openStore(game)
+        }
+        onContextMenu={(event) => {
+          event.preventDefault()
+          openMenu(game, event.clientX, event.clientY)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+            event.preventDefault()
+            const rect = event.currentTarget.getBoundingClientRect()
+            openMenu(game, rect.left + rect.width / 2, rect.top + rect.height / 2)
+          }
+        }}
+        title={
+          installableCard
+            ? `Install ${game.name}${game.store ? ` via ${game.store}` : ''}`
+            : game.description ?? game.name
+        }
+      >
+        {game.source && game.source !== 'manual' && (
+          <span className="game-source">{game.source === 'steam' ? 'Steam' : 'Epic'}</span>
+        )}
+        {!installableCard && (
+          <span className="game-initial">{game.name.slice(0, 1).toUpperCase()}</span>
+        )}
+        {cover ? (
+          <img
+            className={`game-cover-full ${installableCard ? 'installable-cover' : ''}`}
+            src={cover}
+            alt={game.name}
+            draggable={false}
+            loading={installableCard ? 'lazy' : 'eager'}
+            onError={(event) => {
+              event.currentTarget.style.display = 'none'
+            }}
+          />
+        ) : game.icon && !installableCard ? (
+          <img className="game-icon-full" src={game.icon} alt="" draggable={false} />
+        ) : null}
+        {installableCard && (
+          <span className="install-badge" aria-hidden="true">
+            <Download size={26} strokeWidth={2.2} />
+          </span>
+        )}
+        <span className="game-hover">
+          <span className="game-hover-title">{game.name}</span>
+          {installableCard ? (
+            <span className="game-hover-review">Click to install</span>
+          ) : (
+            game.review && <span className="game-hover-review">{game.review}</span>
+          )}
+        </span>
+      </button>
+    )
+  }
+
   return (
     <section className="page">
       <header className="page-header">
         <div>
           <h1>Library</h1>
-          <p className="page-subtitle">Installed games and store entries, one click away.</p>
+          <p className="page-subtitle">
+            Installed games, owned games ready to install, and store entries.
+          </p>
         </div>
         <div className="header-actions">
           <button className="btn btn-ghost" onClick={scanStores} disabled={scanning}>
@@ -196,63 +338,73 @@ export default function LibraryTab({ notify }: Props) {
           </div>
         </div>
       ) : (
-        <div className="games-grid">
-          {games.map((game) => (
-            <button
-              type="button"
-              className={`game-card ${menu?.game.id === game.id ? 'menu-open' : ''}`}
-              key={game.id}
-              onClick={() => (canPlay(game) ? launch(game) : openStore(game))}
-              onContextMenu={(event) => {
-                event.preventDefault()
-                setMenu({ game, x: event.clientX, y: event.clientY })
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-                  event.preventDefault()
-                  const rect = event.currentTarget.getBoundingClientRect()
-                  setMenu({
-                    game,
-                    x: rect.left + rect.width / 2,
-                    y: rect.top + rect.height / 2
-                  })
-                }
-              }}
-              title={game.description ?? game.name}
-            >
-              {game.source && game.source !== 'manual' && (
-                <span className="game-source">
-                  {game.source === 'steam' ? 'Steam' : 'Epic'}
-                </span>
-              )}
-              {game.cover ? (
-                <img className="game-cover-full" src={game.cover} alt={game.name} draggable={false} />
-              ) : game.icon ? (
-                <img className="game-icon-full" src={game.icon} alt="" draggable={false} />
-              ) : (
-                <span className="game-initial">{game.name.slice(0, 1).toUpperCase()}</span>
-              )}
-              <span className="game-hover">
-                <span className="game-hover-title">{game.name}</span>
-                {game.review && <span className="game-hover-review">{game.review}</span>}
-              </span>
-            </button>
-          ))}
+        <>
+          {installed.length > 0 && (
+            <div className="games-grid">
+              {installed.map(renderCard)}
 
-          <button className="game-card add-game-card" onClick={addGame}>
-            <span className="add-game-plus">
-              <Plus size={22} />
-            </span>
-            <span className="add-game-label">Add game</span>
-          </button>
-        </div>
+              <button className="game-card add-game-card" onClick={addGame}>
+                <span className="add-game-plus">
+                  <Plus size={22} />
+                </span>
+                <span className="add-game-label">Add game</span>
+              </button>
+            </div>
+          )}
+
+          {installable.length > 0 && (
+            <section className="installable-section">
+              <div className="library-section-header">
+                <div>
+                  <h2>Ready to install</h2>
+                  <p className="card-sub">
+                    Owned but not installed — click a cover to open it in{' '}
+                    {installable.some((game) => game.source === 'steam')
+                      ? 'Steam or Epic'
+                      : 'Epic'}{' '}
+                    and start the install.
+                  </p>
+                </div>
+                <span className="installable-count">
+                  {installable.length} game{installable.length === 1 ? '' : 's'}
+                </span>
+              </div>
+
+              {!hasSteamKey && onOpenSettings && (
+                <button className="library-hint" onClick={onOpenSettings}>
+                  <span>
+                    Add a Steam Web API key to list owned Steam games here.
+                  </span>
+                  <span className="library-hint-action">Open Settings</span>
+                </button>
+              )}
+
+              <div className="games-grid installable-grid">
+                {visibleInstallable.map(renderCard)}
+              </div>
+
+              {installable.length > visibleInstallable.length && (
+                <button
+                  className="btn btn-ghost installable-more"
+                  onClick={() => setShowAllInstallable(true)}
+                >
+                  Show all {installable.length} owned games
+                </button>
+              )}
+            </section>
+          )}
+        </>
       )}
 
       {removeTarget && (
         <ConfirmDialog
           title="Remove game"
           message={`Remove ${removeTarget.name} from the library? ${
-            removeTarget.exePath ? 'The game stays installed — only the shortcut is deleted.' : 'The store entry and its saved art are deleted.'
+            removeTarget.installed === false
+              ? `It stays in your ${removeTarget.store ?? 'store'} account and can be restored in Settings → Game library.`
+              : removeTarget.exePath
+                ? 'The game stays installed — only the shortcut is deleted.'
+                : 'The store entry and its saved art are deleted.'
           }`}
           confirmLabel="Remove"
           onConfirm={removeGame}

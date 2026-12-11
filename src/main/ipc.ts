@@ -8,6 +8,8 @@ import {
   chooseGameExecutable,
   applyStoreMetadataToGame,
   launchGame,
+  installGame,
+  resolveOwnedArt,
   openGameStore,
   removeGame,
   showGameInFolder
@@ -90,6 +92,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:searchSteam', (_event, term: string) => searchSteam(term))
   ipcMain.handle('games:scanStores', () => scanGameStores())
   ipcMain.handle('games:restoreHidden', () => restoreHiddenStoreGames())
+  ipcMain.handle('games:install', (_event, id: string) => installGame(id))
+  ipcMain.handle('games:resolveOwnedArt', () => resolveOwnedArt())
   ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
   ipcMain.handle('games:openStore', (_event, id: string) => openGameStore(id))
   ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))

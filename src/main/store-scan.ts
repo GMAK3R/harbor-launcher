@@ -1,10 +1,11 @@
 import { execFile } from 'child_process'
 import { randomUUID } from 'crypto'
-import { existsSync, readFileSync, readdirSync } from 'fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs'
 import { join, normalize } from 'path'
 import { net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
 import {
+  dataDir,
   getSettings,
   readGames,
   saveCoverFromBuffer,
@@ -15,14 +16,17 @@ import {
 } from './store'
 
 /**
- * Imports games the user already has installed through Steam or Epic, so the
- * library can show their box art and launch them through the store client
- * instead of requiring a hand-picked executable.
+ * Imports the games a user owns through Steam or Epic, split into installed and
+ * installable entries:
  *
- * Steam is read from its library folders and `appmanifest_*.acf` files.
- * Epic is read from the current launcher's `installations.jsonl` (v2, stored in
- * `%LOCALAPPDATA%\com.epicgames.eglv2`) and the older `LauncherInstalled.dat`,
- * with names from the launcher's library cache and art from the store catalog.
+ *  - Steam installed games come from `libraryfolders.vdf` + `appmanifest_*.acf`;
+ *  - Steam owned games come from the Steam Web API (the client keeps no local
+ *    list, and private profiles can't be read from the community site);
+ *  - Epic installed games come from the current launcher's `installations.jsonl`
+ *    (v2) or the older `LauncherInstalled.dat`;
+ *  - Epic owned games come from the launcher's local library cache, with art
+ *    from the public store catalog.
+ *
  * Nothing is written outside Harbor's own data folder.
  */
 
@@ -42,6 +46,11 @@ const STEAM_APP_BLOCKLIST = new Set([
 ])
 const STEAM_NAME_BLOCKLIST =
   /^(steamworks|steam linux runtime|proton|steamvr|steam ?vr)/i
+
+const EXTRA_CONTENT_PATTERN =
+  /(soundtrack|art ?book|wallpaper|mod ?kit|digital content|bonus content|upgrade kit|expansion pass|season pass|content$)/i
+
+const STEAM_OWNED_CACHE_MS = 6 * 60 * 60 * 1000
 
 function fetchBuffer(url: string, timeout = 15000): Promise<Buffer | null> {
   return new Promise((resolve) => {
@@ -162,9 +171,13 @@ function steamInstallPath(app: SteamApp): string {
   return join(app.library, 'steamapps', 'common', app.installDir)
 }
 
+function steamCoverUrl(appId: string): string {
+  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`
+}
+
 async function downloadSteamCover(appId: string): Promise<string | undefined> {
   const urls = [
-    `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`,
+    steamCoverUrl(appId),
     `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
     `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
   ]
@@ -177,6 +190,90 @@ async function downloadSteamCover(appId: string): Promise<string | undefined> {
   return undefined
 }
 
+/** SteamID64 of the account the client last used on this PC. */
+function steamLoginUserId(steamPath: string): string | null {
+  const file = join(steamPath, 'config', 'loginusers.vdf')
+  if (!existsSync(file)) return null
+  try {
+    const text = readFileSync(file, 'utf8')
+    let fallback: string | null = null
+    for (const match of text.matchAll(/"(\d{17})"\s*\{([\s\S]*?)\n\t\}/g)) {
+      const id = match[1]
+      if (!fallback) fallback = id
+      if (/"MostRecent"\s+"1"/i.test(match[2])) return id
+    }
+    return fallback
+  } catch {
+    return null
+  }
+}
+
+interface SteamOwnedGame {
+  appid: number
+  name: string
+}
+
+interface SteamOwnedCache {
+  fetchedAt: number
+  steamId: string
+  games: SteamOwnedGame[]
+}
+
+interface SteamOwnedResult {
+  games: SteamOwnedGame[]
+  error?: string
+}
+
+async function fetchSteamOwned(steamPath: string, apiKey: string): Promise<SteamOwnedResult> {
+  const steamId = steamLoginUserId(steamPath)
+  if (!steamId) return { games: [], error: 'Steam account was not found on this PC.' }
+
+  const cacheFile = join(dataDir(), 'steam-owned.json')
+  const cached = readJsonFile<SteamOwnedCache>(cacheFile)
+  if (
+    cached &&
+    cached.steamId === steamId &&
+    Array.isArray(cached.games) &&
+    Date.now() - cached.fetchedAt < STEAM_OWNED_CACHE_MS
+  ) {
+    return { games: cached.games }
+  }
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 15000)
+  try {
+    const url =
+      'https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/' +
+      `?key=${encodeURIComponent(apiKey.trim())}&steamid=${steamId}` +
+      '&include_appinfo=1&include_played_free_games=1&format=json'
+    const response = await net.fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': EPIC_USER_AGENT }
+    })
+    if (!response.ok) {
+      return {
+        games: [],
+        error:
+          response.status === 403
+            ? 'Steam rejected the API key. Check it in Settings → Game library.'
+            : `Steam API error ${response.status}.`
+      }
+    }
+    const payload = (await response.json()) as {
+      response?: { games?: Array<{ appid?: number; name?: string }> }
+    }
+    const games = (payload.response?.games ?? [])
+      .filter((game) => game.appid && game.name)
+      .map((game) => ({ appid: game.appid as number, name: game.name as string }))
+    writeFileSync(cacheFile, JSON.stringify({ fetchedAt: Date.now(), steamId, games }))
+    return { games }
+  } catch {
+    return { games: [], error: 'Steam could not be reached.' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* Epic                                                                */
 /* ------------------------------------------------------------------ */
@@ -186,10 +283,19 @@ interface EpicApp {
   appName: string
   name: string
   installPath: string
+  namespaceId?: string
+  itemId?: string
   storeUrl?: string
   coverPath?: string
   coverUrl?: string
   isGame: boolean
+}
+
+interface EpicLibraryItem {
+  appName: string
+  namespaceId: string
+  itemId: string
+  title: string
 }
 
 interface EpicLibrary {
@@ -197,6 +303,8 @@ interface EpicLibrary {
   titles: Map<string, string>
   /** Namespace id -> store slug, used to build store links. */
   slugs: Map<string, string>
+  /** Every owned item the launcher knows about, installed or not. */
+  items: Map<string, EpicLibraryItem>
 }
 
 function epicProgramData(): string {
@@ -227,21 +335,33 @@ async function epicStateDirs(): Promise<string[]> {
   return dirs
 }
 
-/** Reads cached titles and store slugs from an Epic launcher data folder. */
-function readEpicLibrary(dataDir: string): EpicLibrary {
-  const library: EpicLibrary = { titles: new Map(), slugs: new Map() }
+/** Reads cached titles, owned items and store slugs from an Epic data folder. */
+function readEpicLibrary(dataDirPath: string): EpicLibrary {
+  const library: EpicLibrary = { titles: new Map(), slugs: new Map(), items: new Map() }
 
-  const accounts = join(dataDir, 'cache', 'prod', 'account')
+  const accounts = join(dataDirPath, 'cache', 'prod', 'account')
   if (existsSync(accounts)) {
     try {
       for (const entry of readdirSync(accounts, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue
-        const cache = readJsonFile<{ items?: Array<{ appId?: { appName?: string }; title?: string }> }>(
-          join(accounts, entry.name, 'library-cache.json')
-        )
+        const cache = readJsonFile<{
+          items?: Array<{
+            appId?: { appName?: string; namespaceId?: string; itemId?: string }
+            title?: string
+          }>
+        }>(join(accounts, entry.name, 'library-cache.json'))
         for (const item of cache?.items ?? []) {
           const appName = item.appId?.appName
-          if (appName && item.title) library.titles.set(appName, item.title)
+          if (!appName) continue
+          if (item.title) library.titles.set(appName, item.title)
+          if (item.appId?.namespaceId && item.appId?.itemId) {
+            library.items.set(appName, {
+              appName,
+              namespaceId: item.appId.namespaceId,
+              itemId: item.appId.itemId,
+              title: item.title ?? ''
+            })
+          }
         }
       }
     } catch {
@@ -250,7 +370,7 @@ function readEpicLibrary(dataDir: string): EpicLibrary {
   }
 
   const mapping = readJsonFile<{ mapping?: Record<string, string> }>(
-    join(dataDir, 'cache', 'prod', 'product-mapping-cache.json')
+    join(dataDirPath, 'cache', 'prod', 'product-mapping-cache.json')
   )
   for (const [namespace, slug] of Object.entries(mapping?.mapping ?? {})) {
     if (typeof slug === 'string') library.slugs.set(namespace, slug)
@@ -264,6 +384,7 @@ interface EpicInstallationEntry {
   dir?: string
   artifactId?: string
   namespace?: string
+  itemId?: string
 }
 
 /**
@@ -271,8 +392,8 @@ interface EpicInstallationEntry {
  * may hold several records per installation, so the last record per installation
  * id wins (and only completed installs are imported).
  */
-function readEpicV2Apps(dataDir: string, library: EpicLibrary): EpicApp[] {
-  const file = join(dataDir, 'installations.jsonl')
+function readEpicV2Apps(dataDirPath: string, library: EpicLibrary): EpicApp[] {
+  const file = join(dataDirPath, 'installations.jsonl')
   if (!existsSync(file)) return []
 
   let lines: string[]
@@ -311,6 +432,8 @@ function readEpicV2Apps(dataDir: string, library: EpicLibrary): EpicApp[] {
       appName,
       name: title ? cleanEpicTitle(title) : prettifyEpicName(appName),
       installPath,
+      namespaceId: entry.namespace,
+      itemId: entry.itemId,
       storeUrl: slug ? `https://store.epicgames.com/en-US/p/${slug}` : undefined,
       isGame: true
     })
@@ -324,7 +447,12 @@ function readEpicLegacyApps(): EpicApp[] {
   if (!existsSync(file)) return []
 
   const parsed = readJsonFile<{
-    InstallationList?: Array<{ AppName?: string; InstallLocation?: string }>
+    InstallationList?: Array<{
+      AppName?: string
+      InstallLocation?: string
+      NamespaceId?: string
+      ItemId?: string
+    }>
   }>(file)
   const list = parsed?.InstallationList ?? []
 
@@ -344,6 +472,8 @@ function readEpicLegacyApps(): EpicApp[] {
       appName,
       name: displayName ? cleanEpicTitle(displayName) : prettifyEpicName(appName),
       installPath,
+      namespaceId: entry.NamespaceId,
+      itemId: entry.ItemId,
       coverPath: thumbnail && !/^https?:/i.test(thumbnail) ? thumbnail : undefined,
       coverUrl: thumbnail && /^https?:/i.test(thumbnail) ? thumbnail : undefined,
       isGame: !categories || /"games"/i.test(categories)
@@ -386,16 +516,14 @@ function normalizeTitle(value: string): string {
     .trim()
 }
 
-interface EpicStoreArt {
-  buffer?: Buffer
-  slug?: string
+interface EpicStoreElement {
+  title?: string
+  productSlug?: string
+  keyImages?: Array<{ type?: string; url?: string }>
 }
 
-/**
- * Looks a title up in Epic's public store catalog. The store answers without
- * authentication, and its `OfferImageTall` image is a 1200x1600 box-art cover.
- */
-async function fetchEpicStoreArt(title: string): Promise<EpicStoreArt | null> {
+/** Searches Epic's public store catalog (no authentication needed). */
+async function searchEpicStore(title: string): Promise<EpicStoreElement | null> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 12000)
   try {
@@ -420,31 +548,13 @@ async function fetchEpicStoreArt(title: string): Promise<EpicStoreArt | null> {
     if (!response.ok) return null
 
     const payload = (await response.json()) as {
-      data?: {
-        Catalog?: {
-          searchStore?: {
-            elements?: Array<{
-              title?: string
-              productSlug?: string
-              keyImages?: Array<{ type?: string; url?: string }>
-            }>
-          }
-        }
-      }
+      data?: { Catalog?: { searchStore?: { elements?: EpicStoreElement[] } } }
     }
     const elements = payload.data?.Catalog?.searchStore?.elements ?? []
     if (elements.length === 0) return null
 
     const wanted = normalizeTitle(title)
-    const match =
-      elements.find((element) => normalizeTitle(element.title ?? '') === wanted) ?? elements[0]
-    const images = match.keyImages ?? []
-    const image =
-      images.find((entry) => entry.type === 'OfferImageTall') ??
-      images.find((entry) => entry.type === 'OfferImageWide') ??
-      images.find((entry) => entry.type === 'Thumbnail')
-    const buffer = image?.url ? await fetchBuffer(image.url) : null
-    return { buffer: buffer ?? undefined, slug: match.productSlug ?? undefined }
+    return elements.find((element) => normalizeTitle(element.title ?? '') === wanted) ?? elements[0]
   } catch {
     return null
   } finally {
@@ -452,12 +562,55 @@ async function fetchEpicStoreArt(title: string): Promise<EpicStoreArt | null> {
   }
 }
 
-async function scanEpic(): Promise<ScannedGame[]> {
+function epicImageUrl(element: EpicStoreElement | null): string | null {
+  const images = element?.keyImages ?? []
+  const image =
+    images.find((entry) => entry.type === 'OfferImageTall') ??
+    images.find((entry) => entry.type === 'OfferImageWide') ??
+    images.find((entry) => entry.type === 'Thumbnail')
+  return image?.url ?? null
+}
+
+/** Portrait box-art URL for a title, used by installable cards. */
+export async function resolveEpicArtUrl(title: string): Promise<string | null> {
+  return epicImageUrl(await searchEpicStore(title))
+}
+
+interface EpicStoreArt {
+  buffer?: Buffer
+  slug?: string
+}
+
+/** Downloads the portrait box art for a title (used when importing installed games). */
+async function fetchEpicStoreArt(title: string): Promise<EpicStoreArt | null> {
+  const element = await searchEpicStore(title)
+  if (!element) return null
+  const url = epicImageUrl(element)
+  const buffer = url ? await fetchBuffer(url) : null
+  return { buffer: buffer ?? undefined, slug: element.productSlug ?? undefined }
+}
+
+interface EpicScanResult {
+  installed: ScannedGame[]
+  owned: ScannedGame[]
+}
+
+async function scanEpic(): Promise<EpicScanResult> {
   const apps: EpicApp[] = []
+  const ownedItems = new Map<string, EpicLibraryItem>()
+  const storeUrls = new Map<string, string>()
 
   for (const dir of await epicStateDirs()) {
     const library = readEpicLibrary(dir)
     apps.push(...readEpicV2Apps(dir, library))
+    for (const [appName, item] of library.items) {
+      if (!ownedItems.has(appName)) ownedItems.set(appName, item)
+    }
+    for (const [namespace, slug] of library.slugs) {
+      if (!storeUrls.has(namespace)) {
+        storeUrls.set(namespace, `https://store.epicgames.com/en-US/p/${slug}`)
+      }
+    }
   }
   apps.push(...readEpicLegacyApps())
 
@@ -475,22 +628,47 @@ async function scanEpic(): Promise<ScannedGame[]> {
       ...app,
       name:
         existing.name !== prettifyEpicName(existing.appName) ? existing.name : app.name,
+      namespaceId: existing.namespaceId ?? app.namespaceId,
+      itemId: existing.itemId ?? app.itemId,
       storeUrl: existing.storeUrl ?? app.storeUrl,
       coverPath: existing.coverPath ?? app.coverPath,
       coverUrl: existing.coverUrl ?? app.coverUrl
     })
   }
 
-  return [...byName.values()].map((app) => ({
+  const installed = [...byName.values()].map((app) => ({
     source: 'epic' as const,
     storeId: app.appName,
     name: app.name,
     installPath: app.installPath,
-    storeUrl: app.storeUrl,
+    namespaceId: app.namespaceId,
+    itemId: app.itemId,
+    storeUrl: app.storeUrl ?? (app.namespaceId ? storeUrls.get(app.namespaceId) : undefined),
     storeLabel: 'Epic Games',
+    installed: true,
     coverPath: app.coverPath,
     coverUrl: app.coverUrl
   }))
+
+  const installedNames = new Set(installed.map((app) => app.storeId))
+  const owned: ScannedGame[] = []
+  for (const item of ownedItems.values()) {
+    if (installedNames.has(item.appName)) continue
+    const name = item.title ? cleanEpicTitle(item.title) : ''
+    if (!name || EXTRA_CONTENT_PATTERN.test(name)) continue
+    owned.push({
+      source: 'epic',
+      storeId: item.appName,
+      name,
+      namespaceId: item.namespaceId,
+      itemId: item.itemId,
+      storeLabel: 'Epic Games',
+      storeUrl: storeUrls.get(item.namespaceId),
+      installed: false
+    })
+  }
+
+  return { installed, owned }
 }
 
 /* ------------------------------------------------------------------ */
@@ -501,6 +679,10 @@ function entryKey(source: GameSource, storeId: string): string {
   return `${source}:${storeId}`
 }
 
+function normalizedName(value: string): string {
+  return value.trim().toLowerCase()
+}
+
 function findExisting(
   games: StoredGame[],
   source: GameSource,
@@ -509,10 +691,10 @@ function findExisting(
 ): StoredGame | undefined {
   const byKey = games.find((game) => game.source === source && game.storeId === storeId)
   if (byKey) return byKey
-  const normalized = name.trim().toLowerCase()
+  const normalized = normalizedName(name)
   return games.find(
     (game) =>
-      game.name.trim().toLowerCase() === normalized &&
+      normalizedName(game.name) === normalized &&
       (!game.source || game.source === 'manual')
   )
 }
@@ -524,13 +706,25 @@ interface ScannedGame {
   installPath?: string
   storeUrl?: string
   storeLabel: string
+  namespaceId?: string
+  itemId?: string
+  installed?: boolean
+  imageUrl?: string
   coverPath?: string
   coverUrl?: string
 }
 
-async function scanSteam(): Promise<{ apps: ScannedGame[]; error?: string }> {
+interface SteamScanResult {
+  apps: ScannedGame[]
+  steamPath: string | null
+  error?: string
+}
+
+async function scanSteam(): Promise<SteamScanResult> {
   const steamPath = await findSteamPath()
-  if (!steamPath) return { apps: [], error: 'Steam was not detected on this PC.' }
+  if (!steamPath) {
+    return { apps: [], steamPath: null, error: 'Steam was not detected on this PC.' }
+  }
 
   const apps: ScannedGame[] = []
   const seen = new Set<string>()
@@ -544,10 +738,40 @@ async function scanSteam(): Promise<{ apps: ScannedGame[]; error?: string }> {
         name: entry.name,
         installPath: steamInstallPath(entry),
         storeUrl: `https://store.steampowered.com/app/${entry.appId}/`,
-        storeLabel: 'Steam'
+        storeLabel: 'Steam',
+        installed: true
       })
     }
   }
+  return { apps, steamPath }
+}
+
+async function scanSteamOwned(
+  steamPath: string,
+  apiKey: string,
+  installedIds: Set<string>
+): Promise<{ apps: ScannedGame[]; error?: string }> {
+  if (!apiKey.trim()) return { apps: [] }
+  const owned = await fetchSteamOwned(steamPath, apiKey)
+  if (owned.error) return { apps: [], error: owned.error }
+
+  const apps = owned.games
+    .filter((game) => !installedIds.has(String(game.appid)))
+    .filter(
+      (game) =>
+        !STEAM_APP_BLOCKLIST.has(String(game.appid)) &&
+        !STEAM_NAME_BLOCKLIST.test(game.name) &&
+        !/soundtrack|dedicated server|sdk|^steamworks/i.test(game.name)
+    )
+    .map((game) => ({
+      source: 'steam' as const,
+      storeId: String(game.appid),
+      name: game.name,
+      storeUrl: `https://store.steampowered.com/app/${game.appid}/`,
+      storeLabel: 'Steam',
+      installed: false,
+      imageUrl: steamCoverUrl(String(game.appid))
+    }))
   return { apps }
 }
 
@@ -600,14 +824,50 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   if (steam.error) errors.push(steam.error)
   const epic = await scanEpic()
 
-  const pending = [...steam.apps, ...epic].filter(
-    (game) => !ignored.has(entryKey(game.source, game.storeId))
+  const installedGames = [...steam.apps, ...epic.installed]
+  const installedKeys = new Set(
+    installedGames.map((game) => entryKey(game.source, game.storeId))
   )
+
+  const steamOwned = steam.steamPath
+    ? await scanSteamOwned(
+        steam.steamPath,
+        settings.steamApiKey,
+        new Set(steam.apps.map((game) => game.storeId))
+      )
+    : { apps: [] }
+  if (steamOwned.error) errors.push(steamOwned.error)
+
+  const ownedGames = [...steamOwned.apps, ...epic.owned]
+  const ownedKeys = new Set(ownedGames.map((game) => entryKey(game.source, game.storeId)))
 
   let added = 0
   let updated = 0
 
-  for (const scanned of pending) {
+  // Keep the installed flag in step with what the launchers report.
+  for (const existing of games) {
+    if ((existing.source !== 'steam' && existing.source !== 'epic') || !existing.storeId) {
+      continue
+    }
+    const key = entryKey(existing.source, existing.storeId)
+    if (installedKeys.has(key)) {
+      if (existing.installed === false) {
+        existing.installed = true
+        updated += 1
+      }
+    } else if (ownedKeys.has(key)) {
+      if (existing.installed !== false) {
+        existing.installed = false
+        updated += 1
+      }
+    }
+  }
+
+  const pendingInstalled = installedGames.filter(
+    (game) => !ignored.has(entryKey(game.source, game.storeId))
+  )
+
+  for (const scanned of pendingInstalled) {
     const existing = findExisting(games, scanned.source, scanned.storeId, scanned.name)
 
     if (existing) {
@@ -620,8 +880,20 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.storeId = scanned.storeId
         dirty = true
       }
+      if (scanned.namespaceId && existing.namespaceId !== scanned.namespaceId) {
+        existing.namespaceId = scanned.namespaceId
+        dirty = true
+      }
+      if (scanned.itemId && existing.itemId !== scanned.itemId) {
+        existing.itemId = scanned.itemId
+        dirty = true
+      }
       if (scanned.installPath && existing.installPath !== scanned.installPath) {
         existing.installPath = scanned.installPath
+        dirty = true
+      }
+      if (existing.installed === false) {
+        existing.installed = true
         dirty = true
       }
       if (!existing.store) {
@@ -649,12 +921,42 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       name: scanned.name,
       source: scanned.source,
       storeId: scanned.storeId,
+      namespaceId: scanned.namespaceId,
+      itemId: scanned.itemId,
       installPath: scanned.installPath,
       store: scanned.storeLabel,
       storeUrl: scanned.storeUrl ?? art.storeUrl,
       coverFile: art.coverFile,
+      installed: true,
       addedAt: Date.now()
     })
+    added += 1
+  }
+
+  // Owned-but-not-installed entries. These never overwrite installed entries:
+  // they are keyed by store id and skipped when a matching game already exists.
+  const existingNames = new Set(games.map((game) => normalizedName(game.name)))
+  for (const scanned of ownedGames) {
+    if (ignored.has(entryKey(scanned.source, scanned.storeId))) continue
+    if (games.some((game) => game.source === scanned.source && game.storeId === scanned.storeId)) {
+      continue
+    }
+    if (existingNames.has(normalizedName(scanned.name))) continue
+
+    games.push({
+      id: randomUUID(),
+      name: scanned.name,
+      source: scanned.source,
+      storeId: scanned.storeId,
+      namespaceId: scanned.namespaceId,
+      itemId: scanned.itemId,
+      store: scanned.storeLabel,
+      storeUrl: scanned.storeUrl,
+      installed: false,
+      imageUrl: scanned.imageUrl,
+      addedAt: Date.now()
+    })
+    existingNames.add(normalizedName(scanned.name))
     added += 1
   }
 
@@ -662,7 +964,8 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
 
   const result: StoreScanSummary = {
     steam: steam.apps.length,
-    epic: epic.length,
+    epic: epic.installed.length,
+    owned: ownedGames.length,
     added,
     updated,
     hidden: ignored.size,

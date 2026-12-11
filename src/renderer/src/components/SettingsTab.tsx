@@ -268,6 +268,31 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               </span>
             </span>
           </label>
+
+          <div className="field">
+            <label htmlFor="steam-api-key">Steam Web API key</label>
+            <input
+              id="steam-api-key"
+              className="input"
+              placeholder="Paste a key to list owned Steam games"
+              value={form.steamApiKey}
+              onChange={(event) => setForm({ ...form, steamApiKey: event.target.value })}
+              spellCheck={false}
+            />
+            <span className="hint">
+              Required for Steam owned-but-not-installed games. Stored locally in settings.json.{' '}
+              <button
+                className="link-btn"
+                type="button"
+                onClick={() =>
+                  void window.api.browser.openExternal('https://steamcommunity.com/dev/apikey')
+                }
+              >
+                Get a Steam Web API key
+              </button>
+            </span>
+          </div>
+
           {form.ignoredStoreGames.length > 0 && (
             <div className="card-row">
               <span className="hint">

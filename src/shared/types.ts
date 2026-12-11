@@ -36,14 +36,23 @@ export interface Game {
   source?: GameSource
   /** Steam app id or Epic AppName, used for protocol launching. */
   storeId?: string
+  /** Epic namespace/item ids, used to build the install deep link. */
+  namespaceId?: string
+  itemId?: string
   /** Install folder, used for "Show in folder" and rescans. */
   installPath?: string
+  /** False for owned store games that are not installed yet. */
+  installed?: boolean
+  /** Remote box art URL for entries that are not cached locally. */
+  imageUrl?: string
   addedAt: number
 }
 
 export interface StoreScanSummary {
   steam: number
   epic: number
+  /** Owned games that are not installed yet. */
+  owned: number
   added: number
   updated: number
   hidden: number
@@ -165,6 +174,8 @@ export interface Settings {
   fdmPath: string
   /** Import installed Steam and Epic games when Harbor starts. */
   scanStoresOnLaunch: boolean
+  /** Optional Steam Web API key, used to list owned (not installed) games. */
+  steamApiKey: string
   /** Store entries removed from the library, kept out of future scans. */
   ignoredStoreGames: string[]
   sidebarWidth: number
@@ -256,6 +267,8 @@ export interface HarborApi {
     applyStore: (id: string, url: string) => Promise<Game>
     scanStores: () => Promise<StoreScanSummary>
     restoreHidden: () => Promise<StoreScanSummary>
+    install: (id: string) => Promise<void>
+    resolveOwnedArt: () => Promise<Game[]>
     searchSteam: (term: string) => Promise<SteamSearchResult[]>
     launch: (id: string) => Promise<void>
     openStore: (id: string) => Promise<void>

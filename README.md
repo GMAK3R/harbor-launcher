@@ -42,6 +42,7 @@
 ### Library
 
 - **Steam and Epic libraries:** scan installed games from every Steam library folder and from the Epic launcher — both the current `installations.jsonl` data and the older `LauncherInstalled.dat` format. Entries import with official box art (Steam's CDN art, Epic's store catalog) and launch through the store client (`steam://rungameid/…`, `com.epicgames.launcher://…`) so updates, cloud saves, and DRM keep working. Harbor scans on launch by default; removed store entries stay hidden until you restore them in Settings.
+- **Owned games:** a *Ready to install* shelf below the installed grid lists owned-but-not-installed games from Epic's launcher library and — with a free [Steam Web API key](https://steamcommunity.com/dev/apikey) in Settings → Game library — your whole Steam library. Cards are greyed out with a centered download badge; clicking one opens the store client's install flow (`com.epicgames.launcher://…?action=installer`, `steam://install/…`).
 - Add any game executable with a native file picker; icons are pulled from the exe automatically.
 - Import official metadata — box art, description, and review score — from **Steam, itch.io, GOG, or the Epic Games Store** by searching a title or pasting a store link.
 - Full-bleed box-art cards with a Windows Explorer-style right-click menu: Play, Open store page, Show in folder, Edit game, and Remove.

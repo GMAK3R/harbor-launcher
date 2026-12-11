@@ -25,7 +25,11 @@ export interface StoredGame {
   review?: string
   source?: 'manual' | 'steam' | 'epic'
   storeId?: string
+  namespaceId?: string
+  itemId?: string
   installPath?: string
+  installed?: boolean
+  imageUrl?: string
   addedAt: number
 }
 
@@ -52,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   blockAds: true,
   fdmPath: '',
   scanStoresOnLaunch: true,
+  steamApiKey: '',
   ignoredStoreGames: [],
   sidebarWidth: 228,
   theme: DEFAULT_THEME
@@ -200,6 +205,10 @@ export function toGame(stored: StoredGame): Game {
     review: stored.review,
     source: stored.source,
     storeId: stored.storeId,
-    installPath: stored.installPath
+    namespaceId: stored.namespaceId,
+    itemId: stored.itemId,
+    installPath: stored.installPath,
+    installed: stored.installed,
+    imageUrl: stored.imageUrl
   }
 }

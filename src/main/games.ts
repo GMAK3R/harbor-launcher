@@ -15,6 +15,7 @@ import {
   type StoredGame
 } from './store'
 import { fetchStoreMetadata } from './stores'
+import { resolveEpicArtUrl } from './store-scan'
 import type { Game, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
@@ -168,6 +169,63 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
 
   writeGames(games)
   return listGames()
+}
+
+export async function installGame(id: string): Promise<void> {
+  const game = findGame(id)
+  if (game.installed !== false) {
+    throw new Error('That game is already installed.')
+  }
+
+  if (game.source === 'steam' && game.storeId) {
+    await shell.openExternal(`steam://install/${game.storeId}`)
+    return
+  }
+  if (game.source === 'epic' && game.storeId) {
+    // Current installs use SandboxID:CatalogID:ArtifactID; older shortcuts still
+    // accept a bare AppName, which the filter below preserves when ids are missing.
+    const parts = [game.namespaceId, game.itemId, game.storeId]
+      .filter((part): part is string => Boolean(part))
+      .map((part) => encodeURIComponent(part))
+    await shell.openExternal(
+      `com.epicgames.launcher://apps/${parts.join('%3A')}?action=installer`
+    )
+    return
+  }
+  throw new Error('This entry has no store installer.')
+}
+
+/**
+ * Fills in box art for owned Epic games a few at a time. The store catalog only
+ * answers per title, so this runs when the Library opens instead of during scan.
+ */
+export async function resolveOwnedArt(): Promise<Game[]> {
+  const games = readGames()
+  const queue = games
+    .filter(
+      (game) =>
+        game.source === 'epic' && game.installed === false && !game.imageUrl && game.name
+    )
+    .slice(0, 30)
+  if (queue.length === 0) return games.map(toGame)
+
+  const deadline = Date.now() + 15000
+  let changed = false
+
+  const worker = async (): Promise<void> => {
+    while (queue.length > 0 && Date.now() < deadline) {
+      const game = queue.shift()
+      if (!game) break
+      const url = await resolveEpicArtUrl(game.name)
+      if (!url) continue
+      game.imageUrl = url
+      changed = true
+    }
+  }
+
+  await Promise.all([worker(), worker(), worker()])
+  if (changed) writeGames(games)
+  return games.map(toGame)
 }
 
 export async function launchGame(id: string): Promise<void> {

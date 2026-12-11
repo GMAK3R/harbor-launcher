@@ -149,7 +149,13 @@ export default function App() {
             notify={notify}
           />
         )}
-        {tab === 'library' && <LibraryTab notify={notify} />}
+        {tab === 'library' && (
+          <LibraryTab
+            notify={notify}
+            hasSteamKey={Boolean(settings?.steamApiKey)}
+            onOpenSettings={() => setTab('settings')}
+          />
+        )}
         {tab === 'themes' && <ThemesTab theme={theme} notify={notify} />}
         {tab === 'downloads' && (
           <DownloadsTab
