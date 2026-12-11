@@ -91,6 +91,11 @@ input:focus-visible {
   transform: scale(1.04);
 }
 
+.wallpaper-web {
+  border: 0;
+  background: #000000;
+}
+
 .wallpaper-dim {
   position: absolute;
   inset: 0;
@@ -1831,9 +1836,11 @@ input[type='range'] {
 }
 
 .theme-wallpaper-preview img,
-.theme-wallpaper-preview video {
+.theme-wallpaper-preview video,
+.theme-wallpaper-preview iframe {
   width: 100%;
   height: 100%;
+  border: 0;
   object-fit: cover;
 }
 

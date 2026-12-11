@@ -52,7 +52,7 @@ export interface QbConnectionSettings {
   password: string
 }
 
-export type ThemeBackgroundKind = 'none' | 'image' | 'video'
+export type ThemeBackgroundKind = 'none' | 'image' | 'video' | 'web'
 
 export interface ThemeSettings {
   accent: string

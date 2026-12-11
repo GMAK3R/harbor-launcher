@@ -53,7 +53,7 @@
 ### Themes
 
 - Accent colors and custom image, GIF, or video wallpapers with adjustable dim and blur.
-- **Wallpaper Engine:** scans your Steam Workshop library, shows previews, and plays video wallpapers directly inside Harbor. Web, scene, and application wallpapers open in Wallpaper Engine.
+- **Wallpaper Engine:** scans your Steam Workshop library, shows previews, and plays video and web wallpapers directly inside Harbor. Web wallpapers run in a sandboxed iframe; scene and application wallpapers open in Wallpaper Engine.
 - **Discord themes:** detects Vencord, BetterDiscord, and Vesktop theme folders, imports CSS themes, and can inject the selected theme into Discord pages opened inside Harbor (experimental).
 
 ### Downloads

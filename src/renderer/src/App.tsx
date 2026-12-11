@@ -102,7 +102,18 @@ export default function App() {
     <div className={`app ${theme?.backgroundUrl ? 'with-wallpaper' : ''}`} style={accentStyle}>
       {theme?.backgroundUrl && (
         <div className="wallpaper-layer" aria-hidden="true">
-          {theme.backgroundKind === 'video' ? (
+          {theme.backgroundKind === 'web' ? (
+            <iframe
+              key={theme.backgroundUrl}
+              className="wallpaper-media wallpaper-web"
+              src={theme.backgroundUrl}
+              title=""
+              sandbox="allow-scripts allow-same-origin"
+              allow="autoplay"
+              tabIndex={-1}
+              style={{ filter: `blur(${theme.blur}px)` }}
+            />
+          ) : theme.backgroundKind === 'video' ? (
             <video
               key={theme.backgroundUrl}
               className="wallpaper-media"

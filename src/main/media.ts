@@ -1,9 +1,10 @@
 import { createServer, type Server } from 'http'
 import { createReadStream, existsSync, statSync } from 'fs'
-import { extname } from 'path'
+import { extname, resolve, sep } from 'path'
 import { randomUUID } from 'crypto'
 
 const files = new Map<string, string>()
+const directories = new Map<string, { dir: string; entry: string }>()
 let server: Server | null = null
 let port = 0
 
@@ -19,7 +20,25 @@ const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.gif': 'image/gif',
   '.webp': 'image/webp',
-  '.bmp': 'image/bmp'
+  '.bmp': 'image/bmp',
+  '.html': 'text/html; charset=utf-8',
+  '.htm': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.xml': 'application/xml',
+  '.wasm': 'application/wasm',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.txt': 'text/plain; charset=utf-8',
+  '.ico': 'image/x-icon'
 }
 
 function serveFile(
@@ -91,6 +110,39 @@ export async function startMediaServer(): Promise<void> {
   if (server) return
   server = createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1')
+
+    if (url.pathname.startsWith('/web/')) {
+      const rest = url.pathname.slice('/web/'.length)
+      const separator = rest.indexOf('/')
+      const token = separator === -1 ? rest : rest.slice(0, separator)
+      const directory = directories.get(token)
+      if (!directory) {
+        response.writeHead(404)
+        response.end('Not found')
+        return
+      }
+
+      let relative = ''
+      try {
+        relative = separator === -1 ? '' : decodeURIComponent(rest.slice(separator + 1))
+      } catch {
+        response.writeHead(400)
+        response.end('Bad request')
+        return
+      }
+      if (!relative) relative = directory.entry
+
+      const root = resolve(directory.dir)
+      const target = resolve(root, relative)
+      if (target !== root && !target.startsWith(`${root}${sep}`)) {
+        response.writeHead(404)
+        response.end('Not found')
+        return
+      }
+      serveFile(target, request, response)
+      return
+    }
+
     const token = url.pathname.startsWith('/media/') ? url.pathname.slice('/media/'.length) : ''
     const filePath = token ? files.get(token) : undefined
     if (!filePath || !existsSync(filePath)) {
@@ -116,4 +168,18 @@ export function registerMediaFile(filePath: string): string | null {
   const token = randomUUID()
   files.set(token, filePath)
   return `http://127.0.0.1:${port}/media/${token}`
+}
+
+export function registerMediaDirectory(dirPath: string, entry = 'index.html'): string | null {
+  if (!port || !dirPath) return null
+  const root = resolve(dirPath)
+  const normalizedEntry = entry.replace(/\\/g, '/')
+  const entryPath = resolve(root, normalizedEntry)
+  if (!existsSync(root) || !existsSync(entryPath)) return null
+  if (entryPath !== root && !entryPath.startsWith(`${root}${sep}`)) return null
+
+  const token = randomUUID()
+  directories.set(token, { dir: root, entry: normalizedEntry })
+  const encodedEntry = normalizedEntry.split('/').map(encodeURIComponent).join('/')
+  return `http://127.0.0.1:${port}/web/${token}/${encodedEntry}`
 }

@@ -196,8 +196,7 @@ export default function ThemesTab({ theme, notify }: Props) {
                 <Palette size={15} /> Launcher theme
               </h2>
               <p className="card-sub">
-                Pick an accent and a background image or video. Wallpaper Engine videos work
-                directly.
+                Pick an accent and a background image, video, or Wallpaper Engine web wallpaper.
               </p>
             </div>
           </div>
@@ -231,7 +230,17 @@ export default function ThemesTab({ theme, notify }: Props) {
           <div className="theme-wallpaper">
             <div className="theme-wallpaper-preview">
               {theme?.backgroundUrl ? (
-                theme.backgroundKind === 'video' ? (
+                theme.backgroundKind === 'web' ? (
+                  <iframe
+                    key={theme.backgroundUrl}
+                    className="theme-web-preview"
+                    src={theme.backgroundUrl}
+                    title=""
+                    sandbox="allow-scripts allow-same-origin"
+                    allow="autoplay"
+                    tabIndex={-1}
+                  />
+                ) : theme.backgroundKind === 'video' ? (
                   <video
                     key={theme.backgroundUrl}
                     src={theme.backgroundUrl}
@@ -259,9 +268,13 @@ export default function ThemesTab({ theme, notify }: Props) {
                 <div className="hint">
                   {theme?.backgroundUrl
                     ? `${theme.backgroundSource || 'Custom'} · ${
-                        theme.backgroundKind === 'video' ? 'Video' : 'Image'
+                        theme.backgroundKind === 'video'
+                          ? 'Video'
+                          : theme.backgroundKind === 'web'
+                            ? 'Web'
+                            : 'Image'
                       }`
-                    : 'Choose an image, GIF, or video to use behind the launcher.'}
+                    : 'Choose an image, GIF, video, or Wallpaper Engine web wallpaper.'}
                 </div>
               </div>
               <div className="theme-wallpaper-actions">
@@ -320,8 +333,8 @@ export default function ThemesTab({ theme, notify }: Props) {
                 <Monitor size={15} /> Wallpaper Engine
               </h2>
               <p className="card-sub">
-                Harbor reads your Steam Workshop wallpapers. Video wallpapers play inside the
-                launcher; other types open in Wallpaper Engine.
+                Harbor reads your Steam Workshop wallpapers. Video and web wallpapers play inside
+                the launcher; scene and application wallpapers open in Wallpaper Engine.
               </p>
             </div>
             <div className="header-actions">
@@ -385,8 +398,8 @@ export default function ThemesTab({ theme, notify }: Props) {
                             {active ? <Check size={13} /> : null} Apply
                           </button>
                         ) : (
-                          <span className="hint" title="This wallpaper type runs only in Wallpaper Engine">
-                            Not supported in-app
+                          <span className="hint" title="Scene and application wallpapers run only in Wallpaper Engine">
+                            Scene/app only
                           </span>
                         )}
                         <button

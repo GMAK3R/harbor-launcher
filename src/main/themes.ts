@@ -20,7 +20,7 @@ import type {
   WallpaperEngineItem
 } from '../shared/types'
 import { getSettings, saveSettings } from './store'
-import { registerMediaFile } from './media'
+import { registerMediaDirectory, registerMediaFile } from './media'
 import { refreshDiscordTheme } from './browser'
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'])
@@ -48,10 +48,16 @@ function uniqueFilePath(directory: string, filename: string): string {
 
 export function getThemeState(): ThemeState {
   const theme = getSettings().theme
-  const backgroundUrl =
-    theme.backgroundPath && existsSync(theme.backgroundPath)
-      ? registerMediaFile(theme.backgroundPath)
-      : null
+  let backgroundUrl: string | null = null
+  if (theme.backgroundPath && existsSync(theme.backgroundPath)) {
+    backgroundUrl =
+      theme.backgroundKind === 'web'
+        ? registerMediaDirectory(
+            dirname(theme.backgroundPath),
+            basename(theme.backgroundPath)
+          )
+        : registerMediaFile(theme.backgroundPath)
+  }
   return { ...theme, backgroundUrl }
 }
 
@@ -213,6 +219,14 @@ export function getWallpaperEngine(force = false): WallpaperEngineInfo {
       const folder = dirname(projectPath)
       const type = String(project.type ?? 'unknown').toLowerCase()
       const file = typeof project.file === 'string' ? join(folder, project.file) : ''
+      const webEntry =
+        type === 'web'
+          ? typeof project.file === 'string' && project.file.trim()
+            ? project.file
+            : 'index.html'
+          : ''
+      const webEntryPath = webEntry ? join(folder, webEntry) : ''
+      const web = type === 'web' && Boolean(webEntryPath) && existsSync(webEntryPath)
       const video =
         type === 'video' &&
         Boolean(file) &&
@@ -232,10 +246,14 @@ export function getWallpaperEngine(force = false): WallpaperEngineInfo {
         id: entry.name,
         title: project.title?.trim() || entry.name,
         type: type === 'unknown' ? 'other' : type,
-        supported: video,
+        supported: video || web,
         previewUrl: preview ? registerMediaFile(preview) : null,
-        mediaUrl: video ? registerMediaFile(file) : null,
-        mediaPath: video ? file : null,
+        mediaUrl: web
+          ? registerMediaDirectory(folder, webEntry)
+          : video
+            ? registerMediaFile(file)
+            : null,
+        mediaPath: web ? webEntryPath : video ? file : null,
         projectPath,
         folder
       })
@@ -276,7 +294,24 @@ export function applyWallpaperEngine(projectPath: string): ThemeState {
   } catch {
     throw new Error('Could not read that Wallpaper Engine project.')
   }
-  if (!project.file) throw new Error('That project has no wallpaper file.')
+
+  const type = String(project.type ?? '').toLowerCase()
+  if (type === 'web') {
+    const entry = project.file?.trim() || 'index.html'
+    const entryPath = join(item.folder, entry)
+    if (!existsSync(entryPath)) throw new Error('The web wallpaper entry file is missing.')
+    return writeTheme({
+      ...getSettings().theme,
+      backgroundPath: entryPath,
+      backgroundKind: 'web',
+      backgroundName: item.title,
+      backgroundSource: 'Wallpaper Engine'
+    })
+  }
+
+  if (type !== 'video' || !project.file) {
+    throw new Error('Scene and application wallpapers run only in Wallpaper Engine.')
+  }
 
   const filePath = join(item.folder, project.file)
   if (!existsSync(filePath)) throw new Error('The wallpaper video file is missing.')
