@@ -122,12 +122,12 @@ input:focus-visible {
 }
 
 .app.with-wallpaper .sidebar {
-  background: rgba(10, 15, 21, 0.78);
+  background: color-mix(in srgb, var(--bg-sidebar) 78%, transparent);
   backdrop-filter: blur(18px);
 }
 
 .app.with-wallpaper .content {
-  background: rgba(10, 14, 19, 0.55);
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
 }
 
 /* ---------- Sidebar ---------- */
@@ -2220,6 +2220,26 @@ input[type='range'] {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
+}
+
+.discord-artwork {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.discord-artwork img {
+  width: 132px;
+  height: 74px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 6px;
+  border: 1px solid var(--border);
 }
 
 .discord-apply {

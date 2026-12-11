@@ -20,10 +20,10 @@ import type {
   WallpaperEngineInfo,
   WallpaperEngineItem
 } from '../shared/types'
-import { getSettings, saveSettings } from './store'
+import { dataDir, getSettings, saveSettings } from './store'
 import { registerMediaDirectory, registerMediaFile } from './media'
 import { refreshDiscordTheme } from './browser'
-import { bundleDiscordTheme, extractPalette } from './discord-css'
+import { bundleDiscordTheme, extractPalette, resolveDiscordArtwork } from './discord-css'
 
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'])
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.m4v', '.webm', '.ogv', '.ogg', '.mov'])
@@ -48,20 +48,27 @@ function uniqueFilePath(directory: string, filename: string): string {
   return join(directory, `${base}-${Date.now()}${extension}`)
 }
 
-interface PaletteCacheEntry {
-  path: string
-  mtimeMs: number
+interface DiscordAssets {
   palette: DiscordPalette | null
+  artworkPath: string | null
 }
 
-let paletteCache: PaletteCacheEntry | null = null
+interface AssetCacheEntry {
+  path: string
+  mtimeMs: number
+  assets: DiscordAssets
+}
 
-function cachedPalette(themePath: string): DiscordPalette | null {
+const EMPTY_ASSETS: DiscordAssets = { palette: null, artworkPath: null }
+
+let assetCache: AssetCacheEntry | null = null
+
+function cachedAssets(themePath: string): DiscordAssets | null {
   if (!themePath) return null
   try {
     const mtimeMs = statSync(themePath).mtimeMs
-    if (paletteCache?.path === themePath && paletteCache.mtimeMs === mtimeMs) {
-      return paletteCache.palette
+    if (assetCache?.path === themePath && assetCache.mtimeMs === mtimeMs) {
+      return assetCache.assets
     }
   } catch {
     return null
@@ -70,24 +77,29 @@ function cachedPalette(themePath: string): DiscordPalette | null {
 }
 
 /**
- * Reads a Discord theme (following its `@import`s) and caches the palette it
- * defines. Remote imports mean this has to be async, so callers prime the cache
- * before a theme state is read rather than blocking on every render.
+ * Reads a Discord theme (following its `@import`s) and caches both the palette
+ * it defines and the artwork it points at. Remote imports mean this has to be
+ * async, so callers prime the cache before a theme state is read rather than
+ * blocking on every render.
  */
-async function ensurePalette(themePath: string): Promise<DiscordPalette | null> {
+async function ensureAssets(themePath: string): Promise<DiscordAssets> {
   let mtimeMs: number
   try {
     mtimeMs = statSync(themePath).mtimeMs
   } catch {
-    return null
+    return EMPTY_ASSETS
   }
-  if (paletteCache?.path === themePath && paletteCache.mtimeMs === mtimeMs) {
-    return paletteCache.palette
+  if (assetCache?.path === themePath && assetCache.mtimeMs === mtimeMs) {
+    return assetCache.assets
   }
   const css = await bundleDiscordTheme(themePath)
   const palette = css ? extractPalette(css) : null
-  paletteCache = { path: themePath, mtimeMs, palette }
-  return palette
+  const artworkPath = css
+    ? await resolveDiscordArtwork(css, join(dataDir(), 'discord-artwork'))
+    : null
+  const assets: DiscordAssets = { palette, artworkPath }
+  assetCache = { path: themePath, mtimeMs, assets }
+  return assets
 }
 
 /**
@@ -97,12 +109,21 @@ async function ensurePalette(themePath: string): Promise<DiscordPalette | null> 
 export async function primeDiscordTheme(): Promise<void> {
   const theme = getSettings().theme
   if (!theme.applyDiscordTheme || !theme.discordThemePath) return
-  const before = cachedPalette(theme.discordThemePath)
-  const palette = await ensurePalette(theme.discordThemePath)
-  if (!palette) return
-  const changed = JSON.stringify(palette) !== JSON.stringify(theme.discordPalette)
+  const before = cachedAssets(theme.discordThemePath)
+  const assets = await ensureAssets(theme.discordThemePath)
+  if (!assets.palette && !assets.artworkPath) return
+  const changed =
+    JSON.stringify(assets.palette) !== JSON.stringify(theme.discordPalette) ||
+    (assets.artworkPath ?? '') !== theme.discordArtworkPath
   if (changed) {
-    saveSettings({ ...getSettings(), theme: { ...getSettings().theme, discordPalette: palette } })
+    saveSettings({
+      ...getSettings(),
+      theme: {
+        ...getSettings().theme,
+        discordPalette: assets.palette,
+        discordArtworkPath: assets.artworkPath ?? ''
+      }
+    })
   }
   if (changed || !before) broadcastTheme()
 }
@@ -119,11 +140,19 @@ export function getThemeState(): ThemeState {
           )
         : registerMediaFile(theme.backgroundPath)
   }
-  const discordPalette =
+  const assets =
     theme.applyDiscordTheme && theme.discordThemePath
-      ? cachedPalette(theme.discordThemePath) ?? theme.discordPalette
+      ? cachedAssets(theme.discordThemePath)
       : null
-  return { ...theme, backgroundUrl, discordPalette }
+  const discordPalette = theme.applyDiscordTheme
+    ? assets?.palette ?? theme.discordPalette
+    : null
+  const artworkPath = assets?.artworkPath ?? theme.discordArtworkPath
+  const discordArtworkUrl =
+    theme.applyDiscordTheme && theme.discordUseArtwork && artworkPath && existsSync(artworkPath)
+      ? registerMediaFile(artworkPath)
+      : null
+  return { ...theme, backgroundUrl, discordPalette, discordArtworkUrl }
 }
 
 function broadcastTheme(): ThemeState {
@@ -151,12 +180,17 @@ export async function updateTheme(patch: ThemeUpdate): Promise<ThemeState> {
   if (typeof patch.applyDiscordTheme === 'boolean') {
     theme.applyDiscordTheme = patch.applyDiscordTheme && Boolean(theme.discordThemePath)
     if (theme.applyDiscordTheme && theme.discordThemePath) {
-      theme.discordPalette = (await ensurePalette(theme.discordThemePath)) ?? theme.discordPalette
+      const assets = await ensureAssets(theme.discordThemePath)
+      theme.discordPalette = assets.palette ?? theme.discordPalette
+      theme.discordArtworkPath = assets.artworkPath ?? theme.discordArtworkPath
     }
   }
   if (typeof patch.discordInjectIntoPages === 'boolean') {
     theme.discordInjectIntoPages =
       patch.discordInjectIntoPages && Boolean(theme.discordThemePath)
+  }
+  if (typeof patch.discordUseArtwork === 'boolean') {
+    theme.discordUseArtwork = patch.discordUseArtwork && Boolean(theme.discordArtworkPath)
   }
   const state = writeTheme(theme)
   refreshDiscordTheme()
@@ -543,16 +577,27 @@ export async function selectDiscordTheme(
     selectedPath = resolved
   }
 
-  const palette = selectedPath ? await ensurePalette(selectedPath) : null
-  if (!selectedPath) paletteCache = null
+  const assets = selectedPath ? await ensureAssets(selectedPath) : null
+  if (!selectedPath) assetCache = null
 
   const previous = getSettings().theme
+  const palette = assets?.palette ?? null
+  const artworkPath = assets?.artworkPath ?? ''
+  const reselecting = previous.discordThemePath === selectedPath
   const theme: ThemeSettings = {
     ...previous,
     discordThemePath: selectedPath,
     applyDiscordTheme: Boolean(selectedPath) && apply,
     discordInjectIntoPages: selectedPath ? previous.discordInjectIntoPages : false,
     discordPalette: palette,
+    discordArtworkPath: artworkPath,
+    // Themes with artwork should show it by default; re-selecting the same
+    // theme keeps whatever the user chose.
+    discordUseArtwork: artworkPath
+      ? reselecting
+        ? previous.discordUseArtwork
+        : true
+      : false,
     // Adopt the theme's own accent so the launcher matches it out of the box;
     // the accent picker can still override it afterwards.
     accent: palette?.accent ?? previous.accent

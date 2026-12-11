@@ -1,25 +1,29 @@
-import { existsSync, readFileSync } from 'fs'
-import { dirname, resolve } from 'path'
-import { pathToFileURL } from 'url'
-import { net } from 'electron'
+import { createHash } from 'crypto'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs'
+import { dirname, join, resolve } from 'path'
+import { fileURLToPath, pathToFileURL } from 'url'
+import { nativeImage, net } from 'electron'
 import type { DiscordPalette } from '../shared/types'
 
 /**
- * Discord themes are plain CSS written for the Discord client. Two things get in
- * the way of using them anywhere else:
+ * Discord themes are plain CSS written for the Discord client. Three things get
+ * in the way of using them anywhere else:
  *
  *  - many of them are little more than an `@import` to a hosted stylesheet;
- *  - relative `url()` assets resolve against Discord's origin, not the theme file.
+ *  - relative `url()` assets resolve against Discord's origin, not the theme file;
+ *  - their artwork usually lives behind a `url()` on a private variable.
  *
  * `bundleDiscordTheme` inlines imports (local and https) and rewrites relative
  * asset URLs to `file://`, producing CSS that can be dropped into any document.
- * `extractPalette` then reads the semantic colour variables Discord themes set,
- * so the launcher can adopt the theme's palette without importing its layout CSS.
+ * `extractPalette` reads the colours, and `resolveDiscordArtwork` finds and
+ * caches the wallpaper-like image a theme references.
  */
 
 const MAX_BYTES = 1_500_000
 const MAX_IMPORT_DEPTH = 4
 const FETCH_TIMEOUT_MS = 8000
+const ARTWORK_TIMEOUT_MS = 20000
+const MAX_ARTWORK_BYTES = 20_000_000
 
 const IMPORT_PATTERN = /@import\s+(?:url\(\s*)?['"]?([^'")\s;]+)['"]?\s*\)?[^;]*;/gi
 const URL_PATTERN = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi
@@ -28,10 +32,10 @@ function stripComments(css: string): string {
   return css.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
-async function fetchCss(url: string): Promise<string> {
+async function fetchText(url: string, timeout = FETCH_TIMEOUT_MS): Promise<string> {
   try {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+    const timer = setTimeout(() => controller.abort(), timeout)
     try {
       const response = await net.fetch(url, { signal: controller.signal })
       if (!response.ok) return ''
@@ -74,7 +78,7 @@ async function loadImport(
   if (/^https?:\/\//i.test(spec)) {
     if (state.seen.has(spec)) return ''
     state.seen.add(spec)
-    const css = await fetchCss(spec)
+    const css = await fetchText(spec)
     state.bytes += css.length
     // Remote stylesheets have no local directory, so their relative URLs keep
     // resolving against the stylesheet URL, as CSS would normally do.
@@ -136,18 +140,70 @@ export async function bundleDiscordTheme(filePath: string): Promise<string> {
 /* Palette extraction                                                  */
 /* ------------------------------------------------------------------ */
 
-const PROPERTY_PATTERN = /(--[a-z0-9_-]+)\s*:\s*([^;{}]+)/gi
+const BLOCK_PATTERN = /([^{}]+)\{([^{}]*)\}/g
+const DECLARATION_PATTERN = /(--[a-z0-9_-]+)\s*:\s*([^;{}]+)/gi
 const VAR_PATTERN = /^var\(\s*(--[a-z0-9_-]+)\s*(?:,\s*([\s\S]+))?\)$/i
 
+const NAMED_COLORS: Record<string, string> = {
+  white: '#ffffff',
+  black: '#000000',
+  red: '#ff0000',
+  green: '#008000',
+  blue: '#0000ff',
+  yellow: '#ffff00',
+  cyan: '#00ffff',
+  aqua: '#00ffff',
+  magenta: '#ff00ff',
+  fuchsia: '#ff00ff',
+  gray: '#808080',
+  grey: '#808080',
+  silver: '#c0c0c0',
+  maroon: '#800000',
+  olive: '#808000',
+  lime: '#00ff00',
+  teal: '#008080',
+  navy: '#000080',
+  purple: '#800080',
+  orange: '#ffa500',
+  pink: '#ffc0cb',
+  brown: '#a52a2a',
+  gold: '#ffd700',
+  violet: '#ee82ee',
+  indigo: '#4b0082',
+  crimson: '#dc143c',
+  salmon: '#fa8072',
+  tomato: '#ff6347',
+  turquoise: '#40e0d0'
+}
+
+/**
+ * Custom properties are collected per selector so a theme's `.theme-light`
+ * block can't overwrite the palette it defines for `:root` / `.theme-dark`.
+ */
+function selectorWeight(selector: string): number {
+  const value = selector.toLowerCase()
+  if (value.includes('.theme-light')) return 0
+  if (value.includes(':root')) return 4
+  if (value.includes('.theme-dark')) return 3
+  if (/(^|[\s,])(html|body)([\s,:{]|$)/.test(value)) return 3
+  if (value.includes('@media')) return 1
+  return 2
+}
+
 function collectProperties(css: string): Map<string, string> {
-  const properties = new Map<string, string>()
-  for (const match of css.matchAll(PROPERTY_PATTERN)) {
-    const name = match[1].toLowerCase()
-    const value = match[2].trim()
-    if (!value) continue
-    // Later declarations win, mirroring the CSS cascade for equal specificity.
-    properties.set(name, value)
+  const best = new Map<string, { value: string; weight: number }>()
+  for (const block of css.matchAll(BLOCK_PATTERN)) {
+    const weight = selectorWeight(block[1])
+    for (const declaration of block[2].matchAll(DECLARATION_PATTERN)) {
+      const name = declaration[1].toLowerCase()
+      const value = declaration[2].trim()
+      if (!value) continue
+      const previous = best.get(name)
+      if (!previous || weight >= previous.weight) best.set(name, { value, weight })
+    }
   }
+  const properties = new Map<string, string>()
+  for (const [name, entry] of best) properties.set(name, entry.value)
   return properties
 }
 
@@ -169,18 +225,30 @@ function clampChannel(value: number): number {
   return Math.max(0, Math.min(255, Math.round(value)))
 }
 
-function toHex(value: string): string | null {
+interface ColorValue {
+  hex: string
+  alpha: number
+}
+
+function toColor(value: string): ColorValue | null {
   const raw = value.trim().toLowerCase()
   if (!raw) return null
+
+  const named = NAMED_COLORS[raw]
+  if (named) return { hex: named, alpha: 1 }
 
   const hex = /^#([0-9a-f]{3,8})$/i.exec(raw)
   if (hex) {
     const digits = hex[1]
     if (digits.length === 3 || digits.length === 4) {
       const [r, g, b] = digits.split('')
-      return `#${r}${r}${g}${g}${b}${b}`
+      const alpha = digits.length === 4 ? Number.parseInt(`${digits[3]}${digits[3]}`, 16) / 255 : 1
+      return { hex: `#${r}${r}${g}${g}${b}${b}`, alpha }
     }
-    if (digits.length === 6 || digits.length === 8) return `#${digits.slice(0, 6)}`
+    if (digits.length === 6 || digits.length === 8) {
+      const alpha = digits.length === 8 ? Number.parseInt(digits.slice(6, 8), 16) / 255 : 1
+      return { hex: `#${digits.slice(0, 6)}`, alpha }
+    }
     return null
   }
 
@@ -192,9 +260,30 @@ function toHex(value: string): string | null {
       return Number.parseFloat(part)
     })
     if (channels.some((channel) => Number.isNaN(channel))) return null
-    return `#${channels
-      .map((channel) => clampChannel(channel).toString(16).padStart(2, '0'))
-      .join('')}`
+    const alphaPart = parts[3]
+    const alpha = alphaPart
+      ? alphaPart.endsWith('%')
+        ? Number.parseFloat(alphaPart) / 100
+        : Number.parseFloat(alphaPart)
+      : 1
+    return {
+      hex: `#${channels
+        .map((channel) => clampChannel(channel).toString(16).padStart(2, '0'))
+        .join('')}`,
+      alpha: Number.isNaN(alpha) ? 1 : Math.max(0, Math.min(1, alpha))
+    }
+  }
+
+  // Discord themes frequently store colours as bare "r, g, b" triplets.
+  const triplet = /^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/.exec(raw)
+  if (triplet) {
+    return {
+      hex: `#${triplet
+        .slice(1, 4)
+        .map((part) => clampChannel(Number.parseInt(part, 10)).toString(16).padStart(2, '0'))
+        .join('')}`,
+      alpha: 1
+    }
   }
 
   const hsl = /^hsla?\(([^)]+)\)$/.exec(raw)
@@ -202,10 +291,10 @@ function toHex(value: string): string | null {
     const parts = hsl[1].split(/[,/]/).map((part) => part.trim())
     if (parts.length < 3) return null
     const hue = Number.parseFloat(parts[0])
-    const saturation = Number.parseFloat(parts[1]) / 100
+    const saturationValue = Number.parseFloat(parts[1]) / 100
     const lightness = Number.parseFloat(parts[2]) / 100
-    if ([hue, saturation, lightness].some((channel) => Number.isNaN(channel))) return null
-    const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation
+    if ([hue, saturationValue, lightness].some((channel) => Number.isNaN(channel))) return null
+    const chroma = (1 - Math.abs(2 * lightness - 1)) * saturationValue
     const segment = ((hue % 360) + 360) % 360
     const x = chroma * (1 - Math.abs(((segment / 60) % 2) - 1))
     const m = lightness - chroma / 2
@@ -221,12 +310,19 @@ function toHex(value: string): string | null {
               : segment < 300
                 ? [x, 0, chroma]
                 : [chroma, 0, x]
-    return `#${[r, g, b]
-      .map((channel) => clampChannel((channel + m) * 255).toString(16).padStart(2, '0'))
-      .join('')}`
+    return {
+      hex: `#${[r, g, b]
+        .map((channel) => clampChannel((channel + m) * 255).toString(16).padStart(2, '0'))
+        .join('')}`,
+      alpha: 1
+    }
   }
 
   return null
+}
+
+function toHex(value: string): string | null {
+  return toColor(value)?.hex ?? null
 }
 
 function luminance(hex: string): number {
@@ -319,10 +415,17 @@ function semanticPalette(properties: Map<string, string>): PartialPalette {
   }
 }
 
-const SURFACE_NAME = /(?:^|[-_])(?:bg|background|backdrop|surface|panel|base|deep|shade|dark)(?:[-_]?\d+)?$/i
+// Themes often decorate their palette names (`--primary1-colour`, `--bg-2`).
+// Stripping the decoration lets one set of keyword patterns cover them all.
+function baseName(name: string): string {
+  return name.replace(/^--/, '').replace(/[-_](colour|color|hex|value|rgb|rgba)$/i, '')
+}
+
+const SURFACE_NAME =
+  /(?:^|[-_])(?:bg|background|backdrop|surface|panel|base|deep|shade|dark|window|sidebar|card|modal|popup|chat|channel|secondary)(?:[-_]?\d+)?$/i
 const ACCENT_NAME =
-  /(?:^|[-_])(?:accent|brand|sec|secondary|highlight|link|primary|glow|neon|purple|violet|pink|blue|cyan|teal|green|orange|amber|gold|red)(?:[-_]?\d+)?$/i
-const TEXT_NAME = /(?:^|[-_])(?:text|font|fg|foreground|content)(?:[-_]?\d+)?$/i
+  /(?:^|[-_])(?:accent|brand|primary|highlight|link|glow|neon|purple|violet|pink|blue|cyan|teal|green|orange|amber|gold|red)(?:[-_]?\d+)?$/i
+const TEXT_NAME = /(?:^|[-_])(?:text|font|fg|foreground|content|activetext)/i
 const COLOR_TOKEN = /#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)/gi
 
 function colorsInDeclarations(css: string, property: RegExp): Map<string, number> {
@@ -346,9 +449,10 @@ function topColor(tally: Map<string, number>, accept: (hex: string) => boolean):
 }
 
 /**
- * Theme-specific fallback. Many themes (Dark+, for one) never touch Discord's
- * variables — they define `--something-bg` / `--something-accent` and use those
- * throughout. This reads the names and usage counts to infer the same palette.
+ * Theme-specific fallback. Many themes (Dark+, GGO Kirito, …) never touch
+ * Discord's variables — they define `--something-bg` / `--something-colour`
+ * and use those throughout. This reads the names and usage counts to infer the
+ * same palette.
  */
 function derivedPalette(css: string, properties: Map<string, string>): PartialPalette {
   const uses = new Map<string, number>()
@@ -357,15 +461,17 @@ function derivedPalette(css: string, properties: Map<string, string>): PartialPa
     uses.set(name, (uses.get(name) ?? 0) + 1)
   }
 
-  const entries: { name: string; hex: string; uses: number }[] = []
+  const entries: { name: string; base: string; hex: string; alpha: number; uses: number }[] = []
   for (const [name, raw] of properties) {
     const resolved = resolveProperty(raw, properties)
-    const hex = resolved ? toHex(resolved) : null
-    if (hex) entries.push({ name, hex, uses: uses.get(name) ?? 0 })
+    const color = resolved ? toColor(resolved) : null
+    if (color) {
+      entries.push({ name, base: baseName(name), hex: color.hex, alpha: color.alpha, uses: uses.get(name) ?? 0 })
+    }
   }
 
   const surfaces = entries
-    .filter((entry) => SURFACE_NAME.test(entry.name))
+    .filter((entry) => SURFACE_NAME.test(entry.base))
     .sort((a, b) => b.uses - a.uses)
 
   const backgroundTally = colorsInDeclarations(css, /background(?:-color)?\s*:\s*([^;{}]+)/gi)
@@ -379,13 +485,24 @@ function derivedPalette(css: string, properties: Map<string, string>): PartialPa
   if (!background) return {}
   const scheme = luminance(background) < 0.45 ? 'dark' : 'light'
 
-  // Surfaces sorted by usage; prefer shades that actually differ from the base.
-  const distinct = surfaces.filter((entry) => entry.hex !== background)
-  const panel = distinct[0]?.hex
-  const elevated = distinct[1]?.hex
+  // Translucent theme colours are meant to sit on top of the background, so
+  // composite them instead of treating a 50% grey as a flat mid-grey surface.
+  const onBackground = (hex: string, alpha: number): string =>
+    alpha >= 0.999 ? hex : blend(background, hex, alpha)
+
+  const distinct = surfaces
+    .map((entry) => ({ ...entry, effective: onBackground(entry.hex, entry.alpha) }))
+    .filter((entry) => entry.effective !== background)
+    // Keep surfaces within a sane band of the base; rogue near-white greys are
+    // replaced with a derived shade below.
+    .filter((entry) => Math.abs(luminance(entry.effective) - luminance(background)) < 0.25)
+
+  const panel = distinct[0]?.effective
+  const elevated = distinct[1]?.effective
 
   const textFromVars = entries
-    .filter((entry) => TEXT_NAME.test(entry.name))
+    .filter((entry) => TEXT_NAME.test(entry.base))
+    .map((entry) => ({ hex: onBackground(entry.hex, entry.alpha), uses: entry.uses }))
     .filter((entry) => contrast(entry.hex, background) >= 3)
     .sort((a, b) => b.uses - a.uses)[0]?.hex
 
@@ -395,9 +512,16 @@ function derivedPalette(css: string, properties: Map<string, string>): PartialPa
     topColor(textTally, (hex) => contrast(hex, background) >= 2.5)
 
   const accentCandidates = entries
-    .filter((entry) => ACCENT_NAME.test(entry.name))
-    .filter((entry) => saturation(entry.hex) > 0.2)
-    .sort((a, b) => saturation(b.hex) - saturation(a.hex) || b.uses - a.uses)
+    .filter((entry) => !SURFACE_NAME.test(entry.base) && ACCENT_NAME.test(entry.base))
+    .map((entry) => ({ ...entry, hex: onBackground(entry.hex, entry.alpha) }))
+    .filter((entry) => saturation(entry.hex) >= 0.25 && contrast(entry.hex, background) >= 1.8)
+    .sort(
+      (a, b) =>
+        Number(ACCENT_NAME.test(b.base) && /accent|brand|primary|highlight|link/.test(b.base)) -
+          Number(ACCENT_NAME.test(a.base) && /accent|brand|primary|highlight|link/.test(a.base)) ||
+        saturation(b.hex) - saturation(a.hex) ||
+        b.uses - a.uses
+    )
 
   const accent = accentCandidates[0]?.hex
 
@@ -434,8 +558,7 @@ export function extractPalette(css: string): DiscordPalette | null {
 
   // Plenty of themes only paint surfaces and leave text to Discord's own tokens.
   // Falling back to the app's normal text colour keeps those themes usable.
-  const text =
-    merged.text ?? (scheme === 'dark' ? '#e7edf4' : '#1b1f24')
+  const text = merged.text ?? (scheme === 'dark' ? '#e7edf4' : '#1b1f24')
   // A theme that sets nothing usable should not repaint the app in muddy greys.
   if (contrast(merged.background, text) < 2.5) return null
 
@@ -448,4 +571,166 @@ export function extractPalette(css: string): DiscordPalette | null {
     accent: merged.accent ?? (scheme === 'dark' ? '#2dd4bf' : '#0d9488'),
     scheme
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Theme artwork                                                       */
+/* ------------------------------------------------------------------ */
+
+interface ArtworkCandidate {
+  url: string
+  weight: number
+  order: number
+}
+
+const IMAGE_URL = /\.(png|jpe?g|webp|gif|avif|bmp)(\?|#|$)/i
+
+function urlsIn(value: string): string[] {
+  const urls: string[] = []
+  for (const match of value.matchAll(URL_PATTERN)) {
+    const url = match[2].trim()
+    if (url) urls.push(url)
+  }
+  return urls
+}
+
+function selectorBefore(css: string, index: number): string {
+  const open = css.lastIndexOf('{', index)
+  if (open === -1) return ''
+  const close = css.lastIndexOf('}', open)
+  return css.slice(close + 1, open).trim().slice(-120)
+}
+
+/**
+ * Wallpaper-like images are the ones a theme wires to a background-ish variable
+ * or property. Icons, emoji, cursors, sprites and avatars are demoted so a
+ * theme's avatar decoration never becomes the launcher wallpaper.
+ */
+export function collectArtworkCandidates(css: string): ArtworkCandidate[] {
+  const candidates: ArtworkCandidate[] = []
+  let order = 0
+
+  const push = (rawUrl: string, weight: number, context = ''): void => {
+    const url = rawUrl.trim()
+    if (!url || /^data:/i.test(url)) return
+    if (!IMAGE_URL.test(url)) return
+    let score = weight
+    // Icons, avatars, cursors and decorative sprites are never wallpapers.
+    if (/icon|emoji|avatar|logo|cursor|badge|sprite|banner|selector|thumb/i.test(`${context} ${url}`)) {
+      score -= 70
+    }
+    if (score > 0) candidates.push({ url, weight: score, order: order++ })
+  }
+
+  for (const match of css.matchAll(/(--[a-z0-9_-]+)\s*:\s*([^;{}]+)/gi)) {
+    const name = match[1].toLowerCase()
+    for (const url of urlsIn(match[2])) {
+      if (/background|wallpaper|(^|[-_])bg([-_]|$)/.test(name)) push(url, 100, name)
+      else if (/image|photo|art/.test(name)) push(url, 40, name)
+      else push(url, 15, name)
+    }
+  }
+
+  for (const match of css.matchAll(/background(?:-image)?\s*:\s*([^;{}]+)/gi)) {
+    const selector = selectorBefore(css, match.index ?? 0).toLowerCase()
+    const onPage = /(^|[\s,])body|html|:root|#app-mount|\.theme-dark|\.app([\s,:{]|$)/.test(selector)
+    for (const url of urlsIn(match[1])) push(url, onPage ? 90 : 60, selector)
+  }
+
+  return candidates.sort((a, b) => b.weight - a.weight || a.order - b.order)
+}
+
+interface ImageInfo {
+  width: number
+  height: number
+}
+
+function inspectImage(filePath: string): ImageInfo | null {
+  try {
+    const stats = statSync(filePath)
+    if (stats.size < 4096) return null
+    const image = nativeImage.createFromPath(filePath)
+    if (!image.isEmpty()) {
+      const { width, height } = image.getSize()
+      if (width < 400 || height < 225) return null
+      return { width, height }
+    }
+    // Formats Chromium decodes but nativeImage may not (webp/avif/animated gif):
+    // fall back to size as the signal, which still rejects icons.
+    return stats.size > 120_000 ? { width: 1280, height: 720 } : null
+  } catch {
+    return null
+  }
+}
+
+async function downloadArtwork(url: string, cacheDir: string): Promise<string | null> {
+  try {
+    const hash = createHash('sha1').update(url).digest('hex')
+    const extension = IMAGE_URL.exec(new URL(url).pathname)?.[1]?.toLowerCase() ?? 'png'
+    const target = join(cacheDir, `${hash}.${extension === 'jpeg' ? 'jpg' : extension}`)
+    if (existsSync(target) && statSync(target).size > 4096) return target
+
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), ARTWORK_TIMEOUT_MS)
+    try {
+      const response = await net.fetch(url, { signal: controller.signal })
+      if (!response.ok) return null
+      const buffer = Buffer.from(await response.arrayBuffer())
+      if (buffer.length < 4096 || buffer.length > MAX_ARTWORK_BYTES) return null
+      mkdirSync(cacheDir, { recursive: true })
+      writeFileSync(target, buffer)
+      return target
+    } finally {
+      clearTimeout(timer)
+    }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Finds the best wallpaper image a theme references, downloading remote artwork
+ * into the cache folder so it works offline and through Harbor's media server.
+ */
+export async function resolveDiscordArtwork(
+  css: string,
+  cacheDir: string
+): Promise<string | null> {
+  const seen = new Set<string>()
+  let best: { path: string; score: number } | null = null
+
+  for (const candidate of collectArtworkCandidates(css).slice(0, 8)) {
+    if (seen.has(candidate.url)) continue
+    seen.add(candidate.url)
+
+    let localPath: string | null = null
+    const url = candidate.url
+    if (/^https?:\/\//i.test(url)) {
+      localPath = await downloadArtwork(url, cacheDir)
+    } else if (url.startsWith('file:')) {
+      try {
+        localPath = fileURLToPath(url)
+      } catch {
+        localPath = null
+      }
+    } else if (/^[a-z]:[\\/]/i.test(url) || url.startsWith('/')) {
+      localPath = url
+    }
+
+    if (!localPath || !existsSync(localPath)) continue
+    const info = inspectImage(localPath)
+    if (!info) continue
+
+    const area = info.width * info.height
+    let score = candidate.weight + Math.min(50, area / 300_000)
+    if (info.width >= info.height * 1.15) score += 8
+    // Square-ish, small files are usually icons that slipped through.
+    if (area < 300_000) score -= 50
+
+    if (!best || score > best.score) best = { path: localPath, score }
+    // A large, landscape image behind a background variable is as good as it gets.
+    if (candidate.weight >= 90 && area >= 900_000 && info.width >= info.height) break
+  }
+
+  return best?.path ?? null
 }

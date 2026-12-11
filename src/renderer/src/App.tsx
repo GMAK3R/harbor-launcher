@@ -90,41 +90,47 @@ export default function App() {
       } as CSSProperties)
     : undefined
 
+  // A wallpaper the user picked always wins; a Discord theme's artwork is the fallback.
+  const wallpaperUrl = theme?.backgroundUrl ?? theme?.discordArtworkUrl ?? null
+  const wallpaperKind = theme?.backgroundUrl ? theme.backgroundKind : 'image'
+  const wallpaperBlur = theme?.blur ?? 0
+  const wallpaperDim = theme?.dim ?? 42
+
   return (
-    <div className={`app ${theme?.backgroundUrl ? 'with-wallpaper' : ''}`} style={accentStyle}>
-      {theme?.backgroundUrl && (
+    <div className={`app ${wallpaperUrl ? 'with-wallpaper' : ''}`} style={accentStyle}>
+      {wallpaperUrl && (
         <div className="wallpaper-layer" aria-hidden="true">
-          {theme.backgroundKind === 'web' ? (
+          {wallpaperKind === 'web' ? (
             <iframe
-              key={theme.backgroundUrl}
+              key={wallpaperUrl}
               className="wallpaper-media wallpaper-web"
-              src={theme.backgroundUrl}
+              src={wallpaperUrl}
               title=""
               sandbox="allow-scripts allow-same-origin"
               allow="autoplay"
               tabIndex={-1}
-              style={{ filter: `blur(${theme.blur}px)` }}
+              style={{ filter: `blur(${wallpaperBlur}px)` }}
             />
-          ) : theme.backgroundKind === 'video' ? (
+          ) : wallpaperKind === 'video' ? (
             <video
-              key={theme.backgroundUrl}
+              key={wallpaperUrl}
               className="wallpaper-media"
-              src={theme.backgroundUrl}
+              src={wallpaperUrl}
               autoPlay
               muted
               loop
               playsInline
-              style={{ filter: `blur(${theme.blur}px)` }}
+              style={{ filter: `blur(${wallpaperBlur}px)` }}
             />
           ) : (
             <img
               className="wallpaper-media"
-              src={theme.backgroundUrl}
+              src={wallpaperUrl}
               alt=""
-              style={{ filter: `blur(${theme.blur}px)` }}
+              style={{ filter: `blur(${wallpaperBlur}px)` }}
             />
           )}
-          <div className="wallpaper-dim" style={{ opacity: theme.dim / 100 }} />
+          <div className="wallpaper-dim" style={{ opacity: wallpaperDim / 100 }} />
         </div>
       )}
 

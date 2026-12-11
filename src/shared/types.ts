@@ -69,6 +69,10 @@ export interface ThemeSettings {
   discordInjectIntoPages: boolean
   /** Cached palette so the theme applies instantly on launch. */
   discordPalette: DiscordPalette | null
+  /** Cached copy of the theme's wallpaper artwork, if it references one. */
+  discordArtworkPath: string
+  /** Use that artwork as the launcher background. */
+  discordUseArtwork: boolean
 }
 
 /** Palette pulled from a Discord theme's CSS and mapped onto Harbor's tokens. */
@@ -84,6 +88,7 @@ export interface DiscordPalette {
 
 export interface ThemeState extends ThemeSettings {
   backgroundUrl: string | null
+  discordArtworkUrl: string | null
 }
 
 export interface ThemeUpdate {
@@ -92,6 +97,7 @@ export interface ThemeUpdate {
   blur?: number
   applyDiscordTheme?: boolean
   discordInjectIntoPages?: boolean
+  discordUseArtwork?: boolean
 }
 
 export interface WallpaperEngineItem {

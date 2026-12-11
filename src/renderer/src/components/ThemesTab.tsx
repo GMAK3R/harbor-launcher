@@ -31,6 +31,7 @@ export default function ThemesTab({ theme, notify }: Props) {
   const [weLoading, setWeLoading] = useState(false)
   const [discord, setDiscord] = useState<DiscordThemeInfo | null>(null)
   const [discordLoading, setDiscordLoading] = useState(false)
+  const [applyingTheme, setApplyingTheme] = useState<string | null>(null)
   const [dim, setDim] = useState(theme?.dim ?? 42)
   const [blur, setBlur] = useState(theme?.blur ?? 0)
   const saveTimer = useRef<number | null>(null)
@@ -148,15 +149,20 @@ export default function ThemesTab({ theme, notify }: Props) {
   }
 
   const selectDiscordTheme = async (item: DiscordThemeInfo['themes'][number]): Promise<void> => {
+    setApplyingTheme(item.path)
     try {
       const state = await window.api.themes.selectDiscordTheme(item.path, true)
       if (state.discordPalette) {
         notify(`${item.name} is now styling Harbor.`)
+      } else if (state.discordArtworkPath) {
+        notify(`${item.name} is using its artwork — no color palette was found in it.`)
       } else {
-        notify(`${item.name} was selected, but it doesn't define a Discord palette to read.`)
+        notify(`${item.name} was selected, but it doesn't define a palette or artwork.`)
       }
     } catch (error) {
       notify(getErrorMessage(error))
+    } finally {
+      setApplyingTheme(null)
     }
   }
 
@@ -183,6 +189,10 @@ export default function ThemesTab({ theme, notify }: Props) {
 
   const toggleDiscordInject = async (enabled: boolean): Promise<void> => {
     await savePatch({ discordInjectIntoPages: enabled })
+  }
+
+  const toggleDiscordArtwork = async (enabled: boolean): Promise<void> => {
+    await savePatch({ discordUseArtwork: enabled })
   }
 
   return (
@@ -432,7 +442,7 @@ export default function ThemesTab({ theme, notify }: Props) {
               <h2>Discord themes</h2>
               <p className="card-sub">
                 Retint Harbor with a theme from Vencord, BetterDiscord, or Vesktop. Pick one and
-                Harbor adopts its darkest surfaces, text, and accent color.
+                Harbor adopts its surfaces, text, accent color, and wallpaper artwork.
               </p>
             </div>
             <div className="header-actions">
@@ -517,7 +527,11 @@ export default function ThemesTab({ theme, notify }: Props) {
                               )}
                             </span>
                           )}
-                          {active ? (
+                          {applyingTheme === item.path ? (
+                            <span className="discord-use">
+                              <Loader2 className="spin" size={13} /> Applying…
+                            </span>
+                          ) : active ? (
                             <span className="discord-applied">
                               <Check size={13} /> In use
                             </span>
@@ -534,6 +548,26 @@ export default function ThemesTab({ theme, notify }: Props) {
               {theme?.discordThemePath && (
                 <div className="discord-apply">
                   <div className="discord-apply-options">
+                    {theme.discordArtworkUrl && (
+                      <div className="discord-artwork">
+                        <img src={theme.discordArtworkUrl} alt="" />
+                        <label className="checkbox-row setting-check">
+                          <input
+                            type="checkbox"
+                            checked={theme.discordUseArtwork}
+                            onChange={(event) =>
+                              void toggleDiscordArtwork(event.target.checked)
+                            }
+                          />
+                          <span>
+                            Use this theme's artwork as the launcher background
+                            <span className="hint">
+                              Shown behind the launcher unless you pick your own wallpaper.
+                            </span>
+                          </span>
+                        </label>
+                      </div>
+                    )}
                     <label className="checkbox-row setting-check">
                       <input
                         type="checkbox"
