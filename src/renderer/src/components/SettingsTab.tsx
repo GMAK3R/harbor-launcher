@@ -167,6 +167,20 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               />
             </div>
           </div>
+
+          <label className="checkbox-row theme-check">
+            <input
+              type="checkbox"
+              checked={form.darkSites}
+              onChange={(event) => setForm({ ...form, darkSites: event.target.checked })}
+            />
+            <span>
+              Dark theme for embedded sites
+              <span className="hint">
+                Recolors web pages to match Harbor. Applies as soon as settings are saved.
+              </span>
+            </span>
+          </label>
         </div>
 
         <div className="card">

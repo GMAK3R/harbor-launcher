@@ -38,6 +38,8 @@ export interface QbConnectionSettings {
 export interface Settings {
   qbittorrent: QbConnectionSettings
   iconSize: number
+  /** Recolor embedded web pages with the Harbor dark theme. */
+  darkSites: boolean
 }
 
 export interface Torrent {

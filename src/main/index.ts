@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell } from 'electron'
+import { app, BrowserWindow, Menu, nativeTheme, shell } from 'electron'
 import { join } from 'path'
 import { registerIpcHandlers } from './ipc'
 import { closeBrowser } from './browser'
@@ -38,6 +38,7 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
+  nativeTheme.themeSource = 'dark'
   Menu.setApplicationMenu(null)
   registerIpcHandlers()
   createWindow()

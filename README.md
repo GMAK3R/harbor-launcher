@@ -24,6 +24,7 @@ Harbor keeps the things you actually use in one place: a clean library for the g
 - Pin any website as a circular tile — Discord-profile sized, adjustable from 48 to 96 px.
 - Upload a custom icon or let Harbor fetch the site's favicon automatically.
 - Tiles open in an embedded browser panel with back / forward / reload and an address bar, so reviews and pages stay inside the launcher.
+- Embedded pages are recolored to Harbor's dark palette with Dark Reader; toggle it in Settings → Appearance.
 - Magnet links clicked inside the panel are handed straight to qBittorrent.
 - Edit, re-icon, or remove each site at any time.
 
@@ -119,7 +120,7 @@ scripts/       Release + changelog helpers
 
 ## How the embedded browser works
 
-Harbor does not scrape pages, inject buttons, or hunt for download links. Clicking a site tile simply opens that site in a real browser view embedded in the window, exactly as a normal browser would. The Sites tab is a shortcut manager, and the Downloads tab is a qBittorrent remote control — nothing more.
+Harbor does not scrape pages, inject buttons, or hunt for download links. Clicking a site tile simply opens that site in a real browser view embedded in the window, exactly as a normal browser would. Pages are recolored client-side with Dark Reader to match the launcher's theme; no content is extracted or altered. The Sites tab is a shortcut manager, and the Downloads tab is a qBittorrent remote control — nothing more.
 
 ## A note on content
 

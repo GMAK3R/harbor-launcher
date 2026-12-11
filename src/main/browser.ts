@@ -1,4 +1,5 @@
 import { BrowserWindow, WebContentsView, shell } from 'electron'
+import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
 import { getSettings } from './store'
 import { addTorrents } from './qbittorrent'
@@ -117,6 +118,7 @@ export function openSite(win: BrowserWindow, url: string): void {
     detachView()
     const view = new WebContentsView({
       webPreferences: {
+        preload: join(__dirname, '../preload/browser.js'),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true
@@ -162,6 +164,15 @@ export function setBrowserBounds(rect: Rect): void {
     height: Math.max(0, Math.round(rect.height))
   }
   if (session && visible) session.view.setBounds(bounds)
+}
+
+export function setBrowserDarkSites(enabled: boolean): void {
+  if (!session) return
+  try {
+    session.view.webContents.send('browser:darkSites', enabled)
+  } catch {
+    // The view is gone.
+  }
 }
 
 export function setBrowserVisible(value: boolean): void {

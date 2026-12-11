@@ -27,7 +27,8 @@ export interface StoredGame {
 
 export const DEFAULT_SETTINGS: Settings = {
   qbittorrent: { url: '', username: 'admin', password: '' },
-  iconSize: 64
+  iconSize: 64,
+  darkSites: true
 }
 
 function ensureDir(dir: string): string {

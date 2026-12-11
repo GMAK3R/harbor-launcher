@@ -28,7 +28,8 @@ import {
   browserForward,
   browserReload,
   browserStop,
-  browserOpenExternal
+  browserOpenExternal,
+  setBrowserDarkSites
 } from './browser'
 import type { QbConnectionSettings, Rect, Settings, SiteInput } from '../shared/types'
 
@@ -51,6 +52,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('settings:get', () => getSettings())
   ipcMain.handle('settings:save', (_event, settings: Settings) => {
     saveSettings(settings)
+    setBrowserDarkSites(settings.darkSites)
     return getSettings()
   })
   ipcMain.handle('settings:dataFolder', () => dataDir())
@@ -85,6 +87,9 @@ export function registerIpcHandlers(): void {
   ipcMain.on('browser:stop', () => browserStop())
   ipcMain.handle('browser:openExternal', (_event, url: string) => browserOpenExternal(url))
   ipcMain.handle('browser:getState', () => getBrowserState())
+  ipcMain.on('browser:darkSites:get', (event) => {
+    event.returnValue = getSettings().darkSites
+  })
 
   ipcMain.handle('app:version', () => app.getVersion())
 }

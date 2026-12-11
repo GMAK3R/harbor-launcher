@@ -1165,6 +1165,16 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
+.theme-check {
+  margin-top: 18px;
+  align-items: flex-start;
+}
+
+.theme-check .hint {
+  display: block;
+  margin-top: 2px;
+}
+
 /* ---------- Modals ---------- */
 
 .modal-overlay {
