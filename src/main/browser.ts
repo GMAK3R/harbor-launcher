@@ -1,0 +1,204 @@
+import { BrowserWindow, WebContentsView, shell } from 'electron'
+import type { BrowserState, Rect } from '../shared/types'
+import { getSettings } from './store'
+import { addTorrents } from './qbittorrent'
+
+let session: { view: WebContentsView; win: BrowserWindow } | null = null
+let attached = false
+let visible = false
+let bounds: Rect = { x: 0, y: 0, width: 0, height: 0 }
+let lastMagnet: { url: string; at: number } | null = null
+
+function currentState(): BrowserState | null {
+  if (!session) return null
+  const wc = session.view.webContents
+  const history = wc.navigationHistory
+  return {
+    url: wc.getURL(),
+    title: wc.getTitle(),
+    canGoBack: history.canGoBack(),
+    canGoForward: history.canGoForward(),
+    loading: wc.isLoading()
+  }
+}
+
+function pushState(): void {
+  if (!session) return
+  session.win.webContents.send('browser:state', currentState())
+}
+
+async function handleMagnet(win: BrowserWindow, url: string): Promise<void> {
+  const settings = getSettings().qbittorrent
+  if (!settings.url.trim()) {
+    win.webContents.send(
+      'app:notify',
+      'Magnet link caught — set up qBittorrent in Settings to send links automatically.'
+    )
+    return
+  }
+  try {
+    await addTorrents(settings, [url])
+    win.webContents.send('app:notify', 'Magnet link sent to qBittorrent.')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error.'
+    win.webContents.send('app:notify', `Could not add magnet: ${message}`)
+  }
+}
+
+function interceptMagnet(win: BrowserWindow, url: string): void {
+  const now = Date.now()
+  if (lastMagnet && lastMagnet.url === url && now - lastMagnet.at < 2000) return
+  lastMagnet = { url, at: now }
+  void handleMagnet(win, url)
+}
+
+function wireEvents(win: BrowserWindow, view: WebContentsView): void {
+  const wc = view.webContents
+
+  wc.on('did-start-loading', pushState)
+  wc.on('did-stop-loading', pushState)
+  wc.on('did-navigate', pushState)
+  wc.on('did-navigate-in-page', pushState)
+  wc.on('page-title-updated', pushState)
+  wc.on('did-fail-load', (_event, _code, _description, validatedURL) => {
+    if (validatedURL.startsWith('magnet:')) interceptMagnet(win, validatedURL)
+    pushState()
+  })
+
+  wc.on('will-navigate', (event, url) => {
+    if (url.startsWith('magnet:')) {
+      event.preventDefault()
+      interceptMagnet(win, url)
+    }
+  })
+
+  wc.on('will-frame-navigate', (event) => {
+    if (event.url.startsWith('magnet:')) {
+      event.preventDefault()
+      interceptMagnet(win, event.url)
+    }
+  })
+
+  wc.setWindowOpenHandler(({ url }) => {
+    if (/^https?:/i.test(url)) {
+      void wc.loadURL(url)
+    } else if (url.startsWith('magnet:')) {
+      interceptMagnet(win, url)
+    } else if (/^mailto:/i.test(url)) {
+      void shell.openExternal(url)
+    }
+    return { action: 'deny' }
+  })
+}
+
+function attachView(): void {
+  if (!session || attached) return
+  session.win.contentView.addChildView(session.view)
+  attached = true
+  session.view.setBounds(bounds)
+}
+
+function detachView(): void {
+  if (!session || !attached) return
+  try {
+    session.win.contentView.removeChildView(session.view)
+  } catch {
+    // The view may already be detached.
+  }
+  attached = false
+}
+
+export function openSite(win: BrowserWindow, url: string): void {
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error('Only http and https URLs can be opened here.')
+  }
+
+  if (!session || session.win !== win) {
+    detachView()
+    const view = new WebContentsView({
+      webPreferences: {
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    })
+    session = { view, win }
+    attached = false
+    wireEvents(win, view)
+  }
+
+  const view = session.view
+  attachView()
+  view.setBounds(bounds)
+  visible = true
+
+  const wc = view.webContents
+  if (wc.getURL() !== url) {
+    void wc.loadURL(url).catch(() => undefined)
+  }
+  wc.focus()
+  pushState()
+}
+
+export function closeBrowser(): void {
+  if (!session) return
+  const { view, win } = session
+  session = null
+  visible = false
+  detachView()
+  try {
+    view.webContents.close()
+  } catch {
+    // Already closed.
+  }
+  win.webContents.send('browser:state', null)
+}
+
+export function setBrowserBounds(rect: Rect): void {
+  bounds = {
+    x: Math.max(0, Math.round(rect.x)),
+    y: Math.max(0, Math.round(rect.y)),
+    width: Math.max(0, Math.round(rect.width)),
+    height: Math.max(0, Math.round(rect.height))
+  }
+  if (session && visible) session.view.setBounds(bounds)
+}
+
+export function setBrowserVisible(value: boolean): void {
+  visible = value
+  if (!session) return
+  if (value) {
+    attachView()
+    session.view.setBounds(bounds)
+    session.view.webContents.focus()
+  } else {
+    detachView()
+  }
+}
+
+export function getBrowserState(): BrowserState | null {
+  return currentState()
+}
+
+export function browserBack(): void {
+  session?.view.webContents.navigationHistory.goBack()
+}
+
+export function browserForward(): void {
+  session?.view.webContents.navigationHistory.goForward()
+}
+
+export function browserReload(): void {
+  session?.view.webContents.reload()
+}
+
+export function browserStop(): void {
+  session?.view.webContents.stop()
+}
+
+export async function browserOpenExternal(url: string): Promise<void> {
+  if (!/^https?:\/\//i.test(url)) {
+    throw new Error('Only http and https links can be opened externally.')
+  }
+  await shell.openExternal(url)
+}

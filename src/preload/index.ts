@@ -1,0 +1,72 @@
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type {
+  BrowserState,
+  HarborApi,
+  QbConnectionSettings,
+  Rect,
+  Settings,
+  SiteInput
+} from '../shared/types'
+
+const api: HarborApi = {
+  sites: {
+    list: () => ipcRenderer.invoke('sites:list'),
+    add: (input: SiteInput) => ipcRenderer.invoke('sites:add', input),
+    update: (id: string, input: SiteInput) => ipcRenderer.invoke('sites:update', id, input),
+    remove: (id: string) => ipcRenderer.invoke('sites:remove', id)
+  },
+  games: {
+    list: () => ipcRenderer.invoke('games:list'),
+    add: () => ipcRenderer.invoke('games:add'),
+    launch: (id: string) => ipcRenderer.invoke('games:launch', id),
+    remove: (id: string) => ipcRenderer.invoke('games:remove', id),
+    showInFolder: (id: string) => ipcRenderer.invoke('games:showInFolder', id)
+  },
+  settings: {
+    get: () => ipcRenderer.invoke('settings:get'),
+    save: (settings: Settings) => ipcRenderer.invoke('settings:save', settings),
+    dataFolder: () => ipcRenderer.invoke('settings:dataFolder'),
+    openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
+  },
+  qb: {
+    snapshot: () => ipcRenderer.invoke('qb:snapshot'),
+    test: (settings: QbConnectionSettings) => ipcRenderer.invoke('qb:test', settings),
+    add: (urls: string[]) => ipcRenderer.invoke('qb:add', urls),
+    pause: (hash: string) => ipcRenderer.invoke('qb:pause', hash),
+    resume: (hash: string) => ipcRenderer.invoke('qb:resume', hash),
+    remove: (hash: string, deleteFiles: boolean) => ipcRenderer.invoke('qb:remove', hash, deleteFiles),
+    openPath: (path: string) => ipcRenderer.invoke('qb:openPath', path)
+  },
+  browser: {
+    open: (url: string) => ipcRenderer.invoke('browser:open', url),
+    close: () => ipcRenderer.invoke('browser:close'),
+    setBounds: (rect: Rect) => ipcRenderer.send('browser:setBounds', rect),
+    setVisible: (visible: boolean) => ipcRenderer.send('browser:setVisible', visible),
+    back: () => ipcRenderer.send('browser:back'),
+    forward: () => ipcRenderer.send('browser:forward'),
+    reload: () => ipcRenderer.send('browser:reload'),
+    stop: () => ipcRenderer.send('browser:stop'),
+    openExternal: (url: string) => ipcRenderer.invoke('browser:openExternal', url),
+    getState: () => ipcRenderer.invoke('browser:getState'),
+    onState: (callback: (state: BrowserState | null) => void) => {
+      const listener = (_event: IpcRendererEvent, state: BrowserState | null): void => callback(state)
+      ipcRenderer.on('browser:state', listener)
+      return () => {
+        ipcRenderer.removeListener('browser:state', listener)
+      }
+    }
+  },
+  app: {
+    version: () => ipcRenderer.invoke('app:version'),
+    platform: process.platform,
+    onNotify: (callback: (message: string) => void) => {
+      const listener = (_event: IpcRendererEvent, message: string): void => callback(message)
+      ipcRenderer.on('app:notify', listener)
+      return () => {
+        ipcRenderer.removeListener('app:notify', listener)
+      }
+    }
+  }
+}
+
+contextBridge.exposeInMainWorld('api', api)

@@ -1,0 +1,128 @@
+export interface Site {
+  id: string
+  name: string
+  url: string
+  /** Data URL for the icon, resolved by the main process. */
+  icon?: string
+  createdAt: number
+}
+
+export interface SiteInput {
+  name: string
+  url: string
+  /** undefined = keep the existing icon, null = remove it, string = new image data URL */
+  iconDataUrl?: string | null
+}
+
+export interface Game {
+  id: string
+  name: string
+  exePath: string
+  icon?: string
+  addedAt: number
+}
+
+export interface QbConnectionSettings {
+  url: string
+  username: string
+  password: string
+}
+
+export interface Settings {
+  qbittorrent: QbConnectionSettings
+  iconSize: number
+}
+
+export interface Torrent {
+  hash: string
+  name: string
+  size: number
+  progress: number
+  dlspeed: number
+  upspeed: number
+  eta: number
+  state: string
+  savePath: string
+  addedOn: number
+  ratio: number
+}
+
+export interface QbSnapshot {
+  configured: boolean
+  connected: boolean
+  error?: string
+  version?: string
+  torrents: Torrent[]
+  dlSpeed: number
+  upSpeed: number
+}
+
+export interface QbTestResult {
+  ok: boolean
+  version?: string
+  error?: string
+}
+
+export interface BrowserState {
+  url: string
+  title: string
+  canGoBack: boolean
+  canGoForward: boolean
+  loading: boolean
+}
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface HarborApi {
+  sites: {
+    list: () => Promise<Site[]>
+    add: (input: SiteInput) => Promise<Site[]>
+    update: (id: string, input: SiteInput) => Promise<Site[]>
+    remove: (id: string) => Promise<Site[]>
+  }
+  games: {
+    list: () => Promise<Game[]>
+    add: () => Promise<Game | null>
+    launch: (id: string) => Promise<void>
+    remove: (id: string) => Promise<Game[]>
+    showInFolder: (id: string) => Promise<void>
+  }
+  settings: {
+    get: () => Promise<Settings>
+    save: (settings: Settings) => Promise<Settings>
+    dataFolder: () => Promise<string>
+    openDataFolder: () => Promise<void>
+  }
+  qb: {
+    snapshot: () => Promise<QbSnapshot>
+    test: (settings: QbConnectionSettings) => Promise<QbTestResult>
+    add: (urls: string[]) => Promise<void>
+    pause: (hash: string) => Promise<void>
+    resume: (hash: string) => Promise<void>
+    remove: (hash: string, deleteFiles: boolean) => Promise<void>
+    openPath: (path: string) => Promise<void>
+  }
+  browser: {
+    open: (url: string) => Promise<void>
+    close: () => Promise<void>
+    setBounds: (rect: Rect) => void
+    setVisible: (visible: boolean) => void
+    back: () => void
+    forward: () => void
+    reload: () => void
+    stop: () => void
+    openExternal: (url: string) => Promise<void>
+    getState: () => Promise<BrowserState | null>
+    onState: (callback: (state: BrowserState | null) => void) => () => void
+  }
+  app: {
+    version: () => Promise<string>
+    platform: string
+    onNotify: (callback: (message: string) => void) => () => void
+  }
+}

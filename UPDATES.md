@@ -1,0 +1,15 @@
+# Updates
+
+All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
+
+## v0.1.0 — 2026-12-10
+
+### Added
+
+- Initial release: left-sidebar launcher with **Sites**, **Library**, **Downloads**, and **Settings** tabs.
+- Sites: add any URL, auto-fetched favicon or custom icon upload, circular tiles with adjustable size, edit/remove, and an embedded browser panel with back/forward/reload/address bar.
+- Magnet links clicked inside the embedded browser are sent straight to qBittorrent.
+- Downloads: qBittorrent Web API integration with live progress, speeds, ETA, state, pause/resume/remove, delete-with-files, filters, and a paste-a-link box.
+- Library: add executables with auto-extracted icons, launch them, or reveal them in Explorer.
+- Settings: qBittorrent connection, icon size, data folder access, and about info.
+- Repo automation: `npm run release` versioning, `UPDATES.md` changelog, CI build check, and notes-only GitHub releases on version tags.

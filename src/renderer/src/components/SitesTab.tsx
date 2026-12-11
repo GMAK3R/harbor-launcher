@@ -1,0 +1,257 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ExternalLink,
+  Globe2,
+  Loader2,
+  Plus,
+  RotateCw,
+  X
+} from 'lucide-react'
+import type { BrowserState, Settings, Site } from '@shared/types'
+import { getErrorMessage } from '../lib/errors'
+import SiteDialog from './SiteDialog'
+
+interface Props {
+  settings: Settings | null
+  activeSiteId: string | null
+  onActiveSiteChange: (id: string | null) => void
+  notify: (message: string) => void
+}
+
+export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, notify }: Props) {
+  const [sites, setSites] = useState<Site[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [dialog, setDialog] = useState<{ site?: Site } | null>(null)
+  const [browserState, setBrowserState] = useState<BrowserState | null>(null)
+  const [address, setAddress] = useState('')
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const iconSize = settings?.iconSize ?? 64
+
+  const reload = useCallback(async (): Promise<void> => {
+    setSites(await window.api.sites.list())
+    setLoaded(true)
+  }, [])
+
+  useEffect(() => {
+    reload().catch((error) => notify(getErrorMessage(error)))
+  }, [reload, notify])
+
+  useEffect(() => window.api.browser.onState(setBrowserState), [])
+
+  useEffect(() => {
+    setAddress(browserState?.url ?? '')
+  }, [browserState?.url])
+
+  useEffect(() => {
+    window.api.browser.getState().then(setBrowserState)
+  }, [])
+
+  useEffect(() => {
+    return () => window.api.browser.setVisible(false)
+  }, [])
+
+  const activeSite = sites.find((site) => site.id === activeSiteId) ?? null
+
+  useEffect(() => {
+    if (loaded && activeSiteId && !sites.some((site) => site.id === activeSiteId)) {
+      void window.api.browser.close()
+      onActiveSiteChange(null)
+    }
+  }, [loaded, sites, activeSiteId, onActiveSiteChange])
+
+  useLayoutEffect(() => {
+    if (!activeSite) return
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const rect = viewport.getBoundingClientRect()
+    window.api.browser.setBounds(rect)
+    window.api.browser.open(activeSite.url).catch((error) => notify(getErrorMessage(error)))
+  }, [activeSite?.id, notify])
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+    const observer = new ResizeObserver(() => {
+      window.api.browser.setBounds(viewport.getBoundingClientRect())
+    })
+    observer.observe(viewport)
+    window.api.browser.setBounds(viewport.getBoundingClientRect())
+    return () => observer.disconnect()
+  }, [activeSite?.id])
+
+  useEffect(() => {
+    if (!activeSite) return
+    window.api.browser.setVisible(!dialog)
+  }, [dialog, activeSite])
+
+  const handleClose = async (): Promise<void> => {
+    await window.api.browser.close()
+    onActiveSiteChange(null)
+    setBrowserState(null)
+  }
+
+  const openAddress = (): void => {
+    const value = address.trim()
+    if (!value) return
+    const url = /^https?:\/\//i.test(value) ? value : `https://${value}`
+    window.api.browser.open(url).catch((error) => notify(getErrorMessage(error)))
+  }
+
+  return (
+    <section className={`page sites-page ${activeSite ? 'browser-open' : ''}`}>
+      <header className="page-header">
+        <div>
+          <h1>Sites</h1>
+          <p className="page-subtitle">Pin your favorite places. Icons are yours to customize.</p>
+        </div>
+        <button className="btn btn-primary" onClick={() => setDialog({})}>
+          <Plus size={16} /> Add site
+        </button>
+      </header>
+
+      {activeSite ? (
+        <div className="browser-shell">
+          <div className="browser-toolbar">
+            <div className="browser-site">
+              {activeSite.icon ? (
+                <img className="browser-site-icon" src={activeSite.icon} alt="" />
+              ) : (
+                <span className="browser-site-fallback">
+                  <Globe2 size={12} />
+                </span>
+              )}
+              <span className="browser-site-name">{activeSite.name}</span>
+            </div>
+
+            <div className="browser-nav">
+              <button
+                className="icon-btn"
+                onClick={() => window.api.browser.back()}
+                disabled={!browserState?.canGoBack}
+                title="Back"
+              >
+                <ArrowLeft size={16} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={() => window.api.browser.forward()}
+                disabled={!browserState?.canGoForward}
+                title="Forward"
+              >
+                <ArrowRight size={16} />
+              </button>
+              <button
+                className="icon-btn"
+                onClick={() =>
+                  browserState?.loading ? window.api.browser.stop() : window.api.browser.reload()
+                }
+                title={browserState?.loading ? 'Stop' : 'Reload'}
+              >
+                {browserState?.loading ? <X size={15} /> : <RotateCw size={15} />}
+              </button>
+            </div>
+
+            <input
+              className="browser-address"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') openAddress()
+              }}
+              spellCheck={false}
+            />
+
+            <div className="browser-actions">
+              {browserState?.loading && <Loader2 className="spin" size={14} />}
+              <button
+                className="icon-btn"
+                onClick={() =>
+                  window.api.browser
+                    .openExternal(browserState?.url ?? activeSite.url)
+                    .catch((error) => notify(getErrorMessage(error)))
+                }
+                title="Open in default browser"
+              >
+                <ExternalLink size={15} />
+              </button>
+              <button className="icon-btn" onClick={handleClose} title="Close site">
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+
+          <div className="browser-viewport" ref={viewportRef} />
+        </div>
+      ) : loaded && sites.length === 0 ? (
+        <div className="empty-state">
+          <button className="empty-add" onClick={() => setDialog({})} aria-label="Add site">
+            <Plus size={22} />
+          </button>
+          <h2>No sites yet</h2>
+          <p>
+            Add a website and it becomes a tile here. Harbor opens it in its own panel — reviews,
+            pages, and all.
+          </p>
+          <button className="btn btn-primary" onClick={() => setDialog({})}>
+            <Plus size={16} /> Add your first site
+          </button>
+        </div>
+      ) : (
+        <div className="sites-grid">
+          {sites.map((site) => (
+            <div className="site-tile" key={site.id}>
+              <button
+                className="site-avatar"
+                style={{ width: iconSize, height: iconSize }}
+                onClick={() => onActiveSiteChange(site.id)}
+                title={site.url}
+              >
+                {site.icon ? (
+                  <img src={site.icon} alt={site.name} draggable={false} />
+                ) : (
+                  <span className="site-initial">{site.name.slice(0, 1).toUpperCase()}</span>
+                )}
+              </button>
+              <div className="site-meta">
+                <button className="site-name" onClick={() => onActiveSiteChange(site.id)}>
+                  {site.name}
+                </button>
+                <button className="site-edit" onClick={() => setDialog({ site })}>
+                  Edit
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <div className="site-tile">
+            <button
+              className="site-avatar add-avatar"
+              style={{ width: iconSize, height: iconSize }}
+              onClick={() => setDialog({})}
+              title="Add site"
+            >
+              <Plus size={Math.max(20, Math.round(iconSize / 2.6))} />
+            </button>
+            <div className="site-meta">
+              <span className="site-name muted">Add site</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {dialog && (
+        <SiteDialog
+          site={dialog.site}
+          onClose={() => setDialog(null)}
+          onSaved={(next) => {
+            setSites(next)
+            setDialog(null)
+          }}
+          notify={notify}
+        />
+      )}
+    </section>
+  )
+}

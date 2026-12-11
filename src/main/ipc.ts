@@ -1,0 +1,80 @@
+import { app, BrowserWindow, ipcMain, shell } from 'electron'
+import { listSites, addSite, updateSite, removeSite } from './sites'
+import { listGames, addGame, launchGame, removeGame, showGameInFolder } from './games'
+import { getSettings, saveSettings, dataDir } from './store'
+import {
+  getQbSnapshot,
+  testQbConnection,
+  addTorrents,
+  pauseTorrent,
+  resumeTorrent,
+  removeTorrent
+} from './qbittorrent'
+import {
+  openSite,
+  closeBrowser,
+  setBrowserBounds,
+  setBrowserVisible,
+  getBrowserState,
+  browserBack,
+  browserForward,
+  browserReload,
+  browserStop,
+  browserOpenExternal
+} from './browser'
+import type { QbConnectionSettings, Rect, Settings, SiteInput } from '../shared/types'
+
+export function registerIpcHandlers(): void {
+  ipcMain.handle('sites:list', () => listSites())
+  ipcMain.handle('sites:add', (_event, input: SiteInput) => addSite(input))
+  ipcMain.handle('sites:update', (_event, id: string, input: SiteInput) => updateSite(id, input))
+  ipcMain.handle('sites:remove', (_event, id: string) => removeSite(id))
+
+  ipcMain.handle('games:list', () => listGames())
+  ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))
+  ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
+  ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))
+  ipcMain.handle('games:showInFolder', (_event, id: string) => {
+    showGameInFolder(id)
+  })
+
+  ipcMain.handle('settings:get', () => getSettings())
+  ipcMain.handle('settings:save', (_event, settings: Settings) => {
+    saveSettings(settings)
+    return getSettings()
+  })
+  ipcMain.handle('settings:dataFolder', () => dataDir())
+  ipcMain.handle('settings:openDataFolder', async () => {
+    await shell.openPath(dataDir())
+  })
+
+  ipcMain.handle('qb:snapshot', () => getQbSnapshot(getSettings().qbittorrent))
+  ipcMain.handle('qb:test', (_event, settings: QbConnectionSettings) => testQbConnection(settings))
+  ipcMain.handle('qb:add', (_event, urls: string[]) => addTorrents(getSettings().qbittorrent, urls))
+  ipcMain.handle('qb:pause', (_event, hash: string) => pauseTorrent(getSettings().qbittorrent, hash))
+  ipcMain.handle('qb:resume', (_event, hash: string) => resumeTorrent(getSettings().qbittorrent, hash))
+  ipcMain.handle('qb:remove', (_event, hash: string, deleteFiles: boolean) =>
+    removeTorrent(getSettings().qbittorrent, hash, deleteFiles)
+  )
+  ipcMain.handle('qb:openPath', async (_event, path: string) => {
+    if (!path) return
+    await shell.openPath(path)
+  })
+
+  ipcMain.handle('browser:open', (event, url: string) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) throw new Error('Window not found.')
+    openSite(win, url)
+  })
+  ipcMain.handle('browser:close', () => closeBrowser())
+  ipcMain.on('browser:setBounds', (_event, rect: Rect) => setBrowserBounds(rect))
+  ipcMain.on('browser:setVisible', (_event, value: boolean) => setBrowserVisible(value))
+  ipcMain.on('browser:back', () => browserBack())
+  ipcMain.on('browser:forward', () => browserForward())
+  ipcMain.on('browser:reload', () => browserReload())
+  ipcMain.on('browser:stop', () => browserStop())
+  ipcMain.handle('browser:openExternal', (_event, url: string) => browserOpenExternal(url))
+  ipcMain.handle('browser:getState', () => getBrowserState())
+
+  ipcMain.handle('app:version', () => app.getVersion())
+}

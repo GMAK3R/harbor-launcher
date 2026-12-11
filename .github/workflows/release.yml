@@ -1,0 +1,30 @@
+name: Release
+
+# Publishes release notes only. Build artifacts are intentionally never
+# produced or attached — users build the launcher from source.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Extract release notes from UPDATES.md
+        run: node scripts/extract-notes.mjs
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Harbor ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: false

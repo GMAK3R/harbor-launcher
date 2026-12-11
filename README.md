@@ -1,0 +1,129 @@
+# Harbor
+
+**A lightweight desktop launcher for your game library, favorite sites, and torrent downloads.**
+
+Harbor keeps the things you actually use in one place: a clean library for the games installed on your PC, a wall of custom site shortcuts that open in a built-in browser panel, and a live view of your qBittorrent queue. Dark, fast, and fully local — no accounts, no telemetry, no bundled content.
+
+## Preview
+
+![Harbor Sites tab](docs/sites.png)
+
+![Harbor Downloads tab](docs/downloads.png)
+
+## Features
+
+### Library
+
+- Add any game executable with a native file picker.
+- Icons are pulled straight from the executable automatically.
+- One click to launch; jump to the install folder when you need it.
+
+### Sites
+
+- Pin any website as a circular tile — Discord-profile sized, adjustable from 48 to 96 px.
+- Upload a custom icon or let Harbor fetch the site's favicon automatically.
+- Tiles open in an embedded browser panel with back / forward / reload and an address bar, so reviews and pages stay inside the launcher.
+- Magnet links clicked inside the panel are handed straight to qBittorrent.
+- Edit, re-icon, or remove each site at any time.
+
+### Downloads
+
+- Connects to qBittorrent's Web UI (local or remote).
+- Live progress bars, download/upload speed, ETA, state, and ratio, refreshed every few seconds.
+- Pause, resume, and remove torrents — with an optional "delete files" checkbox.
+- Paste magnet links or `.torrent` URLs and send them straight to qBittorrent.
+- Filter by all / downloading / completed.
+
+### Everything local
+
+Settings, icons, and shortcuts live in your user data folder. Harbor has no telemetry, no accounts, and ships no site presets — you decide what goes in it.
+
+## Requirements
+
+- **Node.js 20+** (only needed to build/run from source)
+- **qBittorrent** (optional) with the Web UI enabled
+
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+`npm run dev` starts Electron with hot reload for the renderer.
+
+## Build from source
+
+This repo intentionally does **not** publish launcher builds. Releases contain notes only — build it yourself:
+
+```bash
+npm install
+npm run dist
+```
+
+The installer is written to `release/` (`Harbor Setup <version>.exe` on Windows). `npm run build` compiles without packaging if you just want to verify the code.
+
+To launch the local build without packaging, create a desktop shortcut:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1
+```
+
+> Recent npm versions can block package install scripts. If Electron won't start after `npm install`, run `npm install-scripts approve electron esbuild` followed by `npm rebuild electron esbuild`.
+
+## Setting up qBittorrent
+
+1. Open qBittorrent → **Tools → Options → Web UI**.
+2. Enable the **Web UI** and set a username and password.
+3. Note the port (default `8080`).
+4. In Harbor → **Settings**, enter the URL (`http://127.0.0.1:8080`), username, and password.
+5. Click **Test connection**, then **Save changes**.
+
+Harbor talks to the local Web API only and never sends your credentials anywhere else. They are stored in your user data folder on disk.
+
+## Where your data lives
+
+| Platform | Folder |
+| --- | --- |
+| Windows | `%APPDATA%\Harbor\data` |
+| macOS | `~/Library/Application Support/Harbor/data` |
+| Linux | `~/.config/Harbor/data` |
+
+The folder contains `settings.json`, `sites.json`, `games.json`, and an `icons/` directory. Everything is portable JSON — back it up or copy it between machines freely.
+
+## Releases & changelog
+
+Every release is described in [UPDATES.md](UPDATES.md), and the GitHub release body is generated from the matching changelog entry. **No binaries are attached to releases** — that is deliberate.
+
+Cutting a release (commit your work first — the script refuses to run on a dirty tree):
+
+```bash
+npm run release -- "Short description of what changed"
+git push --follow-tags
+```
+
+The script bumps the version, prepends an entry to `UPDATES.md`, commits, and tags. Pushing the tag triggers the release workflow, which publishes the notes only.
+
+## Project structure
+
+```
+src/
+  main/        Electron main process (windows, IPC, qBittorrent API, embedded browser)
+  preload/     Typed bridge between main and renderer
+  renderer/    React UI (Sidebar, Sites, Library, Downloads, Settings)
+  shared/      Types shared across all processes
+scripts/       Release + changelog helpers
+.github/       CI and notes-only release workflows
+```
+
+## How the embedded browser works
+
+Harbor does not scrape pages, inject buttons, or hunt for download links. Clicking a site tile simply opens that site in a real browser view embedded in the window, exactly as a normal browser would. The Sites tab is a shortcut manager, and the Downloads tab is a qBittorrent remote control — nothing more.
+
+## A note on content
+
+Harbor is a shell. It does not host, bundle, scrape, or distribute any game, media, or other content, and it ships with no site presets. What you add to it and what you download is your responsibility. If you're not sure whether something is legal where you live, assume it isn't.
+
+## License
+
+[MIT](LICENSE)
