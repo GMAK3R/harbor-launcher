@@ -52,7 +52,7 @@ fdm.exe --url <link> --silent
 
 The FDM panel in Downloads sends links manually. You can also opt in per site: right-click a site and check **Route downloads through FDM**. Direct downloads started on that site are then cancelled in Chromium and handed to FDM. This is off by default — enable it only for sites whose downloads work with a URL-only handoff. Magnet links are never routed here; they still go to qBittorrent and remain tracked in Downloads.
 
-When the per-site option is off, embedded-site downloads are saved normally to your Downloads folder; duplicate names get a numbered suffix.
+When the per-site option is off, Harbor shows a native Save As dialog for each embedded-site download, defaulting to your Downloads folder and remembering the last folder you picked for the session. Cancelling the dialog cancels the download.
 
 FDM does not expose a local progress API, so Harbor cannot mirror its live queue — use the **Open FDM** button in Downloads to watch progress. Downloads that depend on site cookies may fail because FDM receives only the URL; leave the per-site option off for those.
 

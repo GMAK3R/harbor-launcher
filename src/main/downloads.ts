@@ -1,22 +1,12 @@
-import { app, BrowserWindow, session } from 'electron'
-import { existsSync } from 'fs'
-import { basename, extname, join } from 'path'
+import { app, BrowserWindow, dialog, session, type SaveDialogOptions } from 'electron'
+import { basename, dirname, join } from 'path'
 import { getActiveSiteFdmRouting, isEmbeddedBrowserContents } from './browser'
 import { addFdmDownloads, getFdmPath } from './fdm'
 
-function uniqueDownloadPath(filename: string): string {
-  const directory = app.getPath('downloads')
-  const safeName = basename(filename) || 'download'
-  let candidate = join(directory, safeName)
-  if (!existsSync(candidate)) return candidate
+let lastDownloadDirectory: string | null = null
 
-  const extension = extname(safeName)
-  const base = safeName.slice(0, safeName.length - extension.length)
-  for (let index = 1; index < 1000; index += 1) {
-    candidate = join(directory, `${base} (${index})${extension}`)
-    if (!existsSync(candidate)) return candidate
-  }
-  return join(directory, `${base}-${Date.now()}${extension}`)
+function notify(message: string): void {
+  BrowserWindow.getAllWindows()[0]?.webContents.send('app:notify', message)
 }
 
 /**
@@ -31,20 +21,42 @@ export function setupDownloadRouting(): void {
     if (!isEmbeddedBrowserContents(webContents)) return
 
     const url = item.getURL()
-    const filename = item.getFilename() || url.split('/').pop() || 'download'
-    const canRoute = /^(https?|ftp):\/\//i.test(url) && getActiveSiteFdmRouting() && Boolean(getFdmPath())
+    const filename = basename(item.getFilename() || url.split('/').pop() || 'download')
+    const canRoute =
+      /^(https?|ftp):\/\//i.test(url) &&
+      getActiveSiteFdmRouting() &&
+      Boolean(getFdmPath())
 
     if (!canRoute) {
-      // Per-site routing is off (or FDM is unavailable): keep Chromium's download
-      // and save it to the user's Downloads folder with a non-colliding name.
-      item.setSavePath(uniqueDownloadPath(filename))
+      const parent = BrowserWindow.getAllWindows()[0]
+      const options: SaveDialogOptions = {
+        title: 'Save download',
+        defaultPath: join(lastDownloadDirectory ?? app.getPath('downloads'), filename),
+        buttonLabel: 'Save'
+      }
+
+      let target: string | undefined
+      try {
+        target = parent
+          ? dialog.showSaveDialogSync(parent, options)
+          : dialog.showSaveDialogSync(options)
+      } catch (error) {
+        notify(
+          `Could not open the save dialog: ${error instanceof Error ? error.message : 'unknown error'}`
+        )
+        item.cancel()
+        return
+      }
+
+      if (!target) {
+        item.cancel()
+        return
+      }
+
+      lastDownloadDirectory = dirname(target)
+      item.setSavePath(target)
       item.once('done', (_event, state) => {
-        if (state === 'completed') {
-          BrowserWindow.getAllWindows()[0]?.webContents.send(
-            'app:notify',
-            `Saved ${filename} to Downloads.`
-          )
-        }
+        if (state === 'completed') notify(`Saved ${basename(target)}.`)
       })
       return
     }
@@ -59,18 +71,10 @@ export function setupDownloadRouting(): void {
     recentlyRouted.set(url, now)
 
     void addFdmDownloads([url])
-      .then(() => {
-        BrowserWindow.getAllWindows()[0]?.webContents.send(
-          'app:notify',
-          `Sent to Free Download Manager: ${filename}`
-        )
-      })
+      .then(() => notify(`Sent to Free Download Manager: ${filename}`))
       .catch((error) => {
         const message = error instanceof Error ? error.message : 'Unknown error'
-        BrowserWindow.getAllWindows()[0]?.webContents.send(
-          'app:notify',
-          `Could not send download to FDM: ${message}`
-        )
+        notify(`Could not send download to FDM: ${message}`)
       })
   })
 }
