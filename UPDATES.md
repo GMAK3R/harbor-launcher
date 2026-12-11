@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.25.1 — 2026-12-11
+
+- The default window is now 1200x680, matching the captured window size. The Library box-art slider now defaults to its lowest setting (120 px), so fresh setups start compact; an explicitly chosen size is still remembered.
+
 ## v0.25.0 — 2026-12-11
 
 - Library box art is now adjustable. A grid icon with a slider in the Library toolbar scales the cards from 120 to 280 px, changing how many fit per row across the installed, ready-to-install, and hidden grids. The chosen size is saved with your settings and restored on launch.
