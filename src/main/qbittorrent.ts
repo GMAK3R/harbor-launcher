@@ -24,6 +24,7 @@ function readSetCookies(headers: Headers): string[] {
 class QbClient {
   private baseUrl: string
   private cookie: string | null = null
+  private loggedIn = false
 
   constructor(private settings: QbConnectionSettings) {
     this.baseUrl = normalizeBaseUrl(settings.url)
@@ -54,25 +55,31 @@ class QbClient {
     if (response.status === 403) {
       throw new Error('qBittorrent refused the login (the IP may be temporarily banned).')
     }
-    if (!response.ok || text !== 'Ok.') {
+
+    // qBittorrent 5.x names the session cookie QBT_SID_<port> instead of SID.
+    // Keep every cookie qB hands out so login works across versions.
+    const cookies = readSetCookies(response.headers)
+      .map((cookie) => cookie.split(';')[0].trim())
+      .filter((cookie) => cookie.includes('='))
+
+    // qBittorrent <= 5.2 replies 200 "Ok."; 5.3+ replies 204 No Content.
+    // Both set a session cookie on success.
+    if (!response.ok || (text !== 'Ok.' && cookies.length === 0)) {
       throw new Error('qBittorrent login failed — check the username and password.')
     }
 
-    const sid = readSetCookies(response.headers)
-      .find((cookie) => cookie.startsWith('SID='))
-      ?.split(';')[0]
-    if (!sid) throw new Error('qBittorrent did not return a session cookie.')
-    this.cookie = sid
+    this.cookie = cookies.length > 0 ? cookies.join('; ') : null
+    this.loggedIn = true
   }
 
   private async ensureLogin(): Promise<void> {
-    if (!this.cookie) await this.login()
+    if (!this.loggedIn) await this.login()
   }
 
   private async request(path: string, init: RequestInit = {}, retried = false): Promise<Response> {
     await this.ensureLogin()
     const headers = new Headers(init.headers)
-    headers.set('Cookie', this.cookie ?? '')
+    if (this.cookie) headers.set('Cookie', this.cookie)
     headers.set('Referer', this.baseUrl)
 
     let response: Response
@@ -87,6 +94,7 @@ class QbClient {
     }
 
     if (response.status === 403 && !retried) {
+      this.loggedIn = false
       this.cookie = null
       return this.request(path, init, true)
     }
@@ -148,13 +156,14 @@ class QbClient {
     for (const path of paths) {
       let response: Response
       try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Referer: this.baseUrl
+        }
+        if (this.cookie) headers.Cookie = this.cookie
         response = await fetch(`${this.baseUrl}${path}`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/x-www-form-urlencoded',
-            Cookie: this.cookie ?? '',
-            Referer: this.baseUrl
-          },
+          headers,
           body: body.toString(),
           signal: AbortSignal.timeout(8000)
         })
@@ -163,6 +172,7 @@ class QbClient {
       }
 
       if (response.status === 403 && !retried) {
+        this.loggedIn = false
         this.cookie = null
         return this.actionRequest(paths, body, true)
       }
