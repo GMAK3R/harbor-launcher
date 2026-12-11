@@ -137,6 +137,20 @@ export function registerIpcHandlers(): void {
     )
     saveSettings({ ...settings, libraryCardSize: next })
   })
+  ipcMain.handle(
+    'settings:setLibraryView',
+    (_event, view: { filter?: string; query?: string }) => {
+      const settings = getSettings()
+      const filters = ['all', 'steam', 'epic', 'exe', 'hidden']
+      const filter =
+        typeof view?.filter === 'string' && filters.includes(view.filter)
+          ? (view.filter as typeof settings.libraryFilter)
+          : settings.libraryFilter
+      const query =
+        typeof view?.query === 'string' ? view.query.slice(0, 200) : settings.libraryQuery
+      saveSettings({ ...settings, libraryFilter: filter, libraryQuery: query })
+    }
+  )
   ipcMain.handle('settings:save', (_event, settings: Settings) => {
     saveSettings(settings)
     setBrowserDarkSites(settings.darkSites)

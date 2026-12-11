@@ -3,6 +3,7 @@ import type {
   BrowserState,
   DirectDownload,
   GameUpdate,
+  LibraryFilter,
   HarborApi,
   QbConnectionSettings,
   Rect,
@@ -50,6 +51,8 @@ const api: HarborApi = {
     setSidebarWidth: (width: number) => ipcRenderer.invoke('settings:setSidebarWidth', width),
     setLibraryCardSize: (size: number) =>
       ipcRenderer.invoke('settings:setLibraryCardSize', size),
+    setLibraryView: (view: { filter: LibraryFilter; query: string }) =>
+      ipcRenderer.invoke('settings:setLibraryView', view),
     dataFolder: () => ipcRenderer.invoke('settings:dataFolder'),
     openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
   },

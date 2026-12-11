@@ -5,7 +5,7 @@ import LibraryTab from './components/LibraryTab'
 import ThemesTab from './components/ThemesTab'
 import DownloadsTab from './components/DownloadsTab'
 import SettingsTab from './components/SettingsTab'
-import type { QbSnapshot, Settings, ThemeState } from '@shared/types'
+import type { LibraryFilter, QbSnapshot, Settings, ThemeState } from '@shared/types'
 import { discordPaletteStyle, hexToRgba, lightenHex, readableInk } from './lib/colors'
 
 export default function App() {
@@ -68,6 +68,15 @@ export default function App() {
   useEffect(() => {
     if (tab !== 'sites') window.api.browser.setVisible(false)
   }, [tab])
+
+  const handleLibraryViewChange = useCallback((filter: LibraryFilter, query: string) => {
+    setSettings((previous) =>
+      previous && (previous.libraryFilter !== filter || previous.libraryQuery !== query)
+        ? { ...previous, libraryFilter: filter, libraryQuery: query }
+        : previous
+    )
+    void window.api.settings.setLibraryView({ filter, query })
+  }, [])
 
   const handleCardSizeChange = useCallback((size: number) => {
     setSettings((previous) =>
@@ -165,6 +174,9 @@ export default function App() {
             onOpenSettings={() => setTab('settings')}
             cardSize={settings?.libraryCardSize ?? 120}
             onCardSizeChange={handleCardSizeChange}
+            initialFilter={settings?.libraryFilter ?? 'all'}
+            initialQuery={settings?.libraryQuery ?? ''}
+            onViewChange={handleLibraryViewChange}
           />
         )}
         {tab === 'themes' && <ThemesTab theme={theme} notify={notify} />}

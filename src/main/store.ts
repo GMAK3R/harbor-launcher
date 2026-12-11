@@ -62,6 +62,8 @@ export const DEFAULT_SETTINGS: Settings = {
   steamApiKey: '',
   ignoredStoreGames: [],
   libraryCardSize: 120,
+  libraryFilter: 'all',
+  libraryQuery: '',
   sidebarWidth: 228,
   theme: DEFAULT_THEME
 }

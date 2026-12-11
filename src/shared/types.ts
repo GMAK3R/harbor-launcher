@@ -20,6 +20,8 @@ export interface SiteInput {
 
 export type GameSource = 'manual' | 'steam' | 'epic'
 
+export type LibraryFilter = 'all' | 'steam' | 'epic' | 'exe' | 'hidden'
+
 export interface LaunchBoxInfo {
   ready: boolean
   games: number
@@ -202,6 +204,10 @@ export interface Settings {
   ignoredStoreGames: string[]
   /** Minimum width of a Library box-art card, in pixels. */
   libraryCardSize: number
+  /** Last Library store filter, kept across tab switches and restarts. */
+  libraryFilter: LibraryFilter
+  /** Last Library search query. */
+  libraryQuery: string
   sidebarWidth: number
   theme: ThemeSettings
 }
@@ -313,6 +319,8 @@ export interface HarborApi {
     setSidebarWidth: (width: number) => Promise<void>
     /** Persists only the Library box-art size. */
     setLibraryCardSize: (size: number) => Promise<void>
+    /** Persists only the Library filter/search state. */
+    setLibraryView: (view: { filter: LibraryFilter; query: string }) => Promise<void>
     dataFolder: () => Promise<string>
     openDataFolder: () => Promise<void>
   }

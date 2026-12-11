@@ -15,7 +15,7 @@ import {
   RefreshCw,
   Trash2
 } from 'lucide-react'
-import type { Game } from '@shared/types'
+import type { Game, LibraryFilter } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
@@ -29,11 +29,14 @@ interface Props {
   onOpenSettings?: () => void
   cardSize?: number
   onCardSizeChange?: (size: number) => void
+  initialFilter?: StoreFilter
+  initialQuery?: string
+  onViewChange?: (filter: StoreFilter, query: string) => void
 }
 
 const INSTALLABLE_PAGE_SIZE = 60
 
-type StoreFilter = 'all' | 'steam' | 'epic' | 'exe' | 'hidden'
+type StoreFilter = LibraryFilter
 const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'steam', label: 'Steam' },
@@ -47,7 +50,10 @@ export default function LibraryTab({
   hasSteamKey = false,
   onOpenSettings,
   cardSize = 120,
-  onCardSizeChange
+  onCardSizeChange,
+  initialFilter = 'all',
+  initialQuery = '',
+  onViewChange
 }: Props) {
   const [games, setGames] = useState<Game[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -57,10 +63,12 @@ export default function LibraryTab({
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [scanning, setScanning] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
-  const [storeFilter, setStoreFilter] = useState<StoreFilter>('all')
+  const [storeFilter, setStoreFilter] = useState<StoreFilter>(initialFilter)
+  const viewRef = useRef({ filter: initialFilter, query: initialQuery })
+  const viewTimer = useRef<number | null>(null)
   const [artSize, setArtSize] = useState(cardSize)
   const artSizeTimer = useRef<number | null>(null)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const artAttempted = useRef(new Set<string>())
   const [failedArt, setFailedArt] = useState<Record<string, string>>({})
 
@@ -107,6 +115,41 @@ export default function LibraryTab({
   useEffect(() => {
     setArtSize(cardSize)
   }, [cardSize])
+
+  useEffect(() => {
+    setStoreFilter(initialFilter)
+    viewRef.current.filter = initialFilter
+  }, [initialFilter])
+
+  useEffect(() => {
+    setQuery(initialQuery)
+    viewRef.current.query = initialQuery
+  }, [initialQuery])
+
+  useEffect(() => {
+    return () => {
+      if (viewTimer.current) {
+        window.clearTimeout(viewTimer.current)
+        onViewChange?.(viewRef.current.filter, viewRef.current.query)
+      }
+    }
+  }, [onViewChange])
+
+  const changeFilter = (filter: StoreFilter): void => {
+    setStoreFilter(filter)
+    viewRef.current.filter = filter
+    onViewChange?.(filter, viewRef.current.query)
+  }
+
+  const changeQuery = (value: string): void => {
+    setQuery(value)
+    viewRef.current.query = value
+    if (viewTimer.current) window.clearTimeout(viewTimer.current)
+    viewTimer.current = window.setTimeout(() => {
+      viewTimer.current = null
+      onViewChange?.(viewRef.current.filter, value)
+    }, 150)
+  }
 
   useEffect(() => {
     return () => {
@@ -492,13 +535,13 @@ export default function LibraryTab({
                     key={filter.value}
                     type="button"
                     className={`filter-chip ${storeFilter === filter.value ? 'active' : ''}`}
-                    onClick={() => setStoreFilter(filter.value)}
+                    onClick={() => changeFilter(filter.value)}
                   >
                     {filter.label}
                   </button>
                 ))}
               </div>
-              <LibrarySearch value={query} onChange={setQuery} />
+              <LibrarySearch value={query} onChange={changeQuery} />
             </div>
             <div className="library-toolbar-right">
               <label className="library-size" title="Box art size">
