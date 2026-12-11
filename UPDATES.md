@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.12.0 — 2026-12-11
+
+- Added a browser-style Direct downloads tracker below the torrent queue. Chromium and Save As downloads show live progress, speed, ETA, pause/resume, cancel, open file/folder, and clear finished. FDM-routed downloads remain tracked in FDM.
+
 ## v0.11.1 — 2026-12-11
 
 - Embedded-site downloads now open a native Save As dialog when the site's FDM routing is off, so you can choose the destination. The dialog defaults to Downloads and remembers the last chosen folder for the session; cancelling cancels the download. Per-site FDM routing and qBittorrent behavior are unchanged.
