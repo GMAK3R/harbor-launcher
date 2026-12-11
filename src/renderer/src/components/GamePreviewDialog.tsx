@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, ExternalLink, EyeOff, Pencil, Play, Trash2 } from 'lucide-react'
+import { Download, ExternalLink, Play } from 'lucide-react'
 import type { Game, GamePreview } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import Modal from './Modal'
@@ -11,9 +11,6 @@ interface Props {
   onLaunch: (game: Game) => void
   onInstall: (game: Game) => void
   onOpenStore: (game: Game) => void
-  onEdit?: (game: Game) => void
-  onHide: (game: Game) => void
-  onRemove?: (game: Game) => void
 }
 
 /**
@@ -26,10 +23,7 @@ export default function GamePreviewDialog({
   onClose,
   onLaunch,
   onInstall,
-  onOpenStore,
-  onEdit,
-  onHide,
-  onRemove
+  onOpenStore
 }: Props) {
   const [preview, setPreview] = useState<GamePreview | null>(null)
   const [loading, setLoading] = useState(true)
@@ -61,7 +55,6 @@ export default function GamePreviewDialog({
   const activeImage = images[Math.min(active, Math.max(0, images.length - 1))]
   const description = preview?.description ?? game.description ?? null
   const installable = game.installed === false
-  const manual = !game.source || game.source === 'manual'
 
   return (
     <Modal title={game.name} wide onClose={onClose}>
@@ -105,31 +98,18 @@ export default function GamePreviewDialog({
           </p>
 
           <div className="preview-actions">
+            {game.storeUrl && (
+              <button className="btn btn-ghost preview-store" onClick={() => onOpenStore(game)}>
+                <ExternalLink size={15} /> Visit store page
+              </button>
+            )}
             {installable ? (
-              <button className="btn btn-primary" onClick={() => onInstall(game)}>
-                <Download size={15} /> Install
+              <button className="btn btn-primary preview-launch" onClick={() => onInstall(game)}>
+                <Download size={19} /> Install
               </button>
             ) : (
-              <button className="btn btn-primary" onClick={() => onLaunch(game)}>
-                <Play size={15} /> Play
-              </button>
-            )}
-            {game.storeUrl && (
-              <button className="btn btn-ghost" onClick={() => onOpenStore(game)}>
-                <ExternalLink size={15} /> Store page
-              </button>
-            )}
-            {!installable && onEdit && (
-              <button className="btn btn-ghost" onClick={() => onEdit(game)}>
-                <Pencil size={15} /> Edit
-              </button>
-            )}
-            <button className="btn btn-ghost" onClick={() => onHide(game)}>
-              <EyeOff size={15} /> Hide
-            </button>
-            {manual && onRemove && (
-              <button className="btn btn-ghost preview-remove" onClick={() => onRemove(game)}>
-                <Trash2 size={15} /> Remove
+              <button className="btn btn-primary preview-launch" onClick={() => onLaunch(game)}>
+                <Play size={19} /> Play
               </button>
             )}
           </div>

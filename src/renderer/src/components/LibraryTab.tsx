@@ -686,18 +686,6 @@ export default function LibraryTab({
           onOpenStore={(game) => {
             void openStore(game)
           }}
-          onEdit={(game) => {
-            setPreviewTarget(null)
-            setEditTarget(game)
-          }}
-          onHide={(game) => {
-            void setHidden(game, true)
-            setPreviewTarget(null)
-          }}
-          onRemove={(game) => {
-            setPreviewTarget(null)
-            setRemoveTarget(game)
-          }}
         />
       )}
 
