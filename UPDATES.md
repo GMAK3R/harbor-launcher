@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.25.4 — 2026-12-11
+
+- The Library now remembers what you were viewing. Its store filter (All/Steam/Epic/Exe/Hidden) and search text survive switching to Settings and back, and are saved in settings so they come back after closing and relaunching Harbor.
+
 ## v0.25.3 — 2026-12-11
 
 - Epic games without a cover now match more intelligently against the LaunchBox index. Subtitles after a colon, DLC/season/beta/tool suffixes, and roman numerals (Chivalry II) are stripped or normalized until the base game is found, so those entries inherit its box art. Every previously artless Epic title in your library now has a cover.
