@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.36.4 — 2026-12-12
+
+- YouTube plays again in the embedded browser with ad blocking on. The ad blocker no longer touches YouTube's own traffic - blocking an ad creative made the player abandon the video - so YouTube is exempt from network filtering and its ads are muted, fast-forwarded and have their slots hidden inside the page instead. Ad blocking on every other site is unchanged, and the blocker now runs through Harbor's request handler so the crash from the library's own handler is gone. Background window.open calls are also dropped instead of replacing the page you are watching.
+
 ## v0.36.3 — 2026-12-12
 
 - YouTube works in the embedded browser again with the ad blocker on. The blocking library's own Electron request handler was crashing Chromium's network service (access violation) as soon as a YouTube page loaded, and its cosmetic filters injected a script that YouTube's Trusted Types policy rejects. Harbor now runs the same EasyList/EasyPrivacy engine through its own request handler, network-only, and never cancels top-level documents or video/player hosts, so playback can't break. YouTube's in-stream ads are muted, sped up, skipped and their overlays hidden inside the page, and the feed/banner ad slots are hidden with CSS; ads and trackers on every other site are blocked as before.
