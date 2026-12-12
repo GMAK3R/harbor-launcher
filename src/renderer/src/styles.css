@@ -875,6 +875,38 @@ input:focus-visible {
   border-color: var(--border);
 }
 
+.browser-tab[draggable='true'] {
+  cursor: grab;
+}
+
+.nav-item[draggable='true'] {
+  cursor: grab;
+}
+
+.nav-item.dragging {
+  opacity: 0.45;
+}
+
+.nav-item.drop-before {
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+
+.nav-item.drop-after {
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+.browser-tab.dragging {
+  opacity: 0.45;
+}
+
+.browser-tab.drop-before {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.browser-tab.drop-after {
+  box-shadow: inset -3px 0 0 var(--accent);
+}
+
 .browser-tab-main {
   display: flex;
   align-items: center;

@@ -254,6 +254,8 @@ export interface Settings {
   /** Last Library search query. */
   libraryQuery: string
   sidebarWidth: number
+  /** Order of the sidebar destinations, changed by dragging them. */
+  sidebarOrder: string[]
   theme: ThemeSettings
 }
 
@@ -390,6 +392,8 @@ export interface HarborApi {
     save: (settings: Settings) => Promise<Settings>
     /** Persists only the sidebar width, leaving other settings untouched. */
     setSidebarWidth: (width: number) => Promise<void>
+    /** Persists a new sidebar order after the items are dragged. */
+    setSidebarOrder: (order: string[]) => Promise<void>
     /** Persists only the Library box-art size. */
     setLibraryCardSize: (size: number) => Promise<void>
     /** Persists only the Library filter/search state. */
@@ -450,6 +454,8 @@ export interface HarborApi {
     activateTab: (id: string) => Promise<void>
     /** Closes one site tab; closing the last one leaves the browser. */
     closeTab: (id: string) => Promise<void>
+    /** Applies a new tab order after a drag, and saves it for next launch. */
+    reorderTabs: (ids: string[]) => Promise<void>
     setBounds: (rect: Rect) => void
     setVisible: (visible: boolean) => void
     back: () => void

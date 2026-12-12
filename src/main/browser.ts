@@ -792,6 +792,20 @@ export function closeBrowser(keepSession = false): void {
   win?.webContents.send('browser:state', null)
 }
 
+/** Applies a new tab order (drag and drop in the tab strip) and saves it. */
+export function reorderTabs(ids: string[]): void {
+  const ordered: BrowserTab[] = []
+  for (const id of ids) {
+    const tab = tabs.find((entry) => entry.id === id)
+    if (tab && !ordered.includes(tab)) ordered.push(tab)
+  }
+  for (const tab of tabs) {
+    if (!ordered.includes(tab)) ordered.push(tab)
+  }
+  tabs = ordered
+  pushState()
+}
+
 /** Recreates the tabs from the last session (active one loaded, rest lazy). */
 export async function restoreBrowserSession(win: BrowserWindow): Promise<void> {
   const saved = readBrowserSession()

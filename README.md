@@ -37,6 +37,7 @@
 ### Workspace
 
 - Drag the sidebar edge to widen or narrow it. Pull it below ~150 px and it snaps into an icon-only rail; drag back out to restore the labels.
+- Drag a sidebar destination (Sites, Library, Themes, Downloads, Settings) up or down to change the order; an accent line shows where it will land and the order is saved with your settings. Site tabs can be dragged along the tab strip the same way, and that order is saved with the tab session.
 - The chosen width is remembered between launches, and double-clicking the drag handle toggles collapse.
 
 ### Library

@@ -160,6 +160,11 @@ export default function App() {
         version={version}
         width={settings?.sidebarWidth ?? 228}
         onWidthChange={handleSidebarWidthChange}
+        order={settings?.sidebarOrder ?? ['sites', 'library', 'themes', 'downloads', 'settings']}
+        onOrderChange={(order) => {
+          setSettings((previous) => (previous ? { ...previous, sidebarOrder: order } : previous))
+          void window.api.settings.setSidebarOrder(order)
+        }}
       />
 
       <main className="content">

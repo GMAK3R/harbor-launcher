@@ -110,6 +110,9 @@ export default function SitesTab({
   const foldersRef = useRef(folders)
   foldersRef.current = folders
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
+  const [dragTabId, setDragTabId] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null)
+  const dragEndedAt = useRef(0)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
   const pendingUrlRef = useRef<string | null>(null)
@@ -326,6 +329,22 @@ export default function SitesTab({
     } catch {
       return null
     }
+  }
+
+  // Drag a tab onto another to change the order; the main process stores the
+  // new order and saves it for the next launch.
+  const moveTab = (dragId: string, targetId: string, after: boolean): void => {
+    const state = browserState
+    if (!state || dragId === targetId) return
+    const ids = state.tabs.map((tab) => tab.id)
+    const from = ids.indexOf(dragId)
+    if (from === -1) return
+    ids.splice(from, 1)
+    let to = ids.indexOf(targetId)
+    if (to === -1) to = ids.length
+    else if (after) to += 1
+    ids.splice(to, 0, dragId)
+    void window.api.browser.reorderTabs(ids)
   }
 
   // Re-opens the tab strip without touching the tabs themselves.
@@ -737,13 +756,58 @@ export default function SitesTab({
                 const isActive = tab.id === browserState.activeTabId
                 const label = tab.title || site?.name || tab.url || 'Tab'
                 return (
-                  <div key={tab.id} className={`browser-tab ${isActive ? 'active' : ''}`}>
+                  <div
+                    key={tab.id}
+                    className={`browser-tab ${isActive ? 'active' : ''} ${
+                      dragTabId === tab.id ? 'dragging' : ''
+                    } ${
+                      dropTarget?.id === tab.id
+                        ? dropTarget.after
+                          ? 'drop-after'
+                          : 'drop-before'
+                        : ''
+                    }`}
+                    draggable
+                    onDragStart={(event) => {
+                      setDragTabId(tab.id)
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', tab.id)
+                    }}
+                    onDragOver={(event) => {
+                      if (!dragTabId || dragTabId === tab.id) return
+                      event.preventDefault()
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      const after = event.clientX > rect.left + rect.width / 2
+                      setDropTarget({ id: tab.id, after })
+                    }}
+                    onDragLeave={() => {
+                      setDropTarget((current) => (current?.id === tab.id ? null : current))
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault()
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      const after = event.clientX > rect.left + rect.width / 2
+                      if (dragTabId) moveTab(dragTabId, tab.id, after)
+                      dragEndedAt.current = Date.now()
+                      setDragTabId(null)
+                      setDropTarget(null)
+                    }}
+                    onDragEnd={() => {
+                      dragEndedAt.current = Date.now()
+                      setDragTabId(null)
+                      setDropTarget(null)
+                    }}
+                  >
                     <button
                       type="button"
                       role="tab"
                       aria-selected={isActive}
                       className="browser-tab-main"
-                      onClick={() => void window.api.browser.activateTab(tab.id)}
+                      onClick={() => {
+                        // A drag should not also activate the tab it ended on.
+                        if (Date.now() - dragEndedAt.current < 250) return
+                        void window.api.browser.activateTab(tab.id)
+                      }}
                       title={label}
                     >
                       {site?.icon ? (

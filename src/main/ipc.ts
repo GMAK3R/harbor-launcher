@@ -80,6 +80,7 @@ import {
   openSite,
   activateTab,
   closeTab,
+  reorderTabs,
   closeBrowser,
   setBrowserBounds,
   setBrowserVisible,
@@ -158,6 +159,17 @@ export function registerIpcHandlers(): void {
     const settings = getSettings()
     const next = Math.max(72, Math.min(360, Math.round(Number(width) || settings.sidebarWidth)))
     saveSettings({ ...settings, sidebarWidth: next })
+  })
+  ipcMain.handle('settings:setSidebarOrder', (_event, order: string[]) => {
+    const settings = getSettings()
+    const known = ['sites', 'library', 'themes', 'downloads', 'settings']
+    const cleaned = Array.isArray(order)
+      ? [...new Set(order.filter((id) => known.includes(id)))]
+      : []
+    for (const id of known) {
+      if (!cleaned.includes(id)) cleaned.push(id)
+    }
+    saveSettings({ ...settings, sidebarOrder: cleaned })
   })
   ipcMain.handle('settings:setLibraryCardSize', (_event, size: number) => {
     const settings = getSettings()
@@ -270,6 +282,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('browser:close', () => closeBrowser())
   ipcMain.handle('browser:activateTab', (_event, id: string) => activateTab(id))
   ipcMain.handle('browser:closeTab', (_event, id: string) => closeTab(id))
+  ipcMain.handle('browser:reorderTabs', (_event, ids: string[]) => reorderTabs(ids))
   ipcMain.on('browser:setBounds', (_event, rect: Rect) => setBrowserBounds(rect))
   ipcMain.on('browser:setVisible', (_event, value: boolean) => setBrowserVisible(value))
   ipcMain.on('browser:back', () => browserBack())

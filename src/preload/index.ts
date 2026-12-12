@@ -62,6 +62,7 @@ const api: HarborApi = {
     get: () => ipcRenderer.invoke('settings:get'),
     save: (settings: Settings) => ipcRenderer.invoke('settings:save', settings),
     setSidebarWidth: (width: number) => ipcRenderer.invoke('settings:setSidebarWidth', width),
+    setSidebarOrder: (order: string[]) => ipcRenderer.invoke('settings:setSidebarOrder', order),
     setLibraryCardSize: (size: number) =>
       ipcRenderer.invoke('settings:setLibraryCardSize', size),
     setLibraryView: (view: { filter: LibraryFilter; query: string }) =>
@@ -139,6 +140,7 @@ const api: HarborApi = {
     close: () => ipcRenderer.invoke('browser:close'),
     activateTab: (id: string) => ipcRenderer.invoke('browser:activateTab', id),
     closeTab: (id: string) => ipcRenderer.invoke('browser:closeTab', id),
+    reorderTabs: (ids: string[]) => ipcRenderer.invoke('browser:reorderTabs', ids),
     // DOMRect loses its values in structured clone — always send a plain rectangle.
     setBounds: (rect: Rect) =>
       ipcRenderer.send('browser:setBounds', {
