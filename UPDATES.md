@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.40.2 — 2026-12-12
+
+- Closing the last site tab now returns you to the normal Sites grid instead of leaving an empty browser shell behind. The saved tab session is cleared at the same time, so the next launch starts on the grid.
+
 ## v0.40.1 — 2026-12-12
 
 - Clicking a site that is already open no longer reloads it. The tab is simply brought to the front, so a video keeps playing and the page stays where you left it instead of jumping back to the site's home page. Opening a site with no tab still creates one as before.
