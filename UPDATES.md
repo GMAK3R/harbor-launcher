@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.37.0 — 2026-12-12
+
+- YouTube ads are now removed the way Brave removes them: instead of blocking requests and breaking the player, Harbor installs a guard before the page loads that scrubs YouTube's player responses (youtubei/v1/player, get_watch and the inline ytInitialPlayerResponse) of adPlacements, playerAds, adSlots and adBreakHeartbeatParams. No ad is ever scheduled, so videos start clean with no muted pre-roll and no black frames; CSS hides the remaining ad slots, and a muted fast-forward fallback stays for anything that slips through. Verified on the packaged build: the player response has no ad keys and ad-showing never turns on.
+
 ## v0.36.5 — 2026-12-12
 
 - Fixed the black rectangle that covered YouTube videos. Dark Reader was recoloring YouTube's player layers, and its dark-scheme background ended up on top of the video, leaving only thin slivers of the picture visible at the top and bottom. Sites that ship their own dark theme and player (YouTube, Twitch, Netflix, Prime Video, Disney+, Max, Hulu) are no longer recolored; everything else still follows the Dark Reader toggle.
