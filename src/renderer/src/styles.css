@@ -800,17 +800,47 @@ input:focus-visible {
   background: var(--bg-panel);
 }
 
+.browser-tabs-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 10px 0;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+}
+
 .browser-tabs {
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 6px 10px 0;
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--border);
   scrollbar-width: thin;
+}
+
+.browser-tabs-home {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  padding: 4px 9px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.browser-tabs-home:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
 }
 
 .browser-tab {

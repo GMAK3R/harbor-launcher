@@ -16,6 +16,7 @@ import {
   FolderMinus,
   FolderOpen,
   Globe2,
+  LayoutGrid,
   Link2,
   Loader2,
   Pencil,
@@ -91,6 +92,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const foldersRef = useRef(folders)
   foldersRef.current = folders
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
+  const [browserHidden, setBrowserHidden] = useState(false)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
   const pendingUrlRef = useRef<string | null>(null)
@@ -119,9 +121,10 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   // Switching tabs changes which saved site is on screen; keep the app's
   // selection in step so the chrome (icon, name, FDM routing) follows it.
   useEffect(() => {
+    if (browserHidden) return
     const siteId = browserState?.siteId ?? null
     if (siteId && siteId !== activeSiteId) onActiveSiteChange(siteId)
-  }, [browserState?.siteId, activeSiteId, onActiveSiteChange])
+  }, [browserState?.siteId, activeSiteId, onActiveSiteChange, browserHidden])
 
   useEffect(() => {
     window.api.browser.getState().then(setBrowserState)
@@ -153,7 +156,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   }, [folderDialog, folders])
 
   useLayoutEffect(() => {
-    if (!activeSite) return
+    if (!activeSite || browserHidden) return
     const viewport = viewportRef.current
     if (!viewport) return
     const rect = viewport.getBoundingClientRect()
@@ -260,8 +263,17 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const openRequestedSite = (site: Site): void => {
     // A drag that ends over the tile must not also open it.
     if (suppressClick.current) return
+    setBrowserHidden(false)
     pendingUrlRef.current = site.url
     onActiveSiteChange(site.id)
+  }
+
+  // Leaves the browser for the site grid without closing any tabs, so the next
+  // tile opens a new tab alongside the ones already running.
+  const showSiteGrid = (): void => {
+    setBrowserHidden(true)
+    onActiveSiteChange(null)
+    window.api.browser.setVisible(false)
   }
 
   const openSiteFromFolder = (site: Site): void => {
@@ -644,9 +656,10 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         </header>
       )}
 
-      {activeSite ? (
+      {activeSite && !browserHidden ? (
         <div className="browser-shell">
           {browserState && browserState.tabs.length > 0 && (
+            <div className="browser-tabs-row">
             <div className="browser-tabs" role="tablist" aria-label="Open sites">
               {browserState.tabs.map((tab) => {
                 const site = sites.find((entry) => entry.id === tab.siteId) ?? null
@@ -681,6 +694,16 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
                   </div>
                 )
               })}
+            </div>
+            <button
+              type="button"
+              className="browser-tabs-home"
+              onClick={showSiteGrid}
+              title="Back to sites — open another site in a new tab"
+            >
+              <LayoutGrid size={13} />
+              Sites
+            </button>
             </div>
           )}
 
