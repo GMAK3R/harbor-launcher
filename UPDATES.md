@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.41.0 — 2026-12-12
+
+- The sidebar destinations (Sites, Library, Themes, Downloads, Settings) can be dragged up or down to change their order, with an accent line showing the drop position; the order is saved in settings and restored on launch. Site tabs in the browser strip can be dragged left or right the same way, and that order is saved with the tab session.
+
 ## v0.40.3 — 2026-12-12
 
 - Leaving the Sites tab and coming back now returns you to the page you were on, not the site grid. The browser's open/closed state lives with the app instead of the Sites view, so a video you were watching is still there on its tab when you switch back from Library or Settings; if you had gone back to the grid, that is what you come back to. Closing the last tab still drops you to the grid.
