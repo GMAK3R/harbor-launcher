@@ -5,6 +5,7 @@ import { join, normalize } from 'path'
 import { net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
 import { fillMissingBoxArtQuiet } from './launchbox'
+import { fetchXboxProduct, scanXbox } from './xbox'
 import {
   dataDir,
   getSettings,
@@ -712,6 +713,8 @@ interface ScannedGame {
   storeLabel: string
   namespaceId?: string
   itemId?: string
+  /** Xbox app launch id (`<package family name>!<application id>`). */
+  launchTarget?: string
   installed?: boolean
   imageUrl?: string
   coverPath?: string
@@ -792,6 +795,29 @@ async function coverFor(
     return { coverFile: await downloadSteamCover(game.storeId) }
   }
 
+  if (game.source === 'xbox') {
+    // The Store's poster is real box art; the package logo is a square fallback.
+    if (game.storeId && Date.now() <= budget.deadline) {
+      const product = await fetchXboxProduct(game.storeId)
+      if (product?.posterUrl) {
+        const buffer = await fetchBuffer(product.posterUrl)
+        if (buffer) {
+          const coverFile = saveCoverFromBuffer(buffer)
+          if (coverFile) return { coverFile, storeUrl: game.storeUrl }
+        }
+      }
+    }
+    if (game.coverPath && existsSync(game.coverPath)) {
+      try {
+        const coverFile = saveCoverFromBuffer(readFileSync(game.coverPath))
+        if (coverFile) return { coverFile, storeUrl: game.storeUrl }
+      } catch {
+        // Unreadable local logo: LaunchBox can still fill the cover by name.
+      }
+    }
+    return { storeUrl: game.storeUrl }
+  }
+
   if (game.coverUrl) {
     const buffer = await fetchBuffer(game.coverUrl)
     if (buffer) {
@@ -827,8 +853,22 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   const steam = await scanSteam()
   if (steam.error) errors.push(steam.error)
   const epic = await scanEpic()
+  const xbox = await scanXbox()
+  if (xbox.error) errors.push(xbox.error)
 
-  const installedGames = [...steam.apps, ...epic.installed]
+  const xboxGames: ScannedGame[] = xbox.apps.map((app) => ({
+    source: 'xbox' as const,
+    storeId: app.storeId ?? app.identityName,
+    name: app.name,
+    installPath: app.installPath,
+    storeLabel: 'Xbox',
+    storeUrl: app.storeId ? `https://apps.microsoft.com/detail/${app.storeId}` : undefined,
+    launchTarget: app.launchTarget,
+    installed: true,
+    coverPath: app.coverPath
+  }))
+
+  const installedGames = [...steam.apps, ...epic.installed, ...xboxGames]
   const installedKeys = new Set(
     installedGames.map((game) => entryKey(game.source, game.storeId))
   )
@@ -896,6 +936,10 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.installPath = scanned.installPath
         dirty = true
       }
+      if (scanned.launchTarget && existing.launchTarget !== scanned.launchTarget) {
+        existing.launchTarget = scanned.launchTarget
+        dirty = true
+      }
       if (existing.installed === false) {
         existing.installed = true
         dirty = true
@@ -936,6 +980,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       storeId: scanned.storeId,
       namespaceId: scanned.namespaceId,
       itemId: scanned.itemId,
+      launchTarget: scanned.launchTarget,
       installPath: scanned.installPath,
       store: scanned.storeLabel,
       storeUrl: scanned.storeUrl ?? art.storeUrl,
@@ -983,6 +1028,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   const result: StoreScanSummary = {
     steam: steam.apps.length,
     epic: epic.installed.length,
+    xbox: xboxGames.length,
     owned: ownedGames.length,
     added,
     updated,

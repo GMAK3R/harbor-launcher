@@ -32,8 +32,10 @@ export interface StoredGame {
   storeUrl?: string
   description?: string
   review?: string
-  source?: 'manual' | 'steam' | 'epic'
+  source?: 'manual' | 'steam' | 'epic' | 'xbox'
   storeId?: string
+  /** Xbox app launch id (`<package family name>!<application id>`). */
+  launchTarget?: string
   namespaceId?: string
   itemId?: string
   installPath?: string
@@ -299,6 +301,7 @@ export function toGame(stored: StoredGame): Game {
     review: stored.review,
     source: stored.source,
     storeId: stored.storeId,
+    launchTarget: stored.launchTarget,
     namespaceId: stored.namespaceId,
     itemId: stored.itemId,
     installPath: stored.installPath,

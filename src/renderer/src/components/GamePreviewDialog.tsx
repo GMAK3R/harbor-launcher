@@ -87,7 +87,13 @@ export default function GamePreviewDialog({
         <div className="preview-info">
           <div className="preview-meta">
             <span className="store-chip">
-              {game.source === 'steam' ? 'Steam' : game.source === 'epic' ? 'Epic' : 'Exe'}
+              {game.source === 'steam'
+                ? 'Steam'
+                : game.source === 'epic'
+                  ? 'Epic'
+                  : game.source === 'xbox'
+                    ? 'Xbox'
+                    : 'Exe'}
             </span>
             {installable && <span className="preview-owned">Owned · not installed</span>}
             {game.review && <span className="preview-review">{game.review}</span>}

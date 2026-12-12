@@ -31,9 +31,9 @@ export interface SiteInput {
   routeDownloadsToFdm?: boolean
 }
 
-export type GameSource = 'manual' | 'steam' | 'epic'
+export type GameSource = 'manual' | 'steam' | 'epic' | 'xbox'
 
-export type LibraryFilter = 'all' | 'steam' | 'epic' | 'exe' | 'hidden'
+export type LibraryFilter = 'all' | 'steam' | 'epic' | 'xbox' | 'exe' | 'hidden'
 
 export interface LaunchBoxInfo {
   ready: boolean
@@ -58,6 +58,8 @@ export interface Game {
   source?: GameSource
   /** Steam app id or Epic AppName, used for protocol launching. */
   storeId?: string
+  /** Xbox app launch id (`<package family name>!<application id>`). */
+  launchTarget?: string
   /** Epic namespace/item ids, used to build the install deep link. */
   namespaceId?: string
   itemId?: string
@@ -80,6 +82,7 @@ export interface GamePreview {
 export interface StoreScanSummary {
   steam: number
   epic: number
+  xbox: number
   /** Owned games that are not installed yet. */
   owned: number
   added: number

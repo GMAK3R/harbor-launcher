@@ -1,4 +1,5 @@
 import { app, dialog, net, shell, type BrowserWindow, type OpenDialogOptions } from 'electron'
+import { spawn } from 'child_process'
 import { randomUUID } from 'crypto'
 import { basename } from 'path'
 import fs from 'fs'
@@ -18,6 +19,7 @@ import { fetchStoreMetadata } from './stores'
 import { resolveEpicArtUrl } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
+import { fetchXboxProduct } from './xbox'
 import type { Game, GamePreview, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
@@ -49,7 +51,30 @@ export async function getGamePreview(id: string): Promise<GamePreview> {
       images: preview.images
     }
   }
+  if (game.source === 'xbox') {
+    const product = game.storeId ? await fetchXboxProduct(game.storeId) : null
+    return {
+      description: product?.description ?? fallback.description,
+      images: product?.images ?? []
+    }
+  }
   return fallback
+}
+
+/** Starts an Xbox app game through its Start-menu style app id. */
+function launchXboxGame(launchTarget: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn('explorer.exe', [`shell:AppsFolder\\${launchTarget}`], {
+      detached: true,
+      windowsHide: true,
+      stdio: 'ignore'
+    })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
 }
 
 async function pickExecutable(win: BrowserWindow | null): Promise<string | null> {
@@ -346,8 +371,8 @@ export async function resolveOwnedArt(): Promise<Game[]> {
 export async function launchGame(id: string): Promise<void> {
   const game = findGame(id)
 
-  // Store entries launch through the client so Steam/Epic handle updates,
-  // cloud saves and DRM exactly as they normally would.
+  // Store entries launch through the client so Steam, Epic, and the Xbox app
+  // handle updates, cloud saves, and licensing exactly as they normally would.
   if (game.source === 'steam' && game.storeId) {
     await shell.openExternal(`steam://rungameid/${game.storeId}`)
     return
@@ -356,6 +381,13 @@ export async function launchGame(id: string): Promise<void> {
     await shell.openExternal(
       `com.epicgames.launcher://apps/${encodeURIComponent(game.storeId)}?action=launch&silent=true`
     )
+    return
+  }
+  if (game.source === 'xbox') {
+    if (!game.launchTarget) {
+      throw new Error('This Xbox game is missing its launch id. Rescan the library.')
+    }
+    await launchXboxGame(game.launchTarget)
     return
   }
 

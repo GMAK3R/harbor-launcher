@@ -42,9 +42,17 @@ const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
   { value: 'all', label: 'All' },
   { value: 'steam', label: 'Steam' },
   { value: 'epic', label: 'Epic' },
+  { value: 'xbox', label: 'Xbox' },
   { value: 'exe', label: 'Exe' },
   { value: 'hidden', label: 'Hidden' }
 ]
+
+function storeLabel(game: Game): string {
+  if (game.source === 'steam') return 'Steam'
+  if (game.source === 'epic') return 'Epic'
+  if (game.source === 'xbox') return 'Xbox'
+  return 'Exe'
+}
 
 export default function LibraryTab({
   notify,
@@ -239,10 +247,14 @@ export default function LibraryTab({
     try {
       const summary = await window.api.games.scanStores()
       setGames(summary.games)
-      const found = summary.steam + summary.epic
-      const stores = [summary.steam > 0 ? 'Steam' : null, summary.epic > 0 ? 'Epic' : null]
+      const found = summary.steam + summary.epic + summary.xbox
+      const stores = [
+        summary.steam > 0 ? 'Steam' : null,
+        summary.epic > 0 ? 'Epic' : null,
+        summary.xbox > 0 ? 'Xbox' : null
+      ]
         .filter(Boolean)
-        .join(' and ')
+        .join(', ')
       if (summary.added > 0) {
         const ownedNote = summary.owned > 0 ? `, ${summary.owned} owned ready to install` : ''
         notify(
@@ -251,7 +263,7 @@ export default function LibraryTab({
       } else if (summary.errors.length > 0) {
         notify(summary.errors[0])
       } else if (found === 0 && summary.owned === 0) {
-        notify('No Steam or Epic games were found on this PC.')
+        notify('No Steam, Epic, or Xbox games were found on this PC.')
       } else {
         notify(`All ${found} installed store games are already in your library.`)
       }
@@ -429,9 +441,7 @@ export default function LibraryTab({
               : game.description ?? game.name
         }
       >
-        <span className="game-source">
-          {game.source === 'steam' ? 'Steam' : game.source === 'epic' ? 'Epic' : 'Exe'}
-        </span>
+        <span className="game-source">{storeLabel(game)}</span>
         {cover && !artFailed ? (
           <img
             key={cover}
@@ -487,7 +497,7 @@ export default function LibraryTab({
             ) : (
               <RefreshCw size={16} />
             )}
-            {scanning ? 'Scanning…' : 'Scan Steam & Epic'}
+            {scanning ? 'Scanning…' : 'Scan stores'}
           </button>
           <button className="btn btn-ghost" onClick={() => setStoreDialogOpen(true)}>
             <Globe2 size={16} /> Add store link
@@ -505,8 +515,8 @@ export default function LibraryTab({
           </div>
           <h2>Your library is empty</h2>
           <p>
-            Scan your installed Steam and Epic libraries, add a game executable, or paste a store
-            link to pull in official box art, release details, and review scores.
+            Scan your installed Steam, Epic, and Xbox libraries, add a game executable, or paste a
+            store link to pull in official box art, release details, and review scores.
           </p>
           <div className="empty-actions">
             <button className="btn btn-primary" onClick={scanStores} disabled={scanning}>
@@ -515,7 +525,7 @@ export default function LibraryTab({
               ) : (
                 <RefreshCw size={16} />
               )}
-              Scan Steam & Epic
+              Scan Steam, Epic & Xbox
             </button>
             <button className="btn btn-ghost" onClick={addGame}>
               <Plus size={16} /> Add game

@@ -56,13 +56,17 @@ app.whenReady().then(async () => {
   void primeDiscordTheme()
   setupDownloadRouting()
 
-  // Import new Steam/Epic games after the window is up, so startup stays quick.
+  // Import new store games after the window is up, so startup stays quick.
   setTimeout(() => {
     void autoScanGameStores().then((summary) => {
       if (!summary || summary.added === 0) return
-      const stores = [summary.steam > 0 ? 'Steam' : null, summary.epic > 0 ? 'Epic' : null]
+      const stores = [
+        summary.steam > 0 ? 'Steam' : null,
+        summary.epic > 0 ? 'Epic' : null,
+        summary.xbox > 0 ? 'Xbox' : null
+      ]
         .filter(Boolean)
-        .join(' and ')
+        .join(', ')
       for (const win of BrowserWindow.getAllWindows()) {
         win.webContents.send(
           'app:notify',

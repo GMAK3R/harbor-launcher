@@ -239,8 +239,8 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
         <div className="card">
           <h2>Game library</h2>
           <p className="card-sub">
-            Harbor imports installed Steam and Epic games and launches them through their
-            launchers, so updates and cloud saves keep working.
+            Harbor imports installed Steam, Epic, and Xbox app games and launches them through
+            their launchers, so updates and cloud saves keep working.
           </p>
           <label className="checkbox-row theme-check">
             <input
@@ -251,7 +251,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               }
             />
             <span>
-              Scan Steam and Epic libraries on launch
+              Scan Steam, Epic, and Xbox libraries on launch
               <span className="hint">
                 Newly installed games are added automatically. You can also scan from the Library
                 tab at any time.
