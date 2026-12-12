@@ -91,11 +91,6 @@ const YOUTUBE_AD_SCRIPT = `(() => {
   if (window.__harborAdSkipper) return
   window.__harborAdSkipper = true
   let mutedByHarbor = false
-  const skipSelectors = [
-    '.ytp-skip-ad-button',
-    '.ytp-ad-skip-button-modern',
-    '.ytp-ad-skip-button'
-  ]
   const tick = () => {
     const player = document.querySelector('.html5-video-player')
     const video = document.querySelector('video')
@@ -115,23 +110,10 @@ const YOUTUBE_AD_SCRIPT = `(() => {
       video.muted = true
       mutedByHarbor = true
     }
-    // Rush the ad through: muted, 16x, and any skip button clicked.
+    // Muted 16x playback clears a 15s spot in about a second. No clicks: the
+    // ad overlay/skip elements can be links, and following one navigated the
+    // page away from the video.
     if (video.playbackRate < 16) video.playbackRate = 16
-    for (const selector of skipSelectors) {
-      const button = document.querySelector(selector)
-      if (button) {
-        button.click()
-        break
-      }
-    }
-    // Unskippable ad: jump to its final frame so the video can start.
-    if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.3) {
-      try {
-        video.currentTime = video.duration
-      } catch {
-        // The ad media is not seekable yet; the next tick retries.
-      }
-    }
   }
   setInterval(tick, 500)
   tick()
@@ -141,6 +123,21 @@ function isYouTubeUrl(value: string): boolean {
   try {
     const host = new URL(value).hostname.toLowerCase()
     return host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * YouTube is excluded from network filtering entirely: its player treats a
+ * blocked ad creative as a playback failure and bounces the page away, so ads
+ * there are handled in-page instead (see YOUTUBE_AD_SCRIPT).
+ */
+export function isYouTubeView(webContentsId: number): boolean {
+  if (!session) return false
+  try {
+    if (session.view.webContents.id !== webContentsId) return false
+    return isYouTubeUrl(session.view.webContents.getURL())
   } catch {
     return false
   }
@@ -241,10 +238,11 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
     }
   })
 
+  // Popups are dropped instead of being loaded into the current view. YouTube
+  // (and plenty of other sites) call window.open in the background — hijacking
+  // the view for those navigated the video page away to the home page.
   wc.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) {
-      void wc.loadURL(url)
-    } else if (url.startsWith('magnet:')) {
+    if (url.startsWith('magnet:')) {
       interceptMagnet(win, url)
     } else if (/^mailto:/i.test(url)) {
       void shell.openExternal(url)

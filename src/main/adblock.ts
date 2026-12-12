@@ -4,6 +4,7 @@ import { Request as AdblockRequest, type RequestType } from '@ghostery/adblocker
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { getSettings } from './store'
+import { isYouTubeView } from './browser'
 
 let blocker: ElectronBlocker | null = null
 let enabled = true
@@ -59,8 +60,14 @@ function installFiltering(ses: Session): void {
       callback({})
       return
     }
-    // Never block a top-level document, and leave video delivery untouched.
-    if (details.resourceType === 'mainFrame' || isMediaHost(details.url)) {
+    // Never block a top-level document, leave video delivery untouched, and
+    // skip the YouTube view completely (its player treats a blocked ad as a
+    // playback failure; ads there are handled inside the page).
+    if (
+      details.resourceType === 'mainFrame' ||
+      isMediaHost(details.url) ||
+      (typeof details.webContentsId === 'number' && isYouTubeView(details.webContentsId))
+    ) {
       callback({})
       return
     }
