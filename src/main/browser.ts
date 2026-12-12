@@ -81,6 +81,8 @@ const YOUTUBE_AD_GUARD = `(() => {
   const AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams']
   const PLAYER_ENDPOINT = /\\/youtubei\\/v1\\/(player|get_watch)/
   const MAX_DEPTH = 4
+  const stats = { hits: 0, urls: [] }
+  Object.defineProperty(window, '__harborYtStats', { value: stats })
 
   function scrub(node, depth) {
     if (!node || typeof node !== 'object' || depth > MAX_DEPTH) return node
@@ -105,6 +107,13 @@ const YOUTUBE_AD_GUARD = `(() => {
     }
   }
 
+  function note(url) {
+    try {
+      stats.hits += 1
+      if (stats.urls.length < 10) stats.urls.push(String(url).slice(0, 120))
+    } catch (error) {}
+  }
+
   const nativeFetch = window.fetch
   if (typeof nativeFetch === 'function') {
     window.fetch = async function (input, init) {
@@ -114,6 +123,7 @@ const YOUTUBE_AD_GUARD = `(() => {
         if (PLAYER_ENDPOINT.test(url)) {
           const original = await response.clone().text()
           const body = scrubText(original)
+          note(url)
           if (body !== original) {
             const headers = new Headers(response.headers)
             headers.delete('content-length')
@@ -136,7 +146,30 @@ const YOUTUBE_AD_GUARD = `(() => {
   if (XHR && XHR.prototype) {
     const nativeOpen = XHR.prototype.open
     const nativeSend = XHR.prototype.send
-    const responseTextGetter = Object.getOwnPropertyDescriptor(XHR.prototype, 'responseText')?.get
+
+    // responseText throws for json/blob/arraybuffer XHRs, so each shape is read
+    // the way the page itself would read it.
+    function scrubXhr(xhr) {
+      const type = xhr.responseType
+      if (!type || type === 'text') {
+        const original = String(xhr.responseText)
+        const body = scrubText(original)
+        if (body !== original) {
+          Object.defineProperty(xhr, 'responseText', { configurable: true, get: () => body })
+          Object.defineProperty(xhr, 'response', { configurable: true, get: () => body })
+        }
+        return
+      }
+      if (type === 'json') {
+        const original = JSON.stringify(xhr.response)
+        const body = scrubText(original)
+        if (body !== original) {
+          const parsed = JSON.parse(body)
+          Object.defineProperty(xhr, 'response', { configurable: true, get: () => parsed })
+        }
+      }
+    }
+
     XHR.prototype.open = function (method, url) {
       try {
         this.__harborUrl = String(url)
@@ -148,20 +181,9 @@ const YOUTUBE_AD_GUARD = `(() => {
       if (url && PLAYER_ENDPOINT.test(url)) {
         this.addEventListener('readystatechange', () => {
           if (this.readyState !== 4) return
+          note(url)
           try {
-            const original = responseTextGetter ? responseTextGetter.call(this) : this.responseText
-            const body = scrubText(String(original))
-            if (body !== original) {
-              Object.defineProperty(this, 'responseText', { configurable: true, get: () => body })
-              if (!this.responseType || this.responseType === 'text') {
-                Object.defineProperty(this, 'response', { configurable: true, get: () => body })
-              } else if (this.responseType === 'json') {
-                Object.defineProperty(this, 'response', {
-                  configurable: true,
-                  get: () => JSON.parse(body)
-                })
-              }
-            }
+            scrubXhr(this)
           } catch (error) {
             // Keep the untouched body.
           }
@@ -231,9 +253,18 @@ const YOUTUBE_AD_SCRIPT = `(() => {
       video.muted = true
       mutedByHarbor = true
     }
-    // Muted 16x playback clears a 15s spot in about a second. No clicks: the
-    // ad overlay/skip elements can be links, and following one navigated the
+    // Press YouTube's own skip control when it renders. Anchors are skipped on
+    // purpose: an ad click-through link inside the overlay used to navigate the
     // page away from the video.
+    const skip = document.querySelector(
+      '.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button'
+    )
+    if (skip && !skip.closest('a')) {
+      try {
+        skip.click()
+      } catch (error) {}
+    }
+    // Unskippable spot: mute it and rush it at 16x so it clears in a second.
     if (video.playbackRate < 16) video.playbackRate = 16
   }
   setInterval(tick, 500)
