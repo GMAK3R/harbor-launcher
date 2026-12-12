@@ -14,6 +14,9 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<QbSnapshot | null>(null)
   const [version, setVersion] = useState('0.1.0')
   const [activeSiteId, setActiveSiteId] = useState<string | null>(null)
+  // Kept here so leaving the Sites tab and coming back returns to the page you
+  // were on instead of resetting to the grid.
+  const [sitesBrowserOpen, setSitesBrowserOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeState | null>(null)
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null)
 
@@ -165,6 +168,8 @@ export default function App() {
             settings={settings}
             activeSiteId={activeSiteId}
             onActiveSiteChange={setActiveSiteId}
+            browserOpen={sitesBrowserOpen}
+            onBrowserOpenChange={setSitesBrowserOpen}
             notify={notify}
           />
         )}

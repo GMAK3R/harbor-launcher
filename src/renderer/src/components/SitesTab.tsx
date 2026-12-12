@@ -43,6 +43,9 @@ interface Props {
   settings: Settings | null
   activeSiteId: string | null
   onActiveSiteChange: (id: string | null) => void
+  /** Whether the embedded browser (or the site grid) was last on screen. */
+  browserOpen: boolean
+  onBrowserOpenChange: (open: boolean) => void
   notify: (message: string) => void
 }
 
@@ -75,7 +78,15 @@ function flattenSlots(list: Slot[]): Site[] {
   return list.flatMap((slot) => (slot.kind === 'site' ? [slot.site] : slot.members))
 }
 
-export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, notify }: Props) {
+export default function SitesTab({
+  settings,
+  activeSiteId,
+  onActiveSiteChange,
+  browserOpen,
+  onBrowserOpenChange,
+  notify
+}: Props) {
+  const setBrowserOpen = onBrowserOpenChange
   const [sites, setSites] = useState<Site[]>([])
   const [folders, setFolders] = useState<SiteFolder[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -99,7 +110,6 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const foldersRef = useRef(folders)
   foldersRef.current = folders
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
-  const [browserOpen, setBrowserOpen] = useState(false)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
   const pendingUrlRef = useRef<string | null>(null)
@@ -133,17 +143,23 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     if (siteId && siteId !== activeSiteId) onActiveSiteChange(siteId)
   }, [browserState?.siteId, activeSiteId, onActiveSiteChange, browserOpen])
 
+  const [browserChecked, setBrowserChecked] = useState(false)
+
   useEffect(() => {
-    window.api.browser.getState().then(setBrowserState)
+    window.api.browser.getState().then((state) => {
+      setBrowserState(state)
+      setBrowserChecked(true)
+    })
   }, [])
 
   // Closing the last tab drops the browser entirely - go back to the site grid
-  // instead of leaving an empty shell behind.
+  // instead of leaving an empty shell behind. Only judged once the live state
+  // has arrived, so coming back to the tab is not mistaken for "no tabs".
   useEffect(() => {
-    if (browserState !== null) return
+    if (!browserChecked || browserState !== null) return
     setBrowserOpen(false)
     onActiveSiteChange(null)
-  }, [browserState, onActiveSiteChange])
+  }, [browserChecked, browserState, onActiveSiteChange])
 
   useEffect(() => {
     return () => window.api.browser.setVisible(false)
