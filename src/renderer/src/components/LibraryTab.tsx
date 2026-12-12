@@ -15,6 +15,7 @@ import {
   FolderOpen,
   Gamepad2,
   Globe2,
+  Image as ImageIcon,
   LayoutGrid,
   Loader2,
   Pencil,
@@ -455,6 +456,20 @@ export default function LibraryTab({
     notify(`Added ${game.name}${game.store ? ` from ${game.store}` : ''}.`)
   }
 
+  const refitArt = async (game: Game): Promise<void> => {
+    try {
+      const result = await window.api.games.repairCoverArt(game.id)
+      setGames(result.games)
+      notify(
+        result.repaired > 0
+          ? `Rebuilt box art for ${game.name}.`
+          : `Box art for ${game.name} is already up to date.`
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
   const canPlay = (game: Game): boolean => Boolean(game.exePath || game.storeId)
 
   const buildMenuItems = (game: Game): ContextMenuItem[] => {
@@ -489,6 +504,11 @@ export default function LibraryTab({
         label: 'Edit game…',
         icon: <Pencil size={15} />,
         onClick: () => setEditTarget(game)
+      })
+      items.push({
+        label: 'Refit box art',
+        icon: <ImageIcon size={15} />,
+        onClick: () => void refitArt(game)
       })
     }
     items.push({ separator: true })

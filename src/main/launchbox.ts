@@ -5,7 +5,17 @@ import { StringDecoder } from 'string_decoder'
 import { net } from 'electron'
 import yauzl from 'yauzl'
 import type { Game, LaunchBoxInfo } from '../shared/types'
-import { dataDir, isWideCover, readGames, removeIcon, saveCoverFromBuffer, toGame, writeGames } from './store'
+import {
+  COVER_VERSION,
+  dataDir,
+  isWideArt,
+  isWideCover,
+  readGames,
+  removeIcon,
+  saveCoverFromBuffer,
+  toGame,
+  writeGames
+} from './store'
 
 /**
  * Missing box art fallback, using the same database LaunchBox ships with.
@@ -376,8 +386,9 @@ export async function fillMissingBoxArt(): Promise<{ filled: number; games: Game
   let filled = 0
   for (const game of games) {
     if (game.installed === false) continue
-    // Wide art (Steam headers) counts as missing: LaunchBox has real box art.
-    const wide = game.coverFile ? isWideCover(game.coverFile) : false
+    // Landscape art (Steam headers) counts as missing: LaunchBox has real box art.
+    const wide =
+      game.coverWide === true || (game.coverFile ? isWideCover(game.coverFile) : false)
     if (game.coverFile && !wide) continue
     const file = index.games[normalizeTitle(game.name)]
     if (!file) continue
@@ -387,6 +398,8 @@ export async function fillMissingBoxArt(): Promise<{ filled: number; games: Game
     if (!saved) continue
     if (game.coverFile) removeIcon(game.coverFile)
     game.coverFile = saved
+    game.coverVersion = COVER_VERSION
+    game.coverWide = isWideArt(buffer) || undefined
     filled += 1
   }
 

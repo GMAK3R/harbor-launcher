@@ -8,12 +8,15 @@ import { fillMissingBoxArtQuiet } from './launchbox'
 import { fetchXboxProduct, scanXbox, scanXboxOwned } from './xbox'
 import { scanOtherLaunchers } from './launchers'
 import {
+  COVER_VERSION,
   dataDir,
   getSettings,
+  isCurrentCover,
+  isWideArt,
   isWideCover,
   readGames,
+  recomposeCover,
   removeIcon,
-  repadCover,
   saveCoverFromBuffer,
   saveIconFromBuffer,
   saveSettings,
@@ -182,17 +185,24 @@ function steamCoverUrl(appId: string): string {
   return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`
 }
 
-async function downloadSteamCover(appId: string): Promise<string | undefined> {
-  const urls = [
+/** Official Steam art in order of preference: portrait capsule, then header. */
+export function steamCapsuleUrls(appId: string): string[] {
+  return [
     steamCoverUrl(appId),
     `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/library_600x900.jpg`,
     `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
   ]
-  for (const url of urls) {
+}
+
+async function downloadSteamCover(
+  appId: string
+): Promise<{ coverFile: string; wide: boolean } | undefined> {
+  for (const url of steamCapsuleUrls(appId)) {
     const buffer = await fetchBuffer(url)
     if (!buffer) continue
+    const wide = isWideArt(buffer)
     const saved = saveCoverFromBuffer(buffer)
-    if (saved) return saved
+    if (saved) return { coverFile: saved, wide }
   }
   return undefined
 }
@@ -794,12 +804,24 @@ interface ArtBudget {
   deadline: number
 }
 
-async function coverFor(
-  game: ScannedGame,
-  budget: ArtBudget
-): Promise<{ coverFile?: string; storeUrl?: string }> {
+interface CoverArt {
+  coverFile?: string
+  storeUrl?: string
+  /** The art was landscape, so a portrait cover may still be found elsewhere. */
+  wide?: boolean
+}
+
+/** Saves a composed cover and reports whether the source art was landscape. */
+function saveArt(buffer: Buffer): { coverFile: string; wide: boolean } | undefined {
+  const wide = isWideArt(buffer)
+  const coverFile = saveCoverFromBuffer(buffer)
+  return coverFile ? { coverFile, wide } : undefined
+}
+
+async function coverFor(game: ScannedGame, budget: ArtBudget): Promise<CoverArt> {
   if (game.source === 'steam') {
-    return { coverFile: await downloadSteamCover(game.storeId) }
+    const saved = await downloadSteamCover(game.storeId)
+    return saved ? { ...saved, storeUrl: game.storeUrl } : { storeUrl: game.storeUrl }
   }
 
   if (game.source === 'xbox') {
@@ -809,15 +831,15 @@ async function coverFor(
       if (product?.posterUrl) {
         const buffer = await fetchBuffer(product.posterUrl)
         if (buffer) {
-          const coverFile = saveCoverFromBuffer(buffer)
-          if (coverFile) return { coverFile, storeUrl: game.storeUrl }
+          const saved = saveArt(buffer)
+          if (saved) return { ...saved, storeUrl: game.storeUrl }
         }
       }
     }
     if (game.coverPath && existsSync(game.coverPath)) {
       try {
-        const coverFile = saveCoverFromBuffer(readFileSync(game.coverPath))
-        if (coverFile) return { coverFile, storeUrl: game.storeUrl }
+        const saved = saveArt(readFileSync(game.coverPath))
+        if (saved) return { ...saved, storeUrl: game.storeUrl }
       } catch {
         // Unreadable local logo: LaunchBox can still fill the cover by name.
       }
@@ -828,14 +850,14 @@ async function coverFor(
   if (game.coverUrl) {
     const buffer = await fetchBuffer(game.coverUrl)
     if (buffer) {
-      const coverFile = saveCoverFromBuffer(buffer)
-      if (coverFile) return { coverFile, storeUrl: game.storeUrl }
+      const saved = saveArt(buffer)
+      if (saved) return { ...saved, storeUrl: game.storeUrl }
     }
   }
   if (game.coverPath && existsSync(game.coverPath)) {
     try {
-      const coverFile = saveCoverFromBuffer(readFileSync(game.coverPath))
-      if (coverFile) return { coverFile, storeUrl: game.storeUrl }
+      const saved = saveArt(readFileSync(game.coverPath))
+      if (saved) return { ...saved, storeUrl: game.storeUrl }
     } catch {
       // Unreadable local artwork: try the store catalog below.
     }
@@ -843,9 +865,10 @@ async function coverFor(
 
   if (Date.now() > budget.deadline) return { storeUrl: game.storeUrl }
   const art = await fetchEpicStoreArt(game.name)
-  const coverFile = art?.buffer ? saveCoverFromBuffer(art.buffer) : undefined
+  const saved = art?.buffer ? saveArt(art.buffer) : undefined
   return {
-    coverFile,
+    coverFile: saved?.coverFile,
+    wide: saved?.wide,
     storeUrl: art?.slug ? `https://store.epicgames.com/en-US/p/${art.slug}` : game.storeUrl
   }
 }
@@ -865,6 +888,43 @@ async function extractLauncherIcon(scanned: ScannedGame): Promise<string | undef
   } catch {
     return undefined
   }
+}
+
+/** Reads launcher art from disk or the web, whichever `artSource` points at. */
+async function readArtSource(source: string): Promise<Buffer | null> {
+  if (/^https?:/i.test(source)) return fetchBuffer(source)
+  try {
+    return existsSync(source) ? readFileSync(source) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * One-time rebuild for covers composed by an older pipeline. Launcher entries
+ * are re-composed from the art they were built from (their pack/custom icon or
+ * store art); everything else is only rewritten when its cached file isn't a
+ * clean 2:3 card yet. Never touches the network unless the source is a URL.
+ */
+async function upgradeCovers(games: StoredGame[]): Promise<number> {
+  let rebuilt = 0
+  for (const game of games) {
+    if (game.coverVersion === COVER_VERSION) continue
+    let source = game.artSource ? await readArtSource(game.artSource) : null
+    let composed: string | undefined
+    if (source) {
+      composed = saveCoverFromBuffer(source)
+    } else if (game.coverFile && !isCurrentCover(game.coverFile)) {
+      composed = recomposeCover(game.coverFile)
+    }
+    if (composed) {
+      removeIcon(game.coverFile)
+      game.coverFile = composed
+      rebuilt += 1
+    }
+    game.coverVersion = COVER_VERSION
+  }
+  return rebuilt
 }
 
 export async function scanGameStores(): Promise<StoreScanSummary> {
@@ -1076,14 +1136,17 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         ) {
           removeIcon(existing.coverFile)
           existing.coverFile = art.coverFile
+          existing.coverWide = art.wide || undefined
           if (launcherArtSource) existing.artSource = launcherArtSource
+          existing.coverVersion = COVER_VERSION
           dirty = true
         } else if (existing.coverFile && isWideCover(existing.coverFile)) {
-          // No official replacement: letterbox the wide art we already have.
-          const padded = repadCover(existing.coverFile)
-          if (padded) {
+          // No official replacement: recompose the wide art we already have.
+          const composed = recomposeCover(existing.coverFile)
+          if (composed) {
             removeIcon(existing.coverFile)
-            existing.coverFile = padded
+            existing.coverFile = composed
+            existing.coverVersion = COVER_VERSION
             dirty = true
           }
         }
@@ -1115,6 +1178,8 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       storeUrl: scanned.storeUrl ?? art.storeUrl,
       description: scanned.description,
       coverFile: art.coverFile,
+      coverVersion: art.coverFile ? COVER_VERSION : undefined,
+      coverWide: art.wide || undefined,
       artSource: scanned.source === 'launcher' ? (scanned.coverPath ?? scanned.coverUrl) : undefined,
       installed: true,
       addedAt: Date.now()
@@ -1161,6 +1226,12 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     existingNames.add(normalizedName(scanned.name))
     added += 1
   }
+
+  // Rebuild covers left behind by an older compositor: launcher art is
+  // re-composed from its own source, other entries only when their cached file
+  // isn't already a clean 2:3 card. No network calls happen here.
+  const rebuilt = await upgradeCovers(games)
+  updated += rebuilt
 
   if (added > 0 || updated > 0) writeGames(games)
 

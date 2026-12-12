@@ -26,6 +26,7 @@ import {
   getGamePreview,
   setGameHidden,
   fallbackGameArt,
+  repairCoverArt,
   resolveOwnedArt,
   openGameStore,
   removeGame,
@@ -140,6 +141,7 @@ export function registerIpcHandlers(): void {
     setGameHidden(id, hidden)
   )
   ipcMain.handle('games:fallbackArt', (_event, id: string) => fallbackGameArt(id))
+  ipcMain.handle('games:repairCoverArt', (_event, id?: string) => repairCoverArt(id))
   ipcMain.handle('games:resolveOwnedArt', () => resolveOwnedArt())
   ipcMain.handle('games:launchboxInfo', () => getLaunchBoxInfo())
   ipcMain.handle('games:buildLaunchbox', () => buildLaunchBoxIndex())

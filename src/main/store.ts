@@ -1,7 +1,8 @@
-import { app, nativeImage, type NativeImage } from 'electron'
+import { app, nativeImage } from 'electron'
 import { randomUUID } from 'crypto'
 import { join } from 'path'
 import fs from 'fs'
+import { composeCover, COVER_VERSION, isCardCover } from './cover-art'
 import type { Game, Settings, Site, ThemeSettings } from '../shared/types'
 
 export interface StoredFolder {
@@ -45,6 +46,10 @@ export interface StoredGame {
   imageUrl?: string
   /** Local path or URL the current cover was generated from (launcher art). */
   artSource?: string
+  /** Cover pipeline version the cached card art was built with. */
+  coverVersion?: number
+  /** The cached cover came from landscape art, so better box art may exist. */
+  coverWide?: boolean
   hidden?: boolean
   addedAt: number
 }
@@ -161,7 +166,14 @@ export function saveIconFromDataUrl(dataUrl: string, existing?: string): string 
 }
 
 export function saveCoverFromDataUrl(dataUrl: string, existing?: string): string {
-  return saveImageFromDataUrl(dataUrl, 420, existing)
+  const match = /^data:image\/(png|jpe?g|webp|gif|bmp);base64,(.+)$/i.exec(dataUrl)
+  if (!match) throw new Error('Unsupported image — use PNG, JPEG, WebP, GIF, or BMP.')
+  const png = composeCover(Buffer.from(match[2], 'base64'))
+  if (!png) throw new Error('That image could not be read.')
+  const filename = `${randomUUID()}.png`
+  fs.writeFileSync(join(iconsDir(), filename), png)
+  if (existing) removeIcon(existing)
+  return filename
 }
 
 function saveImageFromDataUrl(dataUrl: string, maxWidth: number, existing?: string): string {
@@ -184,35 +196,47 @@ export function saveIconFromBuffer(buffer: Buffer): string | undefined {
 }
 
 /**
- * Covers are shown in 2:3 cards. Portrait art is resized; wide art (Steam
- * headers, banners) is letterboxed onto a portrait canvas so it isn't cropped
- * into a zoomed-in slice.
+ * Covers always land as 420x630 box art: portrait art is scaled to fill and
+ * cropped, while square or wide art keeps its whole frame on a blurred wash of
+ * itself. See cover-art.ts.
  */
 export function saveCoverFromBuffer(buffer: Buffer): string | undefined {
-  let image = nativeImage.createFromBuffer(buffer)
-  if (image.isEmpty()) return undefined
-  const { width, height } = image.getSize()
-  if (height > 0 && width / height > 0.9) {
-    image = padToPortrait(image, 420, 630)
-  } else if (width > 420) {
-    image = image.resize({ width: 420, quality: 'best' })
-  }
+  const png = composeCover(buffer)
+  if (!png) return undefined
   const filename = `${randomUUID()}.png`
-  fs.writeFileSync(join(iconsDir(), filename), image.toPNG())
+  fs.writeFileSync(join(iconsDir(), filename), png)
   return filename
 }
 
-/** True when a saved cover is wider than tall (needs re-fetching/padding). */
-/** Re-saves an existing wide cover so it gets letterboxed onto a portrait card. */
-export function repadCover(file?: string): string | undefined {
+/** Rebuilds a cached cover with the current compositor (same source pixels). */
+export function recomposeCover(file?: string): string | undefined {
   if (!file) return undefined
   try {
-    const buffer = fs.readFileSync(join(iconsDir(), file))
-    return saveCoverFromBuffer(buffer)
+    return saveCoverFromBuffer(fs.readFileSync(join(iconsDir(), file)))
   } catch {
     return undefined
   }
 }
+
+/** True when the source artwork is landscape (store headers and banners). */
+export function isWideArt(buffer: Buffer): boolean {
+  const image = nativeImage.createFromBuffer(buffer)
+  if (image.isEmpty()) return false
+  const { width, height } = image.getSize()
+  return height > 0 && width / height > 1.15
+}
+
+/** True when a cached cover is already a 2:3 card built by this pipeline. */
+export function isCurrentCover(file?: string): boolean {
+  if (!file) return false
+  try {
+    return isCardCover(fs.readFileSync(join(iconsDir(), file)))
+  } catch {
+    return false
+  }
+}
+
+export { COVER_VERSION }
 
 export function isWideCover(file?: string): boolean {
   if (!file) return false
@@ -224,38 +248,6 @@ export function isWideCover(file?: string): boolean {
   } catch {
     return false
   }
-}
-
-function padToPortrait(image: NativeImage, targetWidth: number, targetHeight: number): NativeImage {
-  let scaled = image
-  if (scaled.getSize().width > targetWidth) {
-    scaled = scaled.resize({ width: targetWidth, quality: 'best' })
-  }
-  if (scaled.getSize().height > targetHeight) {
-    scaled = scaled.resize({ height: targetHeight, quality: 'best' })
-  }
-  const size = scaled.getSize()
-  // BGRA buffer filled with the app's panel colour (#0d141c).
-  const canvas = Buffer.alloc(targetWidth * targetHeight * 4)
-  for (let index = 0; index < canvas.length; index += 4) {
-    canvas[index] = 0x1c
-    canvas[index + 1] = 0x14
-    canvas[index + 2] = 0x0d
-    canvas[index + 3] = 0xff
-  }
-  const offsetX = Math.floor((targetWidth - size.width) / 2)
-  const offsetY = Math.floor((targetHeight - size.height) / 2)
-  const bitmap = scaled.toBitmap()
-  const rowBytes = size.width * 4
-  for (let row = 0; row < size.height; row += 1) {
-    bitmap.copy(
-      canvas,
-      ((offsetY + row) * targetWidth + offsetX) * 4,
-      row * rowBytes,
-      (row + 1) * rowBytes
-    )
-  }
-  return nativeImage.createFromBitmap(canvas, { width: targetWidth, height: targetHeight })
 }
 
 function saveImageFromBuffer(buffer: Buffer, maxWidth: number): string | undefined {

@@ -326,6 +326,11 @@ export interface Rect {
   height: number
 }
 
+export interface CoverRepairResult {
+  repaired: number
+  games: Game[]
+}
+
 export interface HarborApi {
   sites: {
     list: () => Promise<Site[]>
@@ -356,6 +361,8 @@ export interface HarborApi {
     preview: (id: string) => Promise<GamePreview>
     setHidden: (id: string, hidden: boolean) => Promise<Game[]>
     fallbackArt: (id: string) => Promise<Game[]>
+    /** Rebuilds card art with the cover compositor (one game, or all). */
+    repairCoverArt: (id?: string) => Promise<CoverRepairResult>
     resolveOwnedArt: () => Promise<Game[]>
     launchboxInfo: () => Promise<LaunchBoxInfo>
     buildLaunchbox: () => Promise<LaunchBoxInfo>

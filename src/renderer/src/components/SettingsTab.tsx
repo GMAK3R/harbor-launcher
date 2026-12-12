@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ChevronDown, Download, FolderOpen, Loader2, Waves } from 'lucide-react'
+import {
+  ChevronDown,
+  Download,
+  FolderOpen,
+  Image as ImageIcon,
+  Loader2,
+  Waves
+} from 'lucide-react'
 import type {
   LauncherDetection,
   LaunchBoxInfo,
@@ -25,6 +32,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [fdmDetected, setFdmDetected] = useState<string | null>(null)
   const [launchbox, setLaunchbox] = useState<LaunchBoxInfo | null>(null)
   const [launchboxBusy, setLaunchboxBusy] = useState(false)
+  const [coverBusy, setCoverBusy] = useState(false)
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
@@ -82,6 +90,22 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setLaunchboxBusy(false)
+    }
+  }
+
+  const repairCovers = async (): Promise<void> => {
+    setCoverBusy(true)
+    try {
+      const result = await window.api.games.repairCoverArt()
+      notify(
+        result.repaired > 0
+          ? `Rebuilt ${result.repaired} box art cover${result.repaired === 1 ? '' : 's'}.`
+          : 'Every box art cover is already up to date.'
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setCoverBusy(false)
     }
   }
 
@@ -291,6 +315,20 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                 Get a Steam Web API key
               </button>
             </span>
+          </div>
+
+          <div className="launchbox-block">
+            <h3>Box art fit</h3>
+            <p className="hint">
+              Every Library card is composed into 2:3 box art: portrait covers are scaled to fill
+              the card, and square or wide art (Modrinth icons, store banners) is kept whole on a
+              blurred wash of itself instead of being letterboxed. Covers are refitted automatically
+              when they change — use this to rebuild the whole library.
+            </p>
+            <button className="btn btn-ghost btn-small" onClick={repairCovers} disabled={coverBusy}>
+              {coverBusy ? <Loader2 className="spin" size={14} /> : <ImageIcon size={14} />}
+              {coverBusy ? 'Refitting…' : 'Repair cover art'}
+            </button>
           </div>
 
           <div className="launchbox-block">

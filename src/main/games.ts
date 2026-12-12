@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto'
 import { basename } from 'path'
 import fs from 'fs'
 import {
+  COVER_VERSION,
   getSettings,
   saveSettings,
   readGames,
@@ -13,10 +14,13 @@ import {
   saveCoverFromDataUrl,
   removeIcon,
   toGame,
+  recomposeCover,
+  isCurrentCover,
+  isWideArt,
   type StoredGame
 } from './store'
 import { fetchStoreMetadata } from './stores'
-import { resolveEpicArtUrl } from './store-scan'
+import { resolveEpicArtUrl, steamCapsuleUrls } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
 import { fetchXboxProduct } from './xbox'
@@ -147,6 +151,7 @@ export async function addGameFromStore(url: string): Promise<Game> {
   const games = readGames()
   const existing = games.find((entry) => entry.storeUrl === metadata.storeUrl)
 
+  const wide = metadata.coverBuffer ? isWideArt(metadata.coverBuffer) : false
   let coverFile: string | undefined
   if (metadata.coverBuffer) coverFile = saveCoverFromBuffer(metadata.coverBuffer)
 
@@ -158,6 +163,8 @@ export async function addGameFromStore(url: string): Promise<Game> {
     if (coverFile) {
       removeIcon(existing.coverFile)
       existing.coverFile = coverFile
+      existing.coverVersion = COVER_VERSION
+      existing.coverWide = wide || undefined
     }
     writeGames(games)
     return toGame(existing)
@@ -171,6 +178,8 @@ export async function addGameFromStore(url: string): Promise<Game> {
     description: metadata.description,
     review: metadata.review,
     coverFile,
+    coverVersion: coverFile ? COVER_VERSION : undefined,
+    coverWide: wide || undefined,
     addedAt: Date.now()
   }
   writeGames([...games, stored])
@@ -183,6 +192,7 @@ export async function applyStoreMetadataToGame(id: string, url: string): Promise
   const game = games.find((entry) => entry.id === id)
   if (!game) throw new Error('Game not found.')
 
+  const wide = metadata.coverBuffer ? isWideArt(metadata.coverBuffer) : false
   let coverFile: string | undefined
   if (metadata.coverBuffer) coverFile = saveCoverFromBuffer(metadata.coverBuffer)
 
@@ -194,6 +204,8 @@ export async function applyStoreMetadataToGame(id: string, url: string): Promise
   if (coverFile) {
     removeIcon(game.coverFile)
     game.coverFile = coverFile
+    game.coverVersion = COVER_VERSION
+    game.coverWide = wide || undefined
   }
   writeGames(games)
   return toGame(game)
@@ -218,8 +230,10 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
   if (input.coverDataUrl === null) {
     removeIcon(game.coverFile)
     game.coverFile = undefined
+    game.coverVersion = undefined
   } else if (typeof input.coverDataUrl === 'string') {
     game.coverFile = saveCoverFromDataUrl(input.coverDataUrl, game.coverFile)
+    game.coverVersion = COVER_VERSION
   }
 
   writeGames(games)
@@ -288,9 +302,11 @@ export async function fallbackGameArt(id: string): Promise<Game[]> {
     const header = await fetchSteamHeaderUrl(game.storeId)
     const buffer = header ? await fetchImageBuffer(header) : null
     const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
-    if (saved) {
+    if (saved && buffer) {
       if (game.coverFile) removeIcon(game.coverFile)
       game.coverFile = saved
+      game.coverVersion = COVER_VERSION
+      game.coverWide = isWideArt(buffer) || undefined
       game.imageUrl = undefined
       changed = true
     }
@@ -298,6 +314,88 @@ export async function fallbackGameArt(id: string): Promise<Game[]> {
 
   if (changed) writeGames(games)
   return games.map(toGame)
+}
+
+/** Reads launcher art from disk or the web, whichever `artSource` points at. */
+async function readArtSourceBuffer(source: string): Promise<Buffer | null> {
+  if (/^https?:/i.test(source)) return fetchImageBuffer(source)
+  try {
+    return fs.existsSync(source) ? fs.readFileSync(source) : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Rebuilds one game's card art with the current compositor. Official sources
+ * win (launcher art, store art, Steam capsule, LaunchBox), and the cached file
+ * is re-cropped as a last resort. Returns true when a new cover was written.
+ */
+async function rebuildCoverArt(game: StoredGame, force = false): Promise<boolean> {
+  const previous = game.coverFile
+  const fromSource = game.artSource ? await readArtSourceBuffer(game.artSource) : null
+  if (fromSource) {
+    const saved = saveCoverFromBuffer(fromSource)
+    if (saved) {
+      if (previous) removeIcon(previous)
+      game.coverFile = saved
+      game.coverVersion = COVER_VERSION
+      game.coverWide = isWideArt(fromSource) || undefined
+      return true
+    }
+  }
+
+  // A single explicit refit always looks for newer art; a library-wide repair
+  // only spends network calls on cards that are missing or came from landscape
+  // art, so a few hundred installed games don't each re-download a capsule.
+  if (!previous) return false
+  if (!force && isCurrentCover(previous) && !game.coverWide) return false
+
+  let buffer: Buffer | null = null
+  if (game.imageUrl) buffer = await fetchImageBuffer(game.imageUrl)
+  if (!buffer && game.source === 'steam' && game.storeId) {
+    for (const url of steamCapsuleUrls(game.storeId)) {
+      buffer = await fetchImageBuffer(url)
+      if (buffer) break
+    }
+  }
+  if (!buffer) {
+    const launchbox = lookupLaunchBoxArt(game.name)
+    if (launchbox) buffer = await fetchImageBuffer(launchbox)
+  }
+
+  const saved = buffer
+    ? saveCoverFromBuffer(buffer)
+    : previous
+      ? recomposeCover(previous)
+      : undefined
+  if (!saved) return false
+  if (previous) removeIcon(previous)
+  game.coverFile = saved
+  game.coverVersion = COVER_VERSION
+  game.coverWide = buffer ? isWideArt(buffer) || undefined : undefined
+  return true
+}
+
+/** Refits one game's box art, or every game when `id` is omitted. */
+export async function repairCoverArt(id?: string): Promise<{
+  repaired: number
+  games: Game[]
+}> {
+  const games = readGames()
+  const targets = id ? games.filter((game) => game.id === id) : games
+  if (id && targets.length === 0) throw new Error('Game not found.')
+
+  let repaired = 0
+  for (const game of targets) {
+    try {
+      if (await rebuildCoverArt(game, Boolean(id))) repaired += 1
+    } catch {
+      // One unreadable cover shouldn't stop the rest of the library.
+    }
+  }
+  if (repaired > 0) writeGames(games)
+  return { repaired, games: games.map(toGame) }
 }
 
 export function setGameHidden(id: string, hidden: boolean): Game[] {

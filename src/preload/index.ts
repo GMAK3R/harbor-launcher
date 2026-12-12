@@ -47,6 +47,7 @@ const api: HarborApi = {
     setHidden: (id: string, hidden: boolean) =>
       ipcRenderer.invoke('games:setHidden', id, hidden),
     fallbackArt: (id: string) => ipcRenderer.invoke('games:fallbackArt', id),
+    repairCoverArt: (id?: string) => ipcRenderer.invoke('games:repairCoverArt', id),
     resolveOwnedArt: () => ipcRenderer.invoke('games:resolveOwnedArt'),
     launchboxInfo: () => ipcRenderer.invoke('games:launchboxInfo'),
     buildLaunchbox: () => ipcRenderer.invoke('games:buildLaunchbox'),
