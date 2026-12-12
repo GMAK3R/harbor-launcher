@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.27.0 — 2026-12-12
+
+- Sites can now be reordered by dragging a tile. A pointer-based drag starts after a small movement from anywhere on the tile (including the icon), an accent line shows whether it will drop before or after the hovered tile, and the new order is saved to sites.json. A plain click still opens the site, and the drag guard prevents an accidental open after a drop.
+
 ## v0.26.2 — 2026-12-11
 
 - The game preview sheet is now compact and scroll-free: the hero image is capped (220 px / 30vh), thumbnails and gaps are smaller, and the description is limited, so the Play button is visible without scrolling. Play/Install is now just slightly larger than Visit store page instead of double size, still right-aligned and in the theme accent.
