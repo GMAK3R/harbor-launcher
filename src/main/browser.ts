@@ -703,12 +703,10 @@ export async function openSite(win: BrowserWindow, url: string): Promise<void> {
   const existing = siteId ? tabs.find((tab) => tab.siteId === siteId) : null
 
   if (existing) {
-    // Same site already open: switch to it and load the page that was asked
-    // for (a site tile opens the site's own URL).
+    // The site is already open: just switch to that tab and leave the page
+    // exactly where the user left it (no reload back to the site root).
     await activateTab(existing.id)
-    const wc = existing.view.webContents
-    if (wc.getURL() !== url) void wc.loadURL(url).catch(() => undefined)
-    wc.focus()
+    existing.view.webContents.focus()
     pushState()
     return
   }
