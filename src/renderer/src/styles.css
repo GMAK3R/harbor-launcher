@@ -992,13 +992,230 @@ input:focus-visible {
   margin-bottom: 16px;
 }
 
-.filter-chips {
-  display: inline-flex;
-  gap: 3px;
-  padding: 3px;
+.launcher-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.launcher-strip::-webkit-scrollbar {
+  height: 6px;
+}
+
+.launcher-strip::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.launcher-strip::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.launcher-strip::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+.launcher-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 66px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.launcher-art {
+  position: relative;
+  width: 56px;
+  height: 72px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(155deg, var(--tile-from), var(--tile-to));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 6px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.launcher-art::after {
+  content: '';
+  position: absolute;
+  inset: -45% -60% auto auto;
+  width: 130%;
+  height: 130%;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.22), transparent 55%);
+  pointer-events: none;
+}
+
+.launcher-art.large {
+  width: 76px;
+  height: 96px;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+
+.launcher-tile:hover .launcher-art {
+  transform: translateY(-2px);
+}
+
+.launcher-tile.active .launcher-art {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 0 0 2px var(--accent),
+    0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.launcher-art.glyph {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.launcher-mark {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.launcher-mark.mark-1 {
+  font-size: 25px;
+}
+
+.launcher-mark.mark-2 {
+  font-size: 20px;
+}
+
+.launcher-mark.mark-3 {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.launcher-art.large .launcher-mark.mark-1 {
+  font-size: 34px;
+}
+
+.launcher-art.large .launcher-mark.mark-2 {
+  font-size: 27px;
+}
+
+.launcher-art.large .launcher-mark.mark-3 {
+  font-size: 18px;
+}
+
+.launcher-count {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  z-index: 2;
+  min-width: 17px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(2, 6, 12, 0.72);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.launcher-tile-label {
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.launcher-tile.active .launcher-tile-label {
+  color: var(--text);
+}
+
+.launcher-hero {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0 4px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.012));
+}
+
+.launcher-hero-info {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 0;
+}
+
+.launcher-hero-info h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.launcher-hero-info .card-sub {
+  margin: 4px 0 0;
+}
+
+.launcher-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.launcher-hero-actions .btn span {
+  display: inline-grid;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--bg-chip);
+  color: var(--text-muted);
+  font-size: 10.5px;
+}
+
+.library-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 10px;
+  scroll-margin-top: 14px;
+}
+
+.library-section-heading h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.library-section-heading .hint {
+  margin-left: 6px;
+}
+
+.installable-section {
+  scroll-margin-top: 14px;
 }
 
 .filter-chip {
@@ -1032,8 +1249,9 @@ input:focus-visible {
   display: flex;
   align-items: center;
   gap: 14px;
+  flex: 1;
   min-width: 0;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .library-toolbar-right {

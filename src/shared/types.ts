@@ -35,6 +35,7 @@ export type GameSource = 'manual' | 'steam' | 'epic' | 'xbox' | 'launcher'
 
 export type LibraryFilter =
   | 'all'
+  | 'installed'
   | 'steam'
   | 'epic'
   | 'xbox'

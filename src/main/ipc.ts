@@ -167,7 +167,7 @@ export function registerIpcHandlers(): void {
     'settings:setLibraryView',
     (_event, view: { filter?: string; query?: string }) => {
       const settings = getSettings()
-      const filters = ['all', 'steam', 'epic', 'xbox', 'other', 'exe', 'hidden']
+      const filters = ['all', 'installed', 'steam', 'epic', 'xbox', 'other', 'exe', 'hidden']
       const requested = typeof view?.filter === 'string' ? view.filter : ''
       const filter =
         filters.includes(requested) || requested.startsWith('launcher:')

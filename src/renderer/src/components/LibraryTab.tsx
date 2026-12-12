@@ -21,7 +21,9 @@ import {
   Play,
   Plus,
   RefreshCw,
-  Trash2
+  Terminal,
+  Trash2,
+  Waves
 } from 'lucide-react'
 import type { Game, LibraryFilter } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
@@ -46,6 +48,97 @@ interface Props {
 const INSTALLABLE_PAGE_SIZE = 60
 
 type StoreFilter = LibraryFilter
+
+interface LibraryFilterTile {
+  value: StoreFilter
+  label: string
+  count?: number
+}
+
+type LauncherGlyph = 'waves' | 'installed' | 'exe' | 'hidden'
+
+interface LauncherLook {
+  from: string
+  to: string
+  mark?: string
+  glyph?: LauncherGlyph
+}
+
+const LAUNCHER_LOOKS: Record<string, LauncherLook> = {
+  all: { from: '#0f766e', to: '#042f2e', glyph: 'waves' },
+  installed: { from: '#1d4ed8', to: '#0b1220', glyph: 'installed' },
+  exe: { from: '#475569', to: '#0f172a', glyph: 'exe' },
+  hidden: { from: '#52525b', to: '#18181b', glyph: 'hidden' },
+  other: { from: '#475569', to: '#0f172a', mark: '?' },
+  steam: { from: '#1b4b6b', to: '#0b141d', mark: 'S' },
+  epic: { from: '#34343c', to: '#050505', mark: 'E' },
+  xbox: { from: '#107c10', to: '#043d04', mark: 'X' },
+  gog: { from: '#7b2fbe', to: '#2e1065', mark: 'GOG' },
+  ubisoft: { from: '#0b64d8', to: '#071a2e', mark: 'U' },
+  ea: { from: '#e11d48', to: '#1a0508', mark: 'EA' },
+  'battle.net': { from: '#148eff', to: '#071a2e', mark: 'B' },
+  rockstar: { from: '#f5a623', to: '#2a1a05', mark: 'R*' },
+  modrinth: { from: '#1bd96a', to: '#062e16', mark: 'M' },
+  curseforge: { from: '#f16436', to: '#2a0f05', mark: 'CF' },
+  prism: { from: '#a855f7', to: '#2a0f3a', mark: 'P' },
+  polymc: { from: '#3b82f6', to: '#0a1a3a', mark: 'P' },
+  multimc: { from: '#94a3b8', to: '#1a1a1a', mark: 'M' },
+  atlauncher: { from: '#4ade80', to: '#052e16', mark: 'ATL' },
+  gdlauncher: { from: '#c084fc', to: '#2a0f3a', mark: 'GD' },
+  technic: { from: '#ef4444', to: '#2a0a0a', mark: 'T' },
+  itch: { from: '#fa5c5c', to: '#2a0a0a', mark: 'itch' },
+  amazon: { from: '#ff9900', to: '#1a1005', mark: 'A' }
+}
+
+function lookFor(filter: { value: string; label: string }): LauncherLook {
+  const key = filter.value.startsWith('launcher:') ? filter.label.toLowerCase() : filter.value
+  return (
+    LAUNCHER_LOOKS[key] ?? {
+      from: '#475569',
+      to: '#0f172a',
+      mark: filter.label.slice(0, 3).toUpperCase()
+    }
+  )
+}
+
+function LauncherArt({
+  look,
+  variant = 'tile',
+  count
+}: {
+  look: LauncherLook
+  variant?: 'tile' | 'large'
+  count?: number
+}): ReactElement {
+  const mark = look.mark ?? '?'
+  const markClass =
+    mark.length >= 3 ? 'mark-3' : mark.length === 2 ? 'mark-2' : 'mark-1'
+  const glyphSize = variant === 'large' ? 34 : 24
+  return (
+    <span
+      className={`launcher-art ${variant} ${look.glyph ? 'glyph' : ''}`}
+      style={{ '--tile-from': look.from, '--tile-to': look.to } as CSSProperties}
+    >
+      {look.glyph === 'waves' && <Waves size={glyphSize} strokeWidth={2.2} />}
+      {look.glyph === 'installed' && <Gamepad2 size={glyphSize} strokeWidth={2.2} />}
+      {look.glyph === 'exe' && <Terminal size={glyphSize} strokeWidth={2.2} />}
+      {look.glyph === 'hidden' && <EyeOff size={glyphSize} strokeWidth={2.2} />}
+      {!look.glyph && <span className={`launcher-mark ${markClass}`}>{mark}</span>}
+      {count !== undefined && count > 0 && <span className="launcher-count">{count}</span>}
+    </span>
+  )
+}
+
+function matchesSource(game: Game, filter: string): boolean {
+  if (filter === 'steam' || filter === 'epic' || filter === 'xbox') {
+    return game.source === filter
+  }
+  if (filter.startsWith('launcher:')) {
+    const label = filter.slice('launcher:'.length)
+    return game.source === 'launcher' && ((game.store ?? '').trim() || 'Other') === label
+  }
+  return false
+}
 
 function storeLabel(game: Game): string {
   if (game.source === 'steam') return 'Steam'
@@ -82,6 +175,8 @@ export default function LibraryTab({
   const [query, setQuery] = useState(initialQuery)
   const artAttempted = useRef(new Set<string>())
   const [failedArt, setFailedArt] = useState<Record<string, string>>({})
+  const installedRef = useRef<HTMLDivElement>(null)
+  const readyRef = useRef<HTMLElement>(null)
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -382,21 +477,41 @@ export default function LibraryTab({
     return items
   }
 
-  // Only offer filters for libraries that actually have entries. Installable
-  // or store/launcher games are what make Hidden useful; a manual-only library
+  // Only offer tiles for libraries that actually have entries. Installable or
+  // store/launcher games are what make Hidden useful; a manual-only library
   // stays down to All and Exe.
-  const availableFilters = useMemo<Array<{ value: StoreFilter; label: string }>>(() => {
-    const filters: Array<{ value: StoreFilter; label: string }> = [
-      { value: 'all', label: 'All' }
-    ]
+  const availableFilters = useMemo<LibraryFilterTile[]>(() => {
+    const countInstalled = (predicate: (game: Game) => boolean): number =>
+      games.filter((game) => game.installed !== false && !game.hidden && predicate(game)).length
+    const filters: LibraryFilterTile[] = [{ value: 'all', label: 'All' }]
+    const hasLauncherPresence =
+      games.some((game) => Boolean(game.source) && game.source !== 'manual') ||
+      games.some((game) => game.installed === false)
+    const installedTotal = countInstalled(() => true)
+
+    if (hasLauncherPresence && installedTotal > 0) {
+      filters.push({ value: 'installed', label: 'Installed', count: installedTotal })
+    }
     if (games.some((game) => game.source === 'steam')) {
-      filters.push({ value: 'steam', label: 'Steam' })
+      filters.push({
+        value: 'steam',
+        label: 'Steam',
+        count: countInstalled((game) => game.source === 'steam')
+      })
     }
     if (games.some((game) => game.source === 'epic')) {
-      filters.push({ value: 'epic', label: 'Epic' })
+      filters.push({
+        value: 'epic',
+        label: 'Epic',
+        count: countInstalled((game) => game.source === 'epic')
+      })
     }
     if (games.some((game) => game.source === 'xbox')) {
-      filters.push({ value: 'xbox', label: 'Xbox' })
+      filters.push({
+        value: 'xbox',
+        label: 'Xbox',
+        count: countInstalled((game) => game.source === 'xbox')
+      })
     }
 
     const launcherLabels = [
@@ -407,15 +522,28 @@ export default function LibraryTab({
       )
     ].sort((a, b) => a.localeCompare(b))
     for (const label of launcherLabels) {
-      filters.push({ value: `launcher:${label}` as StoreFilter, label })
+      filters.push({
+        value: `launcher:${label}` as StoreFilter,
+        label,
+        count: countInstalled(
+          (game) => game.source === 'launcher' && ((game.store ?? '').trim() || 'Other') === label
+        )
+      })
     }
 
-    filters.push({ value: 'exe', label: 'Exe' })
+    filters.push({
+      value: 'exe',
+      label: 'Exe',
+      count: countInstalled((game) => !game.source || game.source === 'manual')
+    })
 
-    const hasLauncherPresence =
-      games.some((game) => Boolean(game.source) && game.source !== 'manual') ||
-      games.some((game) => game.installed === false)
-    if (hasLauncherPresence) filters.push({ value: 'hidden', label: 'Hidden' })
+    if (hasLauncherPresence) {
+      filters.push({
+        value: 'hidden',
+        label: 'Hidden',
+        count: games.filter((game) => game.hidden).length
+      })
+    }
     return filters
   }, [games])
 
@@ -429,7 +557,27 @@ export default function LibraryTab({
     onViewChange?.('all', viewRef.current.query)
   }, [availableFilters, storeFilter, onViewChange, loaded])
 
+  const selectedFilter = availableFilters.find((filter) => filter.value === storeFilter) ?? null
+  const isLauncherSelection =
+    storeFilter === 'steam' ||
+    storeFilter === 'epic' ||
+    storeFilter === 'xbox' ||
+    storeFilter.startsWith('launcher:')
+  const selectedGames = isLauncherSelection
+    ? games.filter((game) => !game.hidden && matchesSource(game, storeFilter))
+    : []
+  const selectedInstalled = selectedGames.filter((game) => game.installed !== false)
+  const selectedReady = selectedGames.filter((game) => game.installed === false)
+
+  const scrollToInstalled = (): void => {
+    installedRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+  const scrollToReady = (): void => {
+    readyRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   const isHiddenView = storeFilter === 'hidden'
+  const isInstalledView = storeFilter === 'installed'
   const normalizeSearch = (value: string): string =>
     value
       .toLowerCase()
@@ -444,6 +592,7 @@ export default function LibraryTab({
   const matchesFilter = (game: Game): boolean => {
     if (game.hidden) return false
     if (storeFilter === 'all') return true
+    if (storeFilter === 'installed') return game.installed !== false
     if (storeFilter === 'exe') return !game.source || game.source === 'manual'
     if (storeFilter === 'other') return game.source === 'launcher'
     if (storeFilter.startsWith('launcher:')) {
@@ -458,7 +607,7 @@ export default function LibraryTab({
     : games.filter(
         (game) => game.installed !== false && matchesFilter(game) && matchesQuery(game)
       )
-  const installable = isHiddenView
+  const installable = isHiddenView || isInstalledView
     ? []
     : games
         .filter(
@@ -606,17 +755,23 @@ export default function LibraryTab({
         <>
           <div className="library-toolbar">
             <div className="library-toolbar-left">
-              <div className="filter-chips" role="group" aria-label="Filter library">
-                {availableFilters.map((filter) => (
-                  <button
-                    key={filter.value}
-                    type="button"
-                    className={`filter-chip ${storeFilter === filter.value ? 'active' : ''}`}
-                    onClick={() => changeFilter(filter.value)}
-                  >
-                    {filter.label}
-                  </button>
-                ))}
+              <div className="launcher-strip" role="group" aria-label="Game libraries">
+                {availableFilters.map((filter) => {
+                  const active = storeFilter === filter.value
+                  return (
+                    <button
+                      key={filter.value}
+                      type="button"
+                      className={`launcher-tile ${active ? 'active' : ''}`}
+                      aria-pressed={active}
+                      title={filter.label}
+                      onClick={() => changeFilter(filter.value)}
+                    >
+                      <LauncherArt look={lookFor(filter)} count={filter.count} />
+                      <span className="launcher-tile-label">{filter.label}</span>
+                    </button>
+                  )
+                })}
               </div>
               <LibrarySearch value={query} onChange={changeQuery} />
             </div>
@@ -639,8 +794,43 @@ export default function LibraryTab({
             </div>
           </div>
 
+          {isLauncherSelection && selectedFilter && (
+            <section className="launcher-hero">
+              <LauncherArt look={lookFor(selectedFilter)} variant="large" />
+              <div className="launcher-hero-info">
+                <div>
+                  <h2>{selectedFilter.label}</h2>
+                  <p className="card-sub">
+                    {selectedInstalled.length} installed · {selectedReady.length} ready to
+                    install
+                  </p>
+                </div>
+                <div className="launcher-hero-actions">
+                  <button className="btn btn-primary btn-small" onClick={scrollToInstalled}>
+                    <Gamepad2 size={16} /> Browse installed games
+                  </button>
+                  {selectedReady.length > 0 && (
+                    <button className="btn btn-ghost btn-small" onClick={scrollToReady}>
+                      <Download size={16} /> Ready to install
+                      <span>{selectedReady.length}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
           {isHiddenView ? (
-            hiddenGames.length > 0 ? (
+            <>
+              <div className="library-section-heading">
+                <div>
+                  <h2>Hidden games</h2>
+                  <span className="hint">
+                    {hiddenGames.length} game{hiddenGames.length === 1 ? '' : 's'}
+                  </span>
+                </div>
+              </div>
+              {hiddenGames.length > 0 ? (
               <div className="games-grid" style={gridStyle}>
                 {hiddenGames.map(renderCard)}
               </div>
@@ -650,9 +840,25 @@ export default function LibraryTab({
                   ? `No hidden games match “${query.trim()}”.`
                   : 'No hidden games. Right-click a game and choose “Hide from library”.'}
               </p>
-            )
+              )}
+            </>
           ) : (
             <>
+          <div className="library-section-heading" ref={installedRef}>
+            <div>
+              <h2>Installed games</h2>
+              <span className="hint">
+                {installed.length} game{installed.length === 1 ? '' : 's'}
+              </span>
+            </div>
+          </div>
+
+          {installed.length === 0 && installable.length > 0 && (
+            <p className="hint library-filter-empty">
+              Nothing installed yet — choose a game from Ready to install below.
+            </p>
+          )}
+
           {installed.length === 0 && installable.length === 0 && (
             <p className="hint library-filter-empty">
               {normalizedQuery
@@ -675,7 +881,7 @@ export default function LibraryTab({
           )}
 
           {installable.length > 0 && (
-            <section className="installable-section">
+            <section className="installable-section" ref={readyRef}>
               <div className="library-section-header">
                 <div>
                   <h2>Ready to install</h2>
