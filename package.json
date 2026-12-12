@@ -1,7 +1,7 @@
 {
   "name": "harbor-launcher",
   "productName": "Harbor",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "A lightweight desktop launcher for your game library, favorite sites, and torrent downloads.",
   "main": "./out/main/index.js",
   "author": "Grady",

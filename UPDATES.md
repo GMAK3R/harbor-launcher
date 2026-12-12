@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.30.1 — 2026-12-12
+
+- Fixes missing box art on the Game Pass Ready to install shelf. The Microsoft Store catalog returns protocol-relative image URLs (//store-images...), which cannot load from Harbor's file:// renderer, so the shelf showed grey placeholders. Poster and screenshot URLs are now normalized to https://, and any scan repairs the image URL on Game Pass entries that were already imported instead of adding duplicates. Verified against the live library: all 470 ready-to-install titles now display their Store posters.
+
 ## v0.30.0 — 2026-12-12
 
 - Game Pass games now fill the Ready to install shelf. Harbor reads the Microsoft Store's local entitlement cache to find every PC Game Pass, Game Pass Premium, and EA Play title licensed to this PC — no Xbox sign-in — fetches their names, descriptions, and poster art from the public Store catalog, and filters out console-only SKUs (bundle editions like Flight Simulator 2024 are resolved through their PC child). The shelf uses the same greyed cards, Xbox badges, filters, and search as Steam/Epic owned games, is paged 60 at a time, and caches metadata for 12 hours. Install opens the Microsoft Store product page so the Store/Xbox app handles the download; installed titles are excluded and return to the shelf if uninstalled. On the reference account the shelf lists 470+ playable Game Pass titles.
