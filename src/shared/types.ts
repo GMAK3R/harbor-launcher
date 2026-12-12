@@ -60,9 +60,13 @@ export interface LaunchBoxInfo {
   building: boolean
 }
 
+export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'other'
+
 export interface Game {
   id: string
   name: string
+  /** What the entry is: a game, demo, dedicated server, tool, soundtrack… */
+  kind?: GameKind
   exePath?: string
   icon?: string
   /** Box art fetched from an official store page. */

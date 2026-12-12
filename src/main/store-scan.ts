@@ -5,6 +5,7 @@ import { basename, join, normalize } from 'path'
 import { app, nativeImage, net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
 import { fillMissingBoxArtQuiet } from './launchbox'
+import { enrichSteamKinds, resolveKind } from './game-types'
 import { fetchXboxProduct, scanXbox, scanXboxOwned } from './xbox'
 import { scanOtherLaunchers } from './launchers'
 import {
@@ -51,8 +52,7 @@ const STEAM_APP_BLOCKLIST = new Set([
   '1493710', // Proton Experimental
   '1887720', // Proton 7.0
   '2348590', // Proton 8.0
-  '250820', // SteamVR
-  '431960' // Wallpaper Engine
+  '250820' // SteamVR
 ])
 const STEAM_NAME_BLOCKLIST =
   /^(steamworks|steam linux runtime|proton|steamvr|steam ?vr)/i
@@ -1003,6 +1003,14 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   const ownedGames = [...steamOwned.apps, ...epic.owned, ...xboxOwnedGames]
   const ownedKeys = new Set(ownedGames.map((game) => entryKey(game.source, game.storeId)))
 
+  // Fill in content types for Steam apps the cache has not seen yet. This is
+  // time-boxed, so a big library fills in over a couple of scans.
+  await enrichSteamKinds(
+    [...installedGames, ...ownedGames]
+      .filter((game) => game.source === 'steam' && game.storeId)
+      .map((game) => ({ storeId: game.storeId as string, name: game.name }))
+  )
+
   let added = 0
   let updated = 0
 
@@ -1123,6 +1131,11 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.description = scanned.description
         dirty = true
       }
+      const kind = resolveKind(scanned.source, scanned.storeId, scanned.name)
+      if (existing.kind !== kind) {
+        existing.kind = kind
+        dirty = true
+      }
       if (
         !existing.coverFile ||
         isWideCover(existing.coverFile) ||
@@ -1175,6 +1188,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         scanned.iconFile ??
         (scanned.source === 'launcher' ? await extractLauncherIcon(scanned) : undefined),
       store: scanned.storeLabel,
+      kind: resolveKind(scanned.source, scanned.storeId, scanned.name),
       storeUrl: scanned.storeUrl ?? art.storeUrl,
       description: scanned.description,
       coverFile: art.coverFile,
@@ -1205,6 +1219,11 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         known.description = scanned.description
         updated += 1
       }
+      const kind = resolveKind(scanned.source, scanned.storeId, scanned.name)
+      if (known.kind !== kind) {
+        known.kind = kind
+        updated += 1
+      }
       continue
     }
     if (existingNames.has(normalizedName(scanned.name))) continue
@@ -1217,6 +1236,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       namespaceId: scanned.namespaceId,
       itemId: scanned.itemId,
       store: scanned.storeLabel,
+      kind: resolveKind(scanned.source, scanned.storeId, scanned.name),
       storeUrl: scanned.storeUrl,
       description: scanned.description,
       installed: false,

@@ -1971,6 +1971,44 @@ input:focus-visible {
   margin-bottom: 14px;
 }
 
+.library-kind-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 6px;
+}
+
+.kind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kind-chip:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.kind-chip.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.kind-count {
+  font-size: 10.5px;
+  opacity: 0.75;
+}
+
 .filter-chip {
   display: inline-flex;
   align-items: center;

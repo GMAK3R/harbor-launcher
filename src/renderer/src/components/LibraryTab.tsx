@@ -26,7 +26,7 @@ import {
   Trash2,
   Waves
 } from 'lucide-react'
-import type { Game, LibraryFilter } from '@shared/types'
+import type { Game, GameKind, LibraryFilter } from '@shared/types'
 import steamLogo from '../assets/launchers/steam.svg'
 import epicLogo from '../assets/launchers/epic.svg'
 import xboxLogo from '../assets/launchers/xbox.svg'
@@ -207,6 +207,7 @@ export default function LibraryTab({
   const [editTarget, setEditTarget] = useState<Game | null>(null)
   const [previewTarget, setPreviewTarget] = useState<Game | null>(null)
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
+  const [kindFilter, setKindFilter] = useState<'all' | GameKind>('all')
   const [scanning, setScanning] = useState(false)
   const [toolbarStuck, setToolbarStuck] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
@@ -218,6 +219,11 @@ export default function LibraryTab({
   const [query, setQuery] = useState(initialQuery)
   const artAttempted = useRef(new Set<string>())
   const [failedArt, setFailedArt] = useState<Record<string, string>>({})
+  // A new launcher selection starts from "All types".
+  useEffect(() => {
+    setKindFilter('all')
+  }, [storeFilter])
+
   const installedRef = useRef<HTMLDivElement>(null)
   const readyRef = useRef<HTMLElement>(null)
   const pageRef = useRef<HTMLElement>(null)
@@ -693,16 +699,55 @@ export default function LibraryTab({
     return game.source === storeFilter
   }
 
+  const matchesKind = (game: Game): boolean =>
+    kindFilter === 'all' || (game.kind ?? 'game') === kindFilter
+
+  // Per-launcher content types: games, demos, dedicated servers, tools, OSTs.
+  const isLauncherFilter =
+    storeFilter === 'steam' ||
+    storeFilter === 'epic' ||
+    storeFilter === 'xbox' ||
+    storeFilter.startsWith('launcher:')
+
+  const kindOptions = useMemo(() => {
+    if (!isLauncherFilter) return []
+    const pool = games.filter((game) => !game.hidden && matchesFilter(game))
+    const counts = new Map<GameKind, number>()
+    for (const game of pool) {
+      const kind = game.kind ?? 'game'
+      counts.set(kind, (counts.get(kind) ?? 0) + 1)
+    }
+    const labels: Record<GameKind, string> = {
+      game: 'Games',
+      demo: 'Demos',
+      tool: 'Tools',
+      server: 'Servers',
+      soundtrack: 'Soundtracks',
+      other: 'Other'
+    }
+    const options: { value: 'all' | GameKind; label: string; count: number }[] = [
+      { value: 'all', label: 'All types', count: pool.length }
+    ]
+    for (const kind of ['game', 'demo', 'tool', 'server', 'soundtrack', 'other'] as GameKind[]) {
+      const count = counts.get(kind) ?? 0
+      if (count > 0) options.push({ value: kind, label: labels[kind], count })
+    }
+    return options
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, storeFilter, isLauncherFilter])
+
   const installed = isHiddenView
     ? []
     : games.filter(
-        (game) => game.installed !== false && matchesFilter(game) && matchesQuery(game)
+        (game) =>
+          game.installed !== false && matchesFilter(game) && matchesQuery(game) && matchesKind(game)
       )
   const installable = isHiddenView || isInstalledView
     ? []
     : games
         .filter(
-          (game) => game.installed === false && matchesFilter(game) && matchesQuery(game)
+          (game) =>
+            game.installed === false && matchesFilter(game) && matchesQuery(game) && matchesKind(game)
         )
         .sort((a, b) => a.name.localeCompare(b.name))
   const visibleInstallable = showAllInstallable
@@ -971,6 +1016,23 @@ export default function LibraryTab({
                 </span>
                 <span className="add-game-label">Add game</span>
               </button>
+            </div>
+          )}
+
+          {kindOptions.length > 2 && (
+            <div className="library-kind-filter" role="group" aria-label="Content type">
+              {kindOptions.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className={`kind-chip ${kindFilter === option.value ? 'active' : ''}`}
+                  aria-pressed={kindFilter === option.value}
+                  onClick={() => setKindFilter(option.value)}
+                >
+                  {option.label}
+                  <span className="kind-count">{option.count}</span>
+                </button>
+              ))}
             </div>
           )}
 

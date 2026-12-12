@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import { join } from 'path'
 import fs from 'fs'
 import { composeCover, COVER_VERSION, isCardCover } from './cover-art'
-import type { Game, Settings, Site, ThemeSettings } from '../shared/types'
+import type { Game, GameKind, Settings, Site, ThemeSettings } from '../shared/types'
 
 export interface StoredFolder {
   id: string
@@ -26,6 +26,8 @@ export interface StoredSite {
 export interface StoredGame {
   id: string
   name: string
+  /** Resolved content type (game, demo, tool, server, soundtrack). */
+  kind?: GameKind
   exePath?: string
   iconFile?: string
   coverFile?: string
@@ -288,6 +290,7 @@ export function toGame(stored: StoredGame): Game {
   return {
     id: stored.id,
     name: stored.name,
+    kind: stored.kind,
     exePath: stored.exePath,
     addedAt: stored.addedAt,
     icon: iconDataUrl(stored.iconFile),
