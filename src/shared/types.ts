@@ -1,7 +1,20 @@
+export interface SiteFolder {
+  id: string
+  name: string
+  createdAt: number
+}
+
+export interface FolderSnapshot {
+  sites: Site[]
+  folders: SiteFolder[]
+}
+
 export interface Site {
   id: string
   name: string
   url: string
+  /** Set when the site lives inside a folder tile. */
+  folderId?: string
   /** Data URL for the icon, resolved by the main process. */
   icon?: string
   /** Opt-in: hand direct downloads from this site to Free Download Manager. */
@@ -295,6 +308,12 @@ export interface HarborApi {
     refreshIcon: (id: string) => Promise<Site[]>
     refreshAllIcons: () => Promise<Site[]>
     reorder: (ids: string[]) => Promise<Site[]>
+    folders: () => Promise<SiteFolder[]>
+    createFolder: (siteId: string, targetSiteId: string) => Promise<FolderSnapshot>
+    addToFolder: (folderId: string, siteId: string) => Promise<FolderSnapshot>
+    removeFromFolder: (siteId: string) => Promise<FolderSnapshot>
+    renameFolder: (folderId: string, name: string) => Promise<SiteFolder[]>
+    ungroupFolder: (folderId: string) => Promise<FolderSnapshot>
   }
   games: {
     list: () => Promise<Game[]>

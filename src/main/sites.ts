@@ -1,15 +1,18 @@
 import { randomUUID } from 'crypto'
 import { nativeImage, type NativeImage } from 'electron'
 import {
+  readFolders,
   readSites,
+  writeFolders,
   writeSites,
   saveIconFromDataUrl,
   saveIconFromBuffer,
   removeIcon,
   toSite,
+  type StoredFolder,
   type StoredSite
 } from './store'
-import type { Site, SiteInput } from '../shared/types'
+import type { FolderSnapshot, Site, SiteFolder, SiteInput } from '../shared/types'
 
 const ICON_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -349,10 +352,128 @@ export function reorderSites(ids: string[]): Site[] {
   return listSites()
 }
 
+function toFolder(stored: StoredFolder): SiteFolder {
+  return { id: stored.id, name: stored.name, createdAt: stored.createdAt }
+}
+
+export function listFolders(): SiteFolder[] {
+  return readFolders().map(toFolder)
+}
+
+function snapshot(): FolderSnapshot {
+  return { sites: listSites(), folders: listFolders() }
+}
+
+/**
+ * Drops folders with fewer than two members and clears orphan folder ids.
+ * Mutates the site list in place and returns the folders that survive.
+ */
+function pruneFolders(sites: StoredSite[], folders: StoredFolder[]): StoredFolder[] {
+  const folderIds = new Set(folders.map((folder) => folder.id))
+  for (const site of sites) {
+    if (site.folderId && !folderIds.has(site.folderId)) site.folderId = undefined
+  }
+  const counts = new Map<string, number>()
+  for (const site of sites) {
+    if (site.folderId) counts.set(site.folderId, (counts.get(site.folderId) ?? 0) + 1)
+  }
+  const kept = folders.filter((folder) => (counts.get(folder.id) ?? 0) >= 2)
+  const keptIds = new Set(kept.map((folder) => folder.id))
+  for (const site of sites) {
+    if (site.folderId && !keptIds.has(site.folderId)) site.folderId = undefined
+  }
+  return kept
+}
+
+/** Dropping a site on another creates a folder (or adds to its folder). */
+export function createSiteFolder(siteId: string, targetSiteId: string): FolderSnapshot {
+  const sites = readSites()
+  const folders = readFolders()
+  const dragged = sites.find((site) => site.id === siteId)
+  const target = sites.find((site) => site.id === targetSiteId)
+  if (!dragged || !target) throw new Error('Site not found.')
+  if (dragged.id === target.id) return snapshot()
+  // Already sitting in the same folder — nothing to do.
+  if (dragged.folderId && dragged.folderId === target.folderId) return snapshot()
+
+  let folderId = target.folderId
+  if (!folderId) {
+    folderId = randomUUID()
+    folders.push({ id: folderId, name: 'New folder', createdAt: Date.now() })
+    target.folderId = folderId
+  }
+
+  const remaining = sites.filter((site) => site.id !== dragged.id)
+  dragged.folderId = folderId
+  // Keep members contiguous so the folder occupies one grid slot.
+  const lastMember = [...remaining].reverse().find((site) => site.folderId === folderId) ?? target
+  const index = remaining.findIndex((site) => site.id === lastMember.id)
+  remaining.splice(index + 1, 0, dragged)
+
+  const kept = pruneFolders(remaining, folders)
+  writeSites(remaining)
+  writeFolders(kept)
+  return snapshot()
+}
+
+export function addSiteToFolder(folderId: string, siteId: string): FolderSnapshot {
+  const sites = readSites()
+  const folders = readFolders()
+  if (!folders.some((folder) => folder.id === folderId)) throw new Error('Folder not found.')
+  const dragged = sites.find((site) => site.id === siteId)
+  if (!dragged) throw new Error('Site not found.')
+  if (dragged.folderId === folderId) return snapshot()
+
+  const remaining = sites.filter((site) => site.id !== siteId)
+  dragged.folderId = folderId
+  const lastMember = [...remaining].reverse().find((site) => site.folderId === folderId)
+  const index = lastMember ? remaining.findIndex((site) => site.id === lastMember.id) : remaining.length - 1
+  remaining.splice(index + 1, 0, dragged)
+
+  const kept = pruneFolders(remaining, folders)
+  writeSites(remaining)
+  writeFolders(kept)
+  return snapshot()
+}
+
+export function removeSiteFromFolder(siteId: string): FolderSnapshot {
+  const sites = readSites()
+  const site = sites.find((entry) => entry.id === siteId)
+  if (!site) throw new Error('Site not found.')
+  site.folderId = undefined
+  const kept = pruneFolders(sites, readFolders())
+  writeSites(sites)
+  writeFolders(kept)
+  return snapshot()
+}
+
+export function renameSiteFolder(folderId: string, name: string): SiteFolder[] {
+  const folders = readFolders()
+  const folder = folders.find((entry) => entry.id === folderId)
+  if (!folder) throw new Error('Folder not found.')
+  const trimmed = name.trim().slice(0, 40)
+  folder.name = trimmed || 'New folder'
+  writeFolders(folders)
+  return listFolders()
+}
+
+export function ungroupSiteFolder(folderId: string): FolderSnapshot {
+  const sites = readSites()
+  for (const site of sites) {
+    if (site.folderId === folderId) site.folderId = undefined
+  }
+  writeSites(sites)
+  writeFolders(readFolders().filter((folder) => folder.id !== folderId))
+  return snapshot()
+}
+
 export function removeSite(id: string): Site[] {
   const sites = readSites()
   const site = sites.find((entry) => entry.id === id)
   if (site) removeIcon(site.iconFile)
-  writeSites(sites.filter((entry) => entry.id !== id))
+  const remaining = sites.filter((entry) => entry.id !== id)
+  const kept = pruneFolders(remaining, readFolders())
+  writeSites(remaining)
+  writeFolders(kept)
   return listSites()
 }

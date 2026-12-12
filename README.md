@@ -57,10 +57,11 @@
 ### Sites
 
 - Pin any website as a circular tile — Discord-profile sized, adjustable from 48 to 96 px, with automatic icons or custom uploads. Drag a tile to reorder your sites; an accent line shows where it will land, and the order is saved. Automatic icons come from the site's own artwork: web-app manifest icons (often 512 px), apple-touch-icon, then sized `<link rel="icon">` entries. Transparent or uniform padding is trimmed so the logo fills the circle, and **Refresh icons** (header, or right-click → *Refresh icon*) re-fetches them without touching custom uploads.
+- **Site folders:** drop one site's circle onto another and they group into a Start-menu-style folder. The folder is the same circular tile — its sites appear as smaller circles inside (up to four, with a `+N` badge beyond that) and the folder name sits underneath in plain text. Click it to open the folder, rename it inline, remove individual sites, or ungroup the whole thing. Folders drag and reorder like any other tile, and a folder with fewer than two sites removes itself.
 - Pages open in an embedded browser with back/forward/reload, an address bar, and a full-bleed layout.
 - Dark Reader recolors pages to Harbor's palette, with a toggle in Settings → Appearance.
 - Built-in ad and tracker blocking using EasyList, EasyPrivacy, and uBlock-style filter lists.
-- Right-click a site for Open, Open in default browser, Edit, Copy link, **Route downloads through FDM**, and Remove.
+- Right-click a site for Open, Open in default browser, Edit, Copy link, **Route downloads through FDM**, and Remove. Right-click a folder for Open, Rename, and Ungroup.
 - Switching tabs keeps the page exactly where you left it.
 
 ### Themes

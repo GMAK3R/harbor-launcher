@@ -2,8 +2,10 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent
 } from 'react'
 import {
@@ -11,6 +13,8 @@ import {
   ArrowRight,
   Download,
   ExternalLink,
+  FolderMinus,
+  FolderOpen,
   Globe2,
   Link2,
   Loader2,
@@ -20,11 +24,12 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import type { BrowserState, Settings, Site } from '@shared/types'
+import type { BrowserState, FolderSnapshot, Settings, Site, SiteFolder } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import SiteDialog from './SiteDialog'
+import SiteFolderDialog from './SiteFolderDialog'
 
 interface Props {
   settings: Settings | null
@@ -33,25 +38,58 @@ interface Props {
   notify: (message: string) => void
 }
 
+type Slot =
+  | { kind: 'site'; key: string; site: Site }
+  | { kind: 'folder'; key: string; folder: SiteFolder; members: Site[] }
+
+type Hover =
+  | { kind: 'merge-site' | 'merge-folder'; key: string; id: string }
+  | { kind: 'before' | 'after'; key: string }
+
+interface DragState {
+  kind: 'site' | 'folder'
+  id: string
+  key: string
+  startX: number
+  startY: number
+  active: boolean
+}
+
+function siteSlotKey(site: Site): string {
+  return `site:${site.id}`
+}
+
+function folderSlotKey(folderId: string): string {
+  return `folder:${folderId}`
+}
+
+function flattenSlots(list: Slot[]): Site[] {
+  return list.flatMap((slot) => (slot.kind === 'site' ? [slot.site] : slot.members))
+}
+
 export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, notify }: Props) {
   const [sites, setSites] = useState<Site[]>([])
+  const [folders, setFolders] = useState<SiteFolder[]>([])
   const [loaded, setLoaded] = useState(false)
   const [dialog, setDialog] = useState<{ site?: Site } | null>(null)
+  const [folderDialog, setFolderDialog] = useState<{ id: string; focusName?: boolean } | null>(null)
   const [menu, setMenu] = useState<{ site: Site; x: number; y: number } | null>(null)
+  const [folderMenu, setFolderMenu] = useState<{
+    folder: SiteFolder
+    x: number
+    y: number
+  } | null>(null)
   const [removeTarget, setRemoveTarget] = useState<Site | null>(null)
   const [refreshingIcons, setRefreshingIcons] = useState(false)
-  const [dragId, setDragId] = useState<string | null>(null)
-  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null)
-  const dragStateRef = useRef<{
-    id: string
-    startX: number
-    startY: number
-    active: boolean
-  } | null>(null)
-  const dropTargetRef = useRef<{ id: string; after: boolean } | null>(null)
+  const [dragKey, setDragKey] = useState<string | null>(null)
+  const [hover, setHover] = useState<Hover | null>(null)
+  const dragStateRef = useRef<DragState | null>(null)
+  const hoverRef = useRef<Hover | null>(null)
   const suppressClick = useRef(false)
   const sitesRef = useRef(sites)
   sitesRef.current = sites
+  const foldersRef = useRef(folders)
+  foldersRef.current = folders
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -59,7 +97,12 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const iconSize = settings?.iconSize ?? 64
 
   const reload = useCallback(async (): Promise<void> => {
-    setSites(await window.api.sites.list())
+    const [nextSites, nextFolders] = await Promise.all([
+      window.api.sites.list(),
+      window.api.sites.folders()
+    ])
+    setSites(nextSites)
+    setFolders(nextFolders)
     setLoaded(true)
   }, [])
 
@@ -82,6 +125,12 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   }, [])
 
   const activeSite = sites.find((site) => site.id === activeSiteId) ?? null
+  const openFolder = folderDialog
+    ? (folders.find((folder) => folder.id === folderDialog.id) ?? null)
+    : null
+  const openFolderMembers = openFolder
+    ? sites.filter((site) => site.folderId === openFolder.id)
+    : []
 
   useEffect(() => {
     if (loaded && activeSiteId && !sites.some((site) => site.id === activeSiteId)) {
@@ -89,6 +138,12 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
       onActiveSiteChange(null)
     }
   }, [loaded, sites, activeSiteId, onActiveSiteChange])
+
+  useEffect(() => {
+    if (folderDialog && !folders.some((folder) => folder.id === folderDialog.id)) {
+      setFolderDialog(null)
+    }
+  }, [folderDialog, folders])
 
   useLayoutEffect(() => {
     if (!activeSite) return
@@ -130,8 +185,64 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
 
   useEffect(() => {
     if (!activeSite) return
-    window.api.browser.setVisible(!dialog)
-  }, [dialog, activeSite])
+    window.api.browser.setVisible(!dialog && !folderDialog)
+  }, [dialog, folderDialog, activeSite])
+
+  const applySnapshot = useCallback((snapshot: FolderSnapshot): void => {
+    setSites(snapshot.sites)
+    setFolders(snapshot.folders)
+  }, [])
+
+  /** Grid slots: standalone sites, plus one folder tile at its first member. */
+  const slots = useMemo<Slot[]>(() => {
+    const membersByFolder = new Map<string, Site[]>()
+    for (const site of sites) {
+      if (!site.folderId) continue
+      const list = membersByFolder.get(site.folderId)
+      if (list) list.push(site)
+      else membersByFolder.set(site.folderId, [site])
+    }
+
+    const renderedFolders = new Set<string>()
+    const next: Slot[] = []
+    for (const site of sites) {
+      if (!site.folderId) {
+        next.push({ kind: 'site', key: siteSlotKey(site), site })
+        continue
+      }
+      if (renderedFolders.has(site.folderId)) continue
+      renderedFolders.add(site.folderId)
+      const folder = folders.find((entry) => entry.id === site.folderId)
+      if (!folder) continue
+      next.push({
+        kind: 'folder',
+        key: folderSlotKey(folder.id),
+        folder,
+        members: membersByFolder.get(folder.id) ?? [site]
+      })
+    }
+    return next
+  }, [sites, folders])
+
+  const slotsRef = useRef<Slot[]>(slots)
+  slotsRef.current = slots
+
+  const clearHover = useCallback((): void => {
+    if (!hoverRef.current) return
+    hoverRef.current = null
+    setHover(null)
+  }, [])
+
+  const setHoverState = (next: Hover): void => {
+    const current = hoverRef.current
+    if (current && current.kind === next.kind && current.key === next.key) {
+      const currentId = 'id' in current ? current.id : null
+      const nextId = 'id' in next ? next.id : null
+      if (currentId === nextId) return
+    }
+    hoverRef.current = next
+    setHover(next)
+  }
 
   const handleClose = async (): Promise<void> => {
     await window.api.browser.close()
@@ -144,6 +255,11 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     if (suppressClick.current) return
     pendingUrlRef.current = site.url
     onActiveSiteChange(site.id)
+  }
+
+  const openSiteFromFolder = (site: Site): void => {
+    setFolderDialog(null)
+    openRequestedSite(site)
   }
 
   const refreshIcon = async (site: Site): Promise<void> => {
@@ -167,20 +283,19 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     }
   }
 
-  const reorderSites = useCallback(
-    async (id: string, targetId: string, after: boolean): Promise<void> => {
-      const list = sitesRef.current
-      const moved = list.find((entry) => entry.id === id)
-      if (!moved) return
-      const rest = list.filter((entry) => entry.id !== id)
-      const targetIndex = rest.findIndex((entry) => entry.id === targetId)
-      if (targetIndex < 0) return
+  const moveSlot = useCallback(
+    async (dragSlotKey: string, targetSlotKey: string, after: boolean): Promise<void> => {
+      const list = slotsRef.current
+      const moved = list.find((slot) => slot.key === dragSlotKey)
+      const rest = list.filter((slot) => slot.key !== dragSlotKey)
+      const targetIndex = rest.findIndex((slot) => slot.key === targetSlotKey)
+      if (!moved || targetIndex < 0) return
 
       const next = [...rest]
       next.splice(targetIndex + (after ? 1 : 0), 0, moved)
-      setSites(next)
+      setSites(flattenSlots(next))
       try {
-        setSites(await window.api.sites.reorder(next.map((entry) => entry.id)))
+        setSites(await window.api.sites.reorder(flattenSlots(next).map((site) => site.id)))
       } catch (error) {
         notify(getErrorMessage(error))
         void reload()
@@ -188,6 +303,67 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     },
     [notify, reload]
   )
+
+  const mergeSite = useCallback(
+    async (siteId: string, targetSiteId: string): Promise<void> => {
+      try {
+        const target = sitesRef.current.find((site) => site.id === targetSiteId)
+        const joinsExistingFolder = Boolean(target?.folderId)
+        const snapshot = await window.api.sites.createFolder(siteId, targetSiteId)
+        applySnapshot(snapshot)
+        notify(
+          joinsExistingFolder
+            ? 'Added the site to the folder.'
+            : 'Created a folder. Click it to open or rename it.'
+        )
+      } catch (error) {
+        notify(getErrorMessage(error))
+        void reload()
+      }
+    },
+    [applySnapshot, notify, reload]
+  )
+
+  const mergeIntoFolder = useCallback(
+    async (siteId: string, folderId: string): Promise<void> => {
+      try {
+        const folder = foldersRef.current.find((entry) => entry.id === folderId)
+        const snapshot = await window.api.sites.addToFolder(folderId, siteId)
+        applySnapshot(snapshot)
+        notify(`Added the site to ${folder?.name ?? 'the folder'}.`)
+      } catch (error) {
+        notify(getErrorMessage(error))
+        void reload()
+      }
+    },
+    [applySnapshot, notify, reload]
+  )
+
+  const finishDrag = useCallback((): void => {
+    const state = dragStateRef.current
+    const target = hoverRef.current
+    dragStateRef.current = null
+    hoverRef.current = null
+    setDragKey(null)
+    setHover(null)
+    if (!state?.active) return
+
+    // Let the click that follows pointerup pass the guard, then clear it.
+    window.setTimeout(() => {
+      suppressClick.current = false
+    }, 40)
+
+    if (!target) return
+    if (target.kind === 'merge-site') {
+      if (state.kind === 'site') void mergeSite(state.id, target.id)
+      return
+    }
+    if (target.kind === 'merge-folder') {
+      if (state.kind === 'site') void mergeIntoFolder(state.id, target.id)
+      return
+    }
+    void moveSlot(state.key, target.key, target.kind === 'after')
+  }, [mergeIntoFolder, mergeSite, moveSlot])
 
   useEffect(() => {
     const onPointerMove = (event: PointerEvent): void => {
@@ -197,101 +373,158 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 6) return
         state.active = true
         suppressClick.current = true
-        setDragId(state.id)
+        setDragKey(state.key)
       }
 
       const element = document.elementFromPoint(event.clientX, event.clientY)
       const tile = element?.closest<HTMLElement>('.site-tile') ?? null
-      const targetId = tile?.dataset.siteId
-      if (!tile || !targetId || targetId === state.id) {
-        dropTargetRef.current = null
-        setDropTarget(null)
+      const slotKey = tile?.dataset.slotKey
+      if (!tile || !slotKey || slotKey === state.key) {
+        clearHover()
         return
       }
-      const rect = tile.getBoundingClientRect()
-      const after = event.clientX > rect.left + rect.width / 2
-      if (dropTargetRef.current?.id !== targetId || dropTargetRef.current.after !== after) {
-        dropTargetRef.current = { id: targetId, after }
-        setDropTarget(dropTargetRef.current)
+
+      const avatar = element?.closest('.site-avatar')
+      if (avatar && tile.contains(avatar)) {
+        if (state.kind === 'site' && tile.dataset.siteId) {
+          setHoverState({ kind: 'merge-site', key: slotKey, id: tile.dataset.siteId })
+          return
+        }
+        if (state.kind === 'site' && tile.dataset.folderId) {
+          setHoverState({ kind: 'merge-folder', key: slotKey, id: tile.dataset.folderId })
+          return
+        }
       }
+
+      const rect = tile.getBoundingClientRect()
+      setHoverState({
+        kind: event.clientX > rect.left + rect.width / 2 ? 'after' : 'before',
+        key: slotKey
+      })
     }
 
-    const finish = (): void => {
-      const state = dragStateRef.current
-      dragStateRef.current = null
-      const target = dropTargetRef.current
-      dropTargetRef.current = null
-      setDragId(null)
-      setDropTarget(null)
-      if (!state?.active) return
-      // Let the click that follows pointerup pass the guard, then clear it.
-      window.setTimeout(() => {
-        suppressClick.current = false
-      }, 40)
-      if (target) void reorderSites(state.id, target.id, target.after)
-    }
+    const onPointerUp = (): void => finishDrag()
 
     window.addEventListener('pointermove', onPointerMove)
-    window.addEventListener('pointerup', finish)
-    window.addEventListener('pointercancel', finish)
+    window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
     return () => {
       window.removeEventListener('pointermove', onPointerMove)
-      window.removeEventListener('pointerup', finish)
-      window.removeEventListener('pointercancel', finish)
+      window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
     }
-  }, [reorderSites])
+  }, [clearHover, finishDrag])
 
-  const beginDrag = (event: ReactPointerEvent<HTMLDivElement>, site: Site): void => {
-    if (event.button !== 0 || sitesRef.current.length < 2) return
+  const beginDrag = (
+    event: ReactPointerEvent<HTMLElement>,
+    kind: 'site' | 'folder',
+    id: string,
+    key: string
+  ): void => {
+    if (event.button !== 0 || slotsRef.current.length < 2) return
     dragStateRef.current = {
-      id: site.id,
+      kind,
+      id,
+      key,
       startX: event.clientX,
       startY: event.clientY,
       active: false
     }
   }
 
-  const buildSiteMenu = (site: Site): ContextMenuItem[] => [
-    { label: 'Open', icon: <Globe2 size={15} />, onClick: () => openRequestedSite(site) },
-    {
-      label: 'Open in default browser',
-      icon: <ExternalLink size={15} />,
-      onClick: () => {
-        window.api.browser.openExternal(site.url).catch((error) => notify(getErrorMessage(error)))
+  const removeFromFolder = async (site: Site): Promise<void> => {
+    try {
+      const snapshot = await window.api.sites.removeFromFolder(site.id)
+      applySnapshot(snapshot)
+      notify(`Moved ${site.name} out of its folder.`)
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
+  const buildSiteMenu = (site: Site): ContextMenuItem[] => {
+    const items: ContextMenuItem[] = [
+      { label: 'Open', icon: <Globe2 size={15} />, onClick: () => openRequestedSite(site) },
+      {
+        label: 'Open in default browser',
+        icon: <ExternalLink size={15} />,
+        onClick: () => {
+          window.api.browser.openExternal(site.url).catch((error) => notify(getErrorMessage(error)))
+        }
+      },
+      { separator: true },
+      { label: 'Edit site…', icon: <Pencil size={15} />, onClick: () => setDialog({ site }) }
+    ]
+
+    if (site.folderId) {
+      items.push({
+        label: 'Remove from folder',
+        icon: <FolderMinus size={15} />,
+        onClick: () => void removeFromFolder(site)
+      })
+    }
+
+    items.push(
+      {
+        label: 'Refresh icon',
+        icon: <RotateCw size={15} />,
+        onClick: () => void refreshIcon(site)
+      },
+      {
+        label: 'Copy link',
+        icon: <Link2 size={15} />,
+        onClick: () => {
+          window.api.app
+            .copyText(site.url)
+            .then(() => notify('Link copied to clipboard.'))
+            .catch((error) => notify(getErrorMessage(error)))
+        }
+      },
+      { separator: true },
+      {
+        label: 'Route downloads through FDM',
+        icon: <Download size={15} />,
+        checked: site.routeDownloadsToFdm === true,
+        onClick: () => {
+          void toggleFdmRouting(site)
+        }
+      },
+      { separator: true },
+      {
+        label: 'Remove site…',
+        icon: <Trash2 size={15} />,
+        danger: true,
+        onClick: () => setRemoveTarget(site)
       }
+    )
+
+    return items
+  }
+
+  const buildFolderMenu = (folder: SiteFolder): ContextMenuItem[] => [
+    {
+      label: 'Open folder',
+      icon: <FolderOpen size={15} />,
+      onClick: () => setFolderDialog({ id: folder.id })
+    },
+    {
+      label: 'Rename folder…',
+      icon: <Pencil size={15} />,
+      onClick: () => setFolderDialog({ id: folder.id, focusName: true })
     },
     { separator: true },
-    { label: 'Edit site…', icon: <Pencil size={15} />, onClick: () => setDialog({ site }) },
     {
-      label: 'Refresh icon',
-      icon: <RotateCw size={15} />,
-      onClick: () => void refreshIcon(site)
-    },
-    {
-      label: 'Copy link',
-      icon: <Link2 size={15} />,
+      label: 'Ungroup folder',
+      icon: <FolderMinus size={15} />,
       onClick: () => {
-        window.api.app
-          .copyText(site.url)
-          .then(() => notify('Link copied to clipboard.'))
+        window.api.sites
+          .ungroupFolder(folder.id)
+          .then((snapshot) => {
+            applySnapshot(snapshot)
+            notify(`Removed the ${folder.name} folder.`)
+          })
           .catch((error) => notify(getErrorMessage(error)))
       }
-    },
-    { separator: true },
-    {
-      label: 'Route downloads through FDM',
-      icon: <Download size={15} />,
-      checked: site.routeDownloadsToFdm === true,
-      onClick: () => {
-        void toggleFdmRouting(site)
-      }
-    },
-    { separator: true },
-    {
-      label: 'Remove site…',
-      icon: <Trash2 size={15} />,
-      danger: true,
-      onClick: () => setRemoveTarget(site)
     }
   ]
 
@@ -314,7 +547,10 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     if (!removeTarget) return
     try {
       const next = await window.api.sites.remove(removeTarget.id)
+      // Pruning happens in the same call, so read the folders afterwards.
+      const nextFolders = await window.api.sites.folders()
       setSites(next)
+      setFolders(nextFolders)
       notify(`Removed ${removeTarget.name}.`)
       if (removeTarget.id === activeSiteId) {
         await window.api.browser.close()
@@ -332,6 +568,43 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     if (!value) return
     const url = /^https?:\/\//i.test(value) ? value : `https://${value}`
     window.api.browser.open(url).catch((error) => notify(getErrorMessage(error)))
+  }
+
+  const hoverClass = (key: string): string => {
+    if (!hover || hover.key !== key) return ''
+    if (hover.kind === 'merge-site' || hover.kind === 'merge-folder') return 'merge-target'
+    return hover.kind === 'after' ? 'drop-after' : 'drop-before'
+  }
+
+  const miniStyle: CSSProperties = {
+    // Folder tiles show their sites as a small cluster of circles.
+    ['--mini' as string]: `${Math.max(12, Math.round(iconSize * 0.31))}px`,
+    ['--mini-gap' as string]: `${Math.max(2, Math.round(iconSize * 0.05))}px`,
+    ['--mini-font' as string]: `${Math.max(8, Math.round(iconSize * 0.15))}px`,
+    width: Math.round(iconSize * 0.78),
+    height: Math.round(iconSize * 0.78)
+  }
+
+  const renderFolderMinis = (members: Site[]): JSX.Element[] => {
+    const overflow = members.length > 4
+    const shown = overflow ? members.slice(0, 3) : members
+    const minis = shown.map((site) => (
+      <span className="folder-mini" key={site.id} title={site.name}>
+        {site.icon ? (
+          <img src={site.icon} alt="" draggable={false} />
+        ) : (
+          <span className="folder-mini-initial">{site.name.slice(0, 1).toUpperCase()}</span>
+        )}
+      </span>
+    ))
+    if (overflow) {
+      minis.push(
+        <span className="folder-mini folder-more" key="more">
+          +{members.length - 3}
+        </span>
+      )
+    }
+    return minis
   }
 
   return (
@@ -453,51 +726,95 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         </div>
       ) : (
         <div className="sites-grid">
-          {sites.map((site) => (
-            <div
-              className={`site-tile ${menu?.site.id === site.id ? 'menu-open' : ''} ${
-                sites.length > 1 ? 'sortable' : ''
-              } ${dragId === site.id ? 'dragging' : ''} ${
-                dropTarget?.id === site.id
-                  ? dropTarget.after
-                    ? 'drop-after'
-                    : 'drop-before'
-                  : ''
-              }`}
-              key={site.id}
-              data-site-id={site.id}
-              onPointerDown={(event) => beginDrag(event, site)}
-              onContextMenu={(event) => {
-                event.preventDefault()
-                setMenu({ site, x: event.clientX, y: event.clientY })
-              }}
-            >
-              <button
-                className="site-avatar"
-                style={{ width: iconSize, height: iconSize }}
-                onClick={() => openRequestedSite(site)}
-                onKeyDown={(event) => {
-                  if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-                    event.preventDefault()
-                    const rect = event.currentTarget.getBoundingClientRect()
-                    setMenu({ site, x: rect.left + rect.width / 2, y: rect.bottom })
-                  }
+          {slots.map((slot) =>
+            slot.kind === 'site' ? (
+              <div
+                className={`site-tile ${menu?.site.id === slot.site.id ? 'menu-open' : ''} ${
+                  slots.length > 1 ? 'sortable' : ''
+                } ${dragKey === slot.key ? 'dragging' : ''} ${hoverClass(slot.key)}`}
+                key={slot.key}
+                data-site-id={slot.site.id}
+                data-slot-key={slot.key}
+                onPointerDown={(event) => beginDrag(event, 'site', slot.site.id, slot.key)}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setMenu({ site: slot.site, x: event.clientX, y: event.clientY })
                 }}
-                title={site.url}
               >
-                {site.icon ? (
-                  <img src={site.icon} alt={site.name} draggable={false} />
-                ) : (
-                  <span className="site-initial">{site.name.slice(0, 1).toUpperCase()}</span>
-                )}
-              </button>
-              <div className="site-meta">
-                <button className="site-name" onClick={() => openRequestedSite(site)}>
-                  {site.name}
+                <button
+                  className="site-avatar"
+                  style={{ width: iconSize, height: iconSize }}
+                  onClick={() => openRequestedSite(slot.site)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+                      event.preventDefault()
+                      const rect = event.currentTarget.getBoundingClientRect()
+                      setMenu({
+                        site: slot.site,
+                        x: rect.left + rect.width / 2,
+                        y: rect.bottom
+                      })
+                    }
+                  }}
+                  title={slot.site.url}
+                >
+                  {slot.site.icon ? (
+                    <img src={slot.site.icon} alt={slot.site.name} draggable={false} />
+                  ) : (
+                    <span className="site-initial">
+                      {slot.site.name.slice(0, 1).toUpperCase()}
+                    </span>
+                  )}
                 </button>
+                <div className="site-meta">
+                  <button className="site-name" onClick={() => openRequestedSite(slot.site)}>
+                    {slot.site.name}
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            ) : (
+              <div
+                className={`site-tile folder-tile ${
+                  folderMenu?.folder.id === slot.folder.id ? 'menu-open' : ''
+                } ${slots.length > 1 ? 'sortable' : ''} ${
+                  dragKey === slot.key ? 'dragging' : ''
+                } ${hoverClass(slot.key)}`}
+                key={slot.key}
+                data-folder-id={slot.folder.id}
+                data-slot-key={slot.key}
+                onPointerDown={(event) => beginDrag(event, 'folder', slot.folder.id, slot.key)}
+                onContextMenu={(event) => {
+                  event.preventDefault()
+                  setFolderMenu({ folder: slot.folder, x: event.clientX, y: event.clientY })
+                }}
+              >
+                <button
+                  className="site-avatar folder-avatar"
+                  style={{ width: iconSize, height: iconSize }}
+                  onClick={() => {
+                    if (suppressClick.current) return
+                    setFolderDialog({ id: slot.folder.id })
+                  }}
+                  title={`${slot.folder.name} — ${slot.members.length} sites`}
+                >
+                  <span className="folder-grid" style={miniStyle}>
+                    {renderFolderMinis(slot.members)}
+                  </span>
+                </button>
+                <div className="site-meta">
+                  <button
+                    className="site-name"
+                    onClick={() => {
+                      if (suppressClick.current) return
+                      setFolderDialog({ id: slot.folder.id })
+                    }}
+                  >
+                    {slot.folder.name}
+                  </button>
+                </div>
+              </div>
+            )
+          )}
 
           <div className="site-tile">
             <button
@@ -527,6 +844,19 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         />
       )}
 
+      {openFolder && folderDialog && (
+        <SiteFolderDialog
+          folder={openFolder}
+          members={openFolderMembers}
+          autoFocusName={folderDialog.focusName}
+          onClose={() => setFolderDialog(null)}
+          onOpenSite={openSiteFromFolder}
+          onSnapshot={applySnapshot}
+          onFolders={setFolders}
+          notify={notify}
+        />
+      )}
+
       {menu && (
         <ContextMenu
           x={menu.x}
@@ -534,6 +864,18 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
           title={menu.site.name}
           items={buildSiteMenu(menu.site)}
           onClose={() => setMenu(null)}
+        />
+      )}
+
+      {folderMenu && (
+        <ContextMenu
+          x={folderMenu.x}
+          y={folderMenu.y}
+          title={`${folderMenu.folder.name} · ${
+            sites.filter((site) => site.folderId === folderMenu.folder.id).length
+          } sites`}
+          items={buildFolderMenu(folderMenu.folder)}
+          onClose={() => setFolderMenu(null)}
         />
       )}
 

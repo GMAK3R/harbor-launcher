@@ -6,7 +6,13 @@ import {
   removeSite,
   refreshSiteIcon,
   refreshAllSiteIcons,
-  reorderSites
+  reorderSites,
+  listFolders,
+  createSiteFolder,
+  addSiteToFolder,
+  removeSiteFromFolder,
+  renameSiteFolder,
+  ungroupSiteFolder
 } from './sites'
 import {
   listGames,
@@ -98,6 +104,20 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('sites:refreshIcon', (_event, id: string) => refreshSiteIcon(id))
   ipcMain.handle('sites:refreshAllIcons', () => refreshAllSiteIcons())
   ipcMain.handle('sites:reorder', (_event, ids: string[]) => reorderSites(ids))
+  ipcMain.handle('sites:folders', () => listFolders())
+  ipcMain.handle('sites:createFolder', (_event, siteId: string, targetSiteId: string) =>
+    createSiteFolder(siteId, targetSiteId)
+  )
+  ipcMain.handle('sites:addToFolder', (_event, folderId: string, siteId: string) =>
+    addSiteToFolder(folderId, siteId)
+  )
+  ipcMain.handle('sites:removeFromFolder', (_event, siteId: string) =>
+    removeSiteFromFolder(siteId)
+  )
+  ipcMain.handle('sites:renameFolder', (_event, folderId: string, name: string) =>
+    renameSiteFolder(folderId, name)
+  )
+  ipcMain.handle('sites:ungroupFolder', (_event, folderId: string) => ungroupSiteFolder(folderId))
 
   ipcMain.handle('games:list', () => listGames())
   ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))

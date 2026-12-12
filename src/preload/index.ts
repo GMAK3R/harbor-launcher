@@ -21,7 +21,16 @@ const api: HarborApi = {
     remove: (id: string) => ipcRenderer.invoke('sites:remove', id),
     refreshIcon: (id: string) => ipcRenderer.invoke('sites:refreshIcon', id),
     refreshAllIcons: () => ipcRenderer.invoke('sites:refreshAllIcons'),
-    reorder: (ids: string[]) => ipcRenderer.invoke('sites:reorder', ids)
+    reorder: (ids: string[]) => ipcRenderer.invoke('sites:reorder', ids),
+    folders: () => ipcRenderer.invoke('sites:folders'),
+    createFolder: (siteId: string, targetSiteId: string) =>
+      ipcRenderer.invoke('sites:createFolder', siteId, targetSiteId),
+    addToFolder: (folderId: string, siteId: string) =>
+      ipcRenderer.invoke('sites:addToFolder', folderId, siteId),
+    removeFromFolder: (siteId: string) => ipcRenderer.invoke('sites:removeFromFolder', siteId),
+    renameFolder: (folderId: string, name: string) =>
+      ipcRenderer.invoke('sites:renameFolder', folderId, name),
+    ungroupFolder: (folderId: string) => ipcRenderer.invoke('sites:ungroupFolder', folderId)
   },
   games: {
     list: () => ipcRenderer.invoke('games:list'),

@@ -4,11 +4,18 @@ import { join } from 'path'
 import fs from 'fs'
 import type { Game, Settings, Site, ThemeSettings } from '../shared/types'
 
+export interface StoredFolder {
+  id: string
+  name: string
+  createdAt: number
+}
+
 export interface StoredSite {
   id: string
   name: string
   url: string
   iconFile?: string
+  folderId?: string
   /** Whether the icon was fetched automatically or uploaded by the user. */
   iconSource?: 'auto' | 'custom'
   routeDownloadsToFdm?: boolean
@@ -99,6 +106,14 @@ export function readSites(): StoredSite[] {
 
 export function writeSites(sites: StoredSite[]): void {
   writeJson('sites.json', sites)
+}
+
+export function readFolders(): StoredFolder[] {
+  return readJson<StoredFolder[]>('folders.json', [])
+}
+
+export function writeFolders(folders: StoredFolder[]): void {
+  writeJson('folders.json', folders)
 }
 
 export function readGames(): StoredGame[] {
@@ -262,6 +277,7 @@ export function toSite(stored: StoredSite): Site {
     id: stored.id,
     name: stored.name,
     url: stored.url,
+    folderId: stored.folderId,
     createdAt: stored.createdAt,
     icon: iconDataUrl(stored.iconFile),
     routeDownloadsToFdm: stored.routeDownloadsToFdm === true
