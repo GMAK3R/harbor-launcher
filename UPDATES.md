@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.36.3 — 2026-12-12
+
+- YouTube works in the embedded browser again with the ad blocker on. The blocking library's own Electron request handler was crashing Chromium's network service (access violation) as soon as a YouTube page loaded, and its cosmetic filters injected a script that YouTube's Trusted Types policy rejects. Harbor now runs the same EasyList/EasyPrivacy engine through its own request handler, network-only, and never cancels top-level documents or video/player hosts, so playback can't break. YouTube's in-stream ads are muted, sped up, skipped and their overlays hidden inside the page, and the feed/banner ad slots are hidden with CSS; ads and trackers on every other site are blocked as before.
+
 ## v0.36.2 — 2026-12-12
 
 - Fixed the clipped outline on the Library filter tiles. The launcher strip scrolls horizontally with its vertical overflow hidden, and its 2px top padding was smaller than the selected tile's 2px lift plus its 2px accent ring, so the ring and the tile's rounded top corners were sliced off by a straight line. The strip now has real headroom (8px top, 6px sides), so the active and hovered outlines stay whole at both ends of the scroll. Also includes the v0.36.1 fix: card art pinned inside its rounded frame and a toolbar that sticks to the top of the Library.
