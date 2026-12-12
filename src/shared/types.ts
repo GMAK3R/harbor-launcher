@@ -33,7 +33,15 @@ export interface SiteInput {
 
 export type GameSource = 'manual' | 'steam' | 'epic' | 'xbox' | 'launcher'
 
-export type LibraryFilter = 'all' | 'steam' | 'epic' | 'xbox' | 'other' | 'exe' | 'hidden'
+export type LibraryFilter =
+  | 'all'
+  | 'steam'
+  | 'epic'
+  | 'xbox'
+  | 'other'
+  | 'exe'
+  | 'hidden'
+  | `launcher:${string}`
 
 export interface LauncherDetection {
   id: string
@@ -67,8 +75,10 @@ export interface Game {
   source?: GameSource
   /** Steam app id or Epic AppName, used for protocol launching. */
   storeId?: string
-  /** Xbox app launch id (`<package family name>!<application id>`). */
+  /** Xbox app launch id (`<package family name>!<application id>`), or a launcher URI. */
   launchTarget?: string
+  /** Extra arguments for launcher executables (e.g. Prism --launch <id>). */
+  launchArgs?: string[]
   /** Epic namespace/item ids, used to build the install deep link. */
   namespaceId?: string
   itemId?: string

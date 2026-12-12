@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement
+} from 'react'
 import {
   Download,
   ExternalLink,
@@ -38,15 +46,6 @@ interface Props {
 const INSTALLABLE_PAGE_SIZE = 60
 
 type StoreFilter = LibraryFilter
-const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'steam', label: 'Steam' },
-  { value: 'epic', label: 'Epic' },
-  { value: 'xbox', label: 'Xbox' },
-  { value: 'other', label: 'Other' },
-  { value: 'exe', label: 'Exe' },
-  { value: 'hidden', label: 'Hidden' }
-]
 
 function storeLabel(game: Game): string {
   if (game.source === 'steam') return 'Steam'
@@ -383,6 +382,53 @@ export default function LibraryTab({
     return items
   }
 
+  // Only offer filters for libraries that actually have entries. Installable
+  // or store/launcher games are what make Hidden useful; a manual-only library
+  // stays down to All and Exe.
+  const availableFilters = useMemo<Array<{ value: StoreFilter; label: string }>>(() => {
+    const filters: Array<{ value: StoreFilter; label: string }> = [
+      { value: 'all', label: 'All' }
+    ]
+    if (games.some((game) => game.source === 'steam')) {
+      filters.push({ value: 'steam', label: 'Steam' })
+    }
+    if (games.some((game) => game.source === 'epic')) {
+      filters.push({ value: 'epic', label: 'Epic' })
+    }
+    if (games.some((game) => game.source === 'xbox')) {
+      filters.push({ value: 'xbox', label: 'Xbox' })
+    }
+
+    const launcherLabels = [
+      ...new Set(
+        games
+          .filter((game) => game.source === 'launcher')
+          .map((game) => (game.store ?? '').trim() || 'Other')
+      )
+    ].sort((a, b) => a.localeCompare(b))
+    for (const label of launcherLabels) {
+      filters.push({ value: `launcher:${label}` as StoreFilter, label })
+    }
+
+    filters.push({ value: 'exe', label: 'Exe' })
+
+    const hasLauncherPresence =
+      games.some((game) => Boolean(game.source) && game.source !== 'manual') ||
+      games.some((game) => game.installed === false)
+    if (hasLauncherPresence) filters.push({ value: 'hidden', label: 'Hidden' })
+    return filters
+  }, [games])
+
+  useEffect(() => {
+    // Wait for the first load so a saved filter isn't cleared while the list is
+    // still empty.
+    if (!loaded) return
+    if (availableFilters.some((filter) => filter.value === storeFilter)) return
+    setStoreFilter('all')
+    viewRef.current.filter = 'all'
+    onViewChange?.('all', viewRef.current.query)
+  }, [availableFilters, storeFilter, onViewChange, loaded])
+
   const isHiddenView = storeFilter === 'hidden'
   const normalizeSearch = (value: string): string =>
     value
@@ -400,6 +446,10 @@ export default function LibraryTab({
     if (storeFilter === 'all') return true
     if (storeFilter === 'exe') return !game.source || game.source === 'manual'
     if (storeFilter === 'other') return game.source === 'launcher'
+    if (storeFilter.startsWith('launcher:')) {
+      const label = storeFilter.slice('launcher:'.length)
+      return game.source === 'launcher' && ((game.store ?? '').trim() || 'Other') === label
+    }
     return game.source === storeFilter
   }
 
@@ -503,7 +553,7 @@ export default function LibraryTab({
         <div>
           <h1>Library</h1>
           <p className="page-subtitle">
-            Installed games, owned games ready to install, and store entries.
+            Installed games, owned games ready to install, and launcher libraries.
           </p>
         </div>
         <div className="header-actions">
@@ -557,7 +607,7 @@ export default function LibraryTab({
           <div className="library-toolbar">
             <div className="library-toolbar-left">
               <div className="filter-chips" role="group" aria-label="Filter library">
-                {STORE_FILTERS.map((filter) => (
+                {availableFilters.map((filter) => (
                   <button
                     key={filter.value}
                     type="button"

@@ -34,8 +34,10 @@ export interface StoredGame {
   review?: string
   source?: 'manual' | 'steam' | 'epic' | 'xbox' | 'launcher'
   storeId?: string
-  /** Xbox app launch id (`<package family name>!<application id>`). */
+  /** Xbox app launch id (`<package family name>!<application id>`), or a launcher URI. */
   launchTarget?: string
+  /** Extra arguments for launcher executables (e.g. Prism --launch <id>). */
+  launchArgs?: string[]
   namespaceId?: string
   itemId?: string
   installPath?: string
@@ -302,6 +304,7 @@ export function toGame(stored: StoredGame): Game {
     source: stored.source,
     storeId: stored.storeId,
     launchTarget: stored.launchTarget,
+    launchArgs: stored.launchArgs,
     namespaceId: stored.namespaceId,
     itemId: stored.itemId,
     installPath: stored.installPath,

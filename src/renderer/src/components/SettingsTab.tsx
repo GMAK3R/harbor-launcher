@@ -296,8 +296,9 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
           <div className="launchbox-block">
             <h3>Missing box art</h3>
             <p className="hint">
-              Covers that Steam, Epic, or a game's own executable can't provide are filled from the
-              LaunchBox Games Database. The metadata download is a one-time ~110 MB.
+              Covers that Steam, Epic, Xbox, a launcher, or a game's own executable can't provide
+              are filled from the LaunchBox Games Database. The metadata download is a one-time
+              ~110 MB.
             </p>
             {launchbox?.ready ? (
               <>
@@ -345,7 +346,8 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             <h3>Other launchers</h3>
             <p className="hint">
               Harbor checks for GOG Galaxy, Ubisoft Connect, EA app, Battle.net, Rockstar, and
-              others on each scan. Imported games appear under the Library&apos;s Other filter.
+              Minecraft launchers (CurseForge, Prism, PolyMC, MultiMC, ATLauncher, Modrinth,
+              GDLauncher, Technic) on each scan. Imported games get their own Library filter.
             </p>
             {launchers.length === 0 ? (
               <p className="hint">Run Scan stores in the Library to detect launchers.</p>

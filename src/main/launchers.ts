@@ -3,6 +3,15 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { basename, isAbsolute, join, normalize } from 'path'
 import { lookupLaunchBoxArt } from './launchbox'
 import { dataDir } from './store'
+import { scanMinecraftLaunchers } from './minecraft'
+import type {
+  LauncherDetection,
+  LauncherGame,
+  LauncherProviderResult,
+  LauncherScanResult
+} from './launcher-types'
+
+type ProviderResult = LauncherProviderResult
 
 /**
  * Installed games from launchers Harbor doesn't integrate with directly.
@@ -17,37 +26,6 @@ import { dataDir } from './store'
  * Launchers that keep their game list in formats Harbor can't read yet are
  * still detected and listed in Settings, so it's clear they were found.
  */
-
-export interface LauncherGame {
-  launcherId: string
-  storeLabel: string
-  storeId: string
-  name: string
-  installPath: string
-  exePath?: string
-  iconPath?: string
-  launchUri?: string
-  coverUrl?: string
-}
-
-export interface LauncherDetection {
-  id: string
-  label: string
-  path: string | null
-  supported: boolean
-  games: number
-}
-
-export interface LauncherScanResult {
-  games: LauncherGame[]
-  launchers: LauncherDetection[]
-  errors: string[]
-}
-
-interface ProviderResult {
-  detection: LauncherDetection
-  games: LauncherGame[]
-}
 
 interface LauncherCache {
   scannedAt: number
@@ -668,6 +646,7 @@ export async function scanOtherLaunchers(): Promise<LauncherScanResult> {
     .filter((result): result is ProviderResult => Boolean(result))
     .filter((result) => result.detection.path !== null || result.detection.games > 0)
   found.push(...detectionOnlyProviders())
+  found.push(...(await scanMinecraftLaunchers()))
 
   const games = found.flatMap((result) => result.games)
   for (const game of games) {

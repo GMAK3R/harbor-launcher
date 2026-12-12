@@ -719,8 +719,9 @@ interface ScannedGame {
   iconPath?: string
   namespaceId?: string
   itemId?: string
-  /** Xbox app launch id (`<package family name>!<application id>`). */
+  /** Xbox app launch id or launcher URI. */
   launchTarget?: string
+  launchArgs?: string[]
   installed?: boolean
   imageUrl?: string
   coverPath?: string
@@ -917,6 +918,8 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     exePath: game.exePath,
     iconPath: game.iconPath,
     launchTarget: game.launchUri,
+    launchArgs: game.launchArgs,
+    description: game.description,
     storeLabel: game.storeLabel,
     installed: true,
     coverUrl: game.coverUrl
@@ -999,6 +1002,13 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.launchTarget = scanned.launchTarget
         dirty = true
       }
+      if (
+        scanned.launchArgs &&
+        JSON.stringify(existing.launchArgs ?? []) !== JSON.stringify(scanned.launchArgs)
+      ) {
+        existing.launchArgs = scanned.launchArgs
+        dirty = true
+      }
       if (scanned.exePath && existing.exePath !== scanned.exePath) {
         existing.exePath = scanned.exePath
         dirty = true
@@ -1059,6 +1069,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       namespaceId: scanned.namespaceId,
       itemId: scanned.itemId,
       launchTarget: scanned.launchTarget,
+      launchArgs: scanned.launchArgs,
       installPath: scanned.installPath,
       exePath: scanned.exePath,
       iconFile:

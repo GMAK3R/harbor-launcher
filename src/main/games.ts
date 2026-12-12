@@ -413,6 +413,20 @@ export async function launchGame(id: string): Promise<void> {
       }
     }
     if (game.exePath && fs.existsSync(game.exePath)) {
+      if (game.launchArgs && game.launchArgs.length > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const child = spawn(game.exePath as string, game.launchArgs as string[], {
+            detached: true,
+            stdio: 'ignore'
+          })
+          child.once('error', reject)
+          child.once('spawn', () => {
+            child.unref()
+            resolve()
+          })
+        })
+        return
+      }
       const error = await shell.openPath(game.exePath)
       if (error) throw new Error(error)
       return
@@ -438,6 +452,13 @@ export async function openGameStore(id: string): Promise<void> {
 
 export async function showGameInFolder(id: string): Promise<void> {
   const game = findGame(id)
+  // Instances and launcher games live in their install folder, not next to the
+  // launcher executable.
+  if (game.source === 'launcher' && game.installPath && fs.existsSync(game.installPath)) {
+    const error = await shell.openPath(game.installPath)
+    if (error) throw new Error(error)
+    return
+  }
   if (game.exePath) {
     shell.showItemInFolder(game.exePath)
     return

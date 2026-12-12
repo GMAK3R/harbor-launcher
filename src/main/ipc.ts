@@ -168,9 +168,10 @@ export function registerIpcHandlers(): void {
     (_event, view: { filter?: string; query?: string }) => {
       const settings = getSettings()
       const filters = ['all', 'steam', 'epic', 'xbox', 'other', 'exe', 'hidden']
+      const requested = typeof view?.filter === 'string' ? view.filter : ''
       const filter =
-        typeof view?.filter === 'string' && filters.includes(view.filter)
-          ? (view.filter as typeof settings.libraryFilter)
+        filters.includes(requested) || requested.startsWith('launcher:')
+          ? (requested as typeof settings.libraryFilter)
           : settings.libraryFilter
       const query =
         typeof view?.query === 'string' ? view.query.slice(0, 200) : settings.libraryQuery
