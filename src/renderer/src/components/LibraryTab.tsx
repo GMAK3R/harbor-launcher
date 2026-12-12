@@ -43,6 +43,7 @@ const STORE_FILTERS: Array<{ value: StoreFilter; label: string }> = [
   { value: 'steam', label: 'Steam' },
   { value: 'epic', label: 'Epic' },
   { value: 'xbox', label: 'Xbox' },
+  { value: 'other', label: 'Other' },
   { value: 'exe', label: 'Exe' },
   { value: 'hidden', label: 'Hidden' }
 ]
@@ -51,6 +52,7 @@ function storeLabel(game: Game): string {
   if (game.source === 'steam') return 'Steam'
   if (game.source === 'epic') return 'Epic'
   if (game.source === 'xbox') return 'Xbox'
+  if (game.source === 'launcher') return game.store ?? 'Other'
   return 'Exe'
 }
 
@@ -251,11 +253,20 @@ export default function LibraryTab({
     try {
       const summary = await window.api.games.scanStores()
       setGames(summary.games)
-      const found = summary.steam + summary.epic + summary.xbox
+      const launcherInfo = (summary.launchers ?? []).filter((launcher) => launcher.supported)
+      const launcherNames = launcherInfo
+        .filter((launcher) => launcher.games > 0)
+        .map((launcher) => launcher.label)
+      const found =
+        summary.steam +
+        summary.epic +
+        summary.xbox +
+        launcherInfo.reduce((total, launcher) => total + launcher.games, 0)
       const stores = [
         summary.steam > 0 ? 'Steam' : null,
         summary.epic > 0 ? 'Epic' : null,
-        summary.xbox > 0 ? 'Xbox' : null
+        summary.xbox > 0 ? 'Xbox' : null,
+        ...launcherNames
       ]
         .filter(Boolean)
         .join(', ')
@@ -267,7 +278,7 @@ export default function LibraryTab({
       } else if (summary.errors.length > 0) {
         notify(summary.errors[0])
       } else if (found === 0 && summary.owned === 0) {
-        notify('No Steam, Epic, or Xbox games were found on this PC.')
+        notify('No Steam, Epic, Xbox, or other launcher games were found on this PC.')
       } else {
         notify(`All ${found} installed store games are already in your library.`)
       }
@@ -388,6 +399,7 @@ export default function LibraryTab({
     if (game.hidden) return false
     if (storeFilter === 'all') return true
     if (storeFilter === 'exe') return !game.source || game.source === 'manual'
+    if (storeFilter === 'other') return game.source === 'launcher'
     return game.source === storeFilter
   }
 
@@ -519,8 +531,9 @@ export default function LibraryTab({
           </div>
           <h2>Your library is empty</h2>
           <p>
-            Scan your installed Steam, Epic, and Xbox libraries, add a game executable, or paste a
-            store link to pull in official box art, release details, and review scores.
+            Scan your installed Steam, Epic, Xbox, and other launcher libraries, add a game
+            executable, or paste a store link to pull in official box art, release details, and
+            review scores.
           </p>
           <div className="empty-actions">
             <button className="btn btn-primary" onClick={scanStores} disabled={scanning}>

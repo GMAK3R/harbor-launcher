@@ -2,10 +2,11 @@ import { execFile } from 'child_process'
 import { randomUUID } from 'crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs'
 import { join, normalize } from 'path'
-import { net } from 'electron'
+import { app, nativeImage, net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
 import { fillMissingBoxArtQuiet } from './launchbox'
 import { fetchXboxProduct, scanXbox, scanXboxOwned } from './xbox'
+import { scanOtherLaunchers } from './launchers'
 import {
   dataDir,
   getSettings,
@@ -14,6 +15,7 @@ import {
   removeIcon,
   repadCover,
   saveCoverFromBuffer,
+  saveIconFromBuffer,
   saveSettings,
   toGame,
   writeGames,
@@ -712,6 +714,9 @@ interface ScannedGame {
   storeUrl?: string
   storeLabel: string
   description?: string
+  exePath?: string
+  iconFile?: string
+  iconPath?: string
   namespaceId?: string
   itemId?: string
   /** Xbox app launch id (`<package family name>!<application id>`). */
@@ -844,6 +849,23 @@ async function coverFor(
   }
 }
 
+/** Extracts the icon for a discovered launcher game (once per entry). */
+async function extractLauncherIcon(scanned: ScannedGame): Promise<string | undefined> {
+  try {
+    let image = null
+    if (scanned.iconPath && existsSync(scanned.iconPath)) {
+      image = nativeImage.createFromPath(scanned.iconPath)
+    }
+    if ((!image || image.isEmpty()) && scanned.exePath && existsSync(scanned.exePath)) {
+      image = await app.getFileIcon(scanned.exePath, { size: 'large' })
+    }
+    if (!image || image.isEmpty()) return undefined
+    return saveIconFromBuffer(image.toPNG())
+  } catch {
+    return undefined
+  }
+}
+
 export async function scanGameStores(): Promise<StoreScanSummary> {
   const settings = getSettings()
   const ignored = new Set(settings.ignoredStoreGames ?? [])
@@ -885,7 +907,22 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     imageUrl: game.posterUrl
   }))
 
-  const installedGames = [...steam.apps, ...epic.installed, ...xboxGames]
+  const other = await scanOtherLaunchers()
+  errors.push(...other.errors)
+  const launcherGames: ScannedGame[] = other.games.map((game) => ({
+    source: 'launcher' as const,
+    storeId: game.storeId,
+    name: game.name,
+    installPath: game.installPath,
+    exePath: game.exePath,
+    iconPath: game.iconPath,
+    launchTarget: game.launchUri,
+    storeLabel: game.storeLabel,
+    installed: true,
+    coverUrl: game.coverUrl
+  }))
+
+  const installedGames = [...steam.apps, ...epic.installed, ...xboxGames, ...launcherGames]
   const installedKeys = new Set(
     installedGames.map((game) => entryKey(game.source, game.storeId))
   )
@@ -962,6 +999,21 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.launchTarget = scanned.launchTarget
         dirty = true
       }
+      if (scanned.exePath && existing.exePath !== scanned.exePath) {
+        existing.exePath = scanned.exePath
+        dirty = true
+      }
+      if (scanned.iconFile && !existing.iconFile) {
+        existing.iconFile = scanned.iconFile
+        dirty = true
+      }
+      if (!existing.iconFile && scanned.source === 'launcher') {
+        const iconFile = await extractLauncherIcon(scanned)
+        if (iconFile) {
+          existing.iconFile = iconFile
+          dirty = true
+        }
+      }
       if (existing.installed === false) {
         existing.installed = true
         dirty = true
@@ -1008,6 +1060,10 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       itemId: scanned.itemId,
       launchTarget: scanned.launchTarget,
       installPath: scanned.installPath,
+      exePath: scanned.exePath,
+      iconFile:
+        scanned.iconFile ??
+        (scanned.source === 'launcher' ? await extractLauncherIcon(scanned) : undefined),
       store: scanned.storeLabel,
       storeUrl: scanned.storeUrl ?? art.storeUrl,
       description: scanned.description,
@@ -1069,6 +1125,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     steam: steam.apps.length,
     epic: epic.installed.length,
     xbox: xboxGames.length,
+    launchers: other.launchers,
     owned: ownedGames.length,
     added,
     updated,

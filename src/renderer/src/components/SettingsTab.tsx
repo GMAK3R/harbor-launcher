@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, Download, FolderOpen, Loader2, Waves } from 'lucide-react'
-import type { LaunchBoxInfo, QbConnectionSettings, QbTestResult, Settings } from '@shared/types'
+import type {
+  LauncherDetection,
+  LaunchBoxInfo,
+  QbConnectionSettings,
+  QbTestResult,
+  Settings
+} from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 
 interface Props {
@@ -19,6 +25,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [fdmDetected, setFdmDetected] = useState<string | null>(null)
   const [launchbox, setLaunchbox] = useState<LaunchBoxInfo | null>(null)
   const [launchboxBusy, setLaunchboxBusy] = useState(false)
+  const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
 
   useEffect(() => {
@@ -29,6 +36,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     window.api.settings.dataFolder().then(setDataFolder)
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
     window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
+    window.api.games.launchers().then(setLaunchers).catch(() => undefined)
   }, [])
 
   const updateQb = (key: keyof QbConnectionSettings, value: string): void => {
@@ -330,6 +338,32 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             )}
             {launchboxBusy && (
               <p className="hint">Downloading and indexing. This can take a minute or two.</p>
+            )}
+          </div>
+
+          <div className="launcher-block">
+            <h3>Other launchers</h3>
+            <p className="hint">
+              Harbor checks for GOG Galaxy, Ubisoft Connect, EA app, Battle.net, Rockstar, and
+              others on each scan. Imported games appear under the Library&apos;s Other filter.
+            </p>
+            {launchers.length === 0 ? (
+              <p className="hint">Run Scan stores in the Library to detect launchers.</p>
+            ) : (
+              <div className="launcher-rows">
+                {launchers.map((launcher) => (
+                  <div className="launcher-row" key={launcher.id}>
+                    <span className="launcher-name" title={launcher.path ?? undefined}>
+                      {launcher.label}
+                    </span>
+                    <span className="launcher-status">
+                      {launcher.supported
+                        ? `${launcher.games} game${launcher.games === 1 ? '' : 's'}`
+                        : 'Detected · import not supported'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 

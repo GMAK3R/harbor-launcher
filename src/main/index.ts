@@ -60,10 +60,14 @@ app.whenReady().then(async () => {
   setTimeout(() => {
     void autoScanGameStores().then((summary) => {
       if (!summary || summary.added === 0) return
+      const launcherNames = (summary.launchers ?? [])
+        .filter((launcher) => launcher.supported && launcher.games > 0)
+        .map((launcher) => launcher.label)
       const stores = [
         summary.steam > 0 ? 'Steam' : null,
         summary.epic > 0 ? 'Epic' : null,
-        summary.xbox > 0 ? 'Xbox' : null
+        summary.xbox > 0 ? 'Xbox' : null,
+        ...launcherNames
       ]
         .filter(Boolean)
         .join(', ')

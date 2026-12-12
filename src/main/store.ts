@@ -32,7 +32,7 @@ export interface StoredGame {
   storeUrl?: string
   description?: string
   review?: string
-  source?: 'manual' | 'steam' | 'epic' | 'xbox'
+  source?: 'manual' | 'steam' | 'epic' | 'xbox' | 'launcher'
   storeId?: string
   /** Xbox app launch id (`<package family name>!<application id>`). */
   launchTarget?: string

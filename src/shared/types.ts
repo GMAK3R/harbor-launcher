@@ -31,9 +31,18 @@ export interface SiteInput {
   routeDownloadsToFdm?: boolean
 }
 
-export type GameSource = 'manual' | 'steam' | 'epic' | 'xbox'
+export type GameSource = 'manual' | 'steam' | 'epic' | 'xbox' | 'launcher'
 
-export type LibraryFilter = 'all' | 'steam' | 'epic' | 'xbox' | 'exe' | 'hidden'
+export type LibraryFilter = 'all' | 'steam' | 'epic' | 'xbox' | 'other' | 'exe' | 'hidden'
+
+export interface LauncherDetection {
+  id: string
+  label: string
+  path: string | null
+  /** Harbor can import installed games from this launcher. */
+  supported: boolean
+  games: number
+}
 
 export interface LaunchBoxInfo {
   ready: boolean
@@ -83,6 +92,8 @@ export interface StoreScanSummary {
   steam: number
   epic: number
   xbox: number
+  /** Other launchers found on the PC, with how many games each provided. */
+  launchers: LauncherDetection[]
   /** Owned games that are not installed yet. */
   owned: number
   added: number
@@ -328,6 +339,7 @@ export interface HarborApi {
     chooseExecutable: (id: string) => Promise<Game | null>
     applyStore: (id: string, url: string) => Promise<Game>
     scanStores: () => Promise<StoreScanSummary>
+    launchers: () => Promise<LauncherDetection[]>
     restoreHidden: () => Promise<StoreScanSummary>
     install: (id: string) => Promise<void>
     preview: (id: string) => Promise<GamePreview>

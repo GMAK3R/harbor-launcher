@@ -401,6 +401,24 @@ export async function launchGame(id: string): Promise<void> {
     await launchXboxGame(game.launchTarget)
     return
   }
+  if (game.source === 'launcher') {
+    // GOG/EA/Ubisoft/Battle.net games usually have a store URI; Rockstar and
+    // GOG entries fall back to the executable when they don't.
+    if (game.launchTarget) {
+      try {
+        await shell.openExternal(game.launchTarget)
+        return
+      } catch {
+        // The protocol may not be registered; use the executable instead.
+      }
+    }
+    if (game.exePath && fs.existsSync(game.exePath)) {
+      const error = await shell.openPath(game.exePath)
+      if (error) throw new Error(error)
+      return
+    }
+    throw new Error('This launcher entry has no executable. Edit it to attach one.')
+  }
 
   if (!game.exePath) {
     throw new Error('This entry has no executable. Open its store page instead.')

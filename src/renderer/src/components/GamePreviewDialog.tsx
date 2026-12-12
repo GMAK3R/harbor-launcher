@@ -93,7 +93,9 @@ export default function GamePreviewDialog({
                   ? 'Epic'
                   : game.source === 'xbox'
                     ? 'Xbox'
-                    : 'Exe'}
+                    : game.source === 'launcher'
+                      ? (game.store ?? 'Other')
+                      : 'Exe'}
             </span>
             {installable && <span className="preview-owned">Owned · not installed</span>}
             {game.review && <span className="preview-review">{game.review}</span>}

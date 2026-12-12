@@ -33,6 +33,7 @@ import {
 } from './games'
 import { searchSteam } from './stores'
 import { restoreHiddenStoreGames, scanGameStores } from './store-scan'
+import { listDetectedLaunchers } from './launchers'
 import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './launchbox'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
@@ -120,6 +121,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('sites:ungroupFolder', (_event, folderId: string) => ungroupSiteFolder(folderId))
 
   ipcMain.handle('games:list', () => listGames())
+  ipcMain.handle('games:launchers', () => listDetectedLaunchers())
   ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))
   ipcMain.handle('games:addFromStore', (_event, url: string) => addGameFromStore(url))
   ipcMain.handle('games:update', (_event, id: string, input: GameUpdate) => updateGame(id, input))
@@ -165,7 +167,7 @@ export function registerIpcHandlers(): void {
     'settings:setLibraryView',
     (_event, view: { filter?: string; query?: string }) => {
       const settings = getSettings()
-      const filters = ['all', 'steam', 'epic', 'xbox', 'exe', 'hidden']
+      const filters = ['all', 'steam', 'epic', 'xbox', 'other', 'exe', 'hidden']
       const filter =
         typeof view?.filter === 'string' && filters.includes(view.filter)
           ? (view.filter as typeof settings.libraryFilter)

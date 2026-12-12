@@ -40,6 +40,7 @@ const api: HarborApi = {
     chooseExecutable: (id: string) => ipcRenderer.invoke('games:chooseExecutable', id),
     applyStore: (id: string, url: string) => ipcRenderer.invoke('games:applyStore', id, url),
     scanStores: () => ipcRenderer.invoke('games:scanStores'),
+    launchers: () => ipcRenderer.invoke('games:launchers'),
     restoreHidden: () => ipcRenderer.invoke('games:restoreHidden'),
     install: (id: string) => ipcRenderer.invoke('games:install', id),
     preview: (id: string) => ipcRenderer.invoke('games:preview', id),
