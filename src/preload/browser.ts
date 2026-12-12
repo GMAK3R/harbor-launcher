@@ -25,10 +25,26 @@ try {
   enabled = true
 }
 
+/**
+ * Sites that render their own dark theme and whose players Dark Reader breaks:
+ * repainting YouTube's player layers puts its background colour on top of the
+ * video, which showed up as a black rectangle over playback.
+ */
+const DARK_READER_BLOCKED =
+  /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|twitch\.tv|netflix\.com|primevideo\.com|disneyplus\.com|max\.com|hulu\.com)$/i
+
+function canRecolor(): boolean {
+  try {
+    return !DARK_READER_BLOCKED.test(location.hostname)
+  } catch {
+    return true
+  }
+}
+
 function apply(value: boolean): void {
   enabled = value
   try {
-    if (value) DarkReader.enable(THEME)
+    if (value && canRecolor()) DarkReader.enable(THEME)
     else DarkReader.disable()
   } catch (error) {
     console.error('Harbor theme could not be applied:', error)
