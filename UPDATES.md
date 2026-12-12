@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.36.0 — 2026-12-12
+
+- Every Library card is now composed by one built-in cover pipeline. Portrait art (Steam capsules, Epic tall boxes, Xbox posters, LaunchBox scans) is scaled to fill the 2:3 card with a centre crop, while square or landscape art (Modrinth/Minecraft instance icons, store banners) keeps its whole frame over a blurred wash of itself — no card ever shows letterbox bars again. Covers store the pipeline version they were built with, so a scan rebuilds older cards in place without extra downloads, and entries built from landscape art keep looking for real portrait box art. Right-click a game for Refit box art, or run Settings → Box art fit → Repair cover art to rebuild the whole library.
+
 ## v0.35.0 — 2026-12-12
 
 - Modrinth App instances now show their real pack icons and custom icons. Harbor reads the app's SQLite app.db read-only through Windows' built-in winsqlite3.dll (no extra dependency) to get each profile's display name and icon path, uses the cached pack/custom icon as the card cover, and refreshes both the cover and cached icon when that source changes. Existing entries adopt the Modrinth display name while custom renames are preserved. Other Minecraft launchers use their instance icon.png as the card cover when present. Verified with the live BedrockJava profile: the card shows the actual pack art in a 420x630 cover, a simulated icon change rebuilds it, and subsequent scans are idle.
