@@ -263,7 +263,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('browser:open', (event, url: string) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win) throw new Error('Window not found.')
-    openSite(win, url)
+    return openSite(win, url)
   })
   ipcMain.handle('browser:close', () => closeBrowser())
   ipcMain.on('browser:setBounds', (_event, rect: Rect) => setBrowserBounds(rect))

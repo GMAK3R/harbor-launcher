@@ -234,6 +234,7 @@ const YOUTUBE_AD_SCRIPT = `(() => {
   if (window.__harborAdSkipper) return
   window.__harborAdSkipper = true
   let mutedByHarbor = false
+  let seekedThisAd = false
   const tick = () => {
     const player = document.querySelector('.html5-video-player')
     const video = document.querySelector('video')
@@ -247,6 +248,7 @@ const YOUTUBE_AD_SCRIPT = `(() => {
         mutedByHarbor = false
       }
       if (video.playbackRate !== 1) video.playbackRate = 1
+      seekedThisAd = false
       return
     }
     if (!video.muted) {
@@ -266,6 +268,14 @@ const YOUTUBE_AD_SCRIPT = `(() => {
     }
     // Unskippable spot: mute it and rush it at 16x so it clears in a second.
     if (video.playbackRate < 16) video.playbackRate = 16
+    // Long/unskippable break (some run for minutes): jump to its last frame
+    // once, so a missed response can never hold the video hostage.
+    if (!seekedThisAd && Number.isFinite(video.duration) && video.duration > 0) {
+      seekedThisAd = true
+      try {
+        video.currentTime = Math.max(0, video.duration - 0.15)
+      } catch (error) {}
+    }
   }
   setInterval(tick, 500)
   tick()
@@ -288,14 +298,36 @@ const guardedViews = new Set<number>()
  * inline scripts, which is the only way to catch the `ytInitialPlayerResponse`
  * that the first watch page embeds in its HTML.
  */
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out`)), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      }
+    )
+  })
+}
+
 async function installYouTubeGuard(wc: WebContents): Promise<void> {
   if (guardedViews.has(wc.id)) return
   try {
     if (!wc.debugger.isAttached()) wc.debugger.attach('1.3')
-    await wc.debugger.sendCommand('Page.enable')
-    await wc.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
-      source: YOUTUBE_AD_GUARD
-    })
+    // Never let a slow debugger hold up a navigation; the in-page fallback still
+    // covers the page if this does not land.
+    await withTimeout(wc.debugger.sendCommand('Page.enable'), 2000, 'Page.enable')
+    await withTimeout(
+      wc.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
+        source: YOUTUBE_AD_GUARD
+      }),
+      2000,
+      'YouTube guard'
+    )
     guardedViews.add(wc.id)
     wc.once('destroyed', () => guardedViews.delete(wc.id))
   } catch (error) {
@@ -378,6 +410,7 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
   const wc = view.webContents
 
   wc.on('did-start-loading', pushState)
+  wc.on('render-process-gone', () => guardedViews.delete(wc.id))
   wc.on('did-stop-loading', pushState)
   wc.on('did-navigate', pushState)
   wc.on('did-navigate-in-page', () => {
@@ -388,6 +421,8 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
   wc.on('dom-ready', () => {
     void applyDiscordThemeToView()
     void applySiteHelpers(wc)
+    // Covers a restarted renderer: the next document still gets the guard.
+    void installYouTubeGuard(wc)
   })
   wc.on('did-finish-load', () => {
     void applyDiscordThemeToView()
@@ -464,7 +499,7 @@ function findSiteIdForUrl(url: string): string | null {
   }
 }
 
-export function openSite(win: BrowserWindow, url: string): void {
+export async function openSite(win: BrowserWindow, url: string): Promise<void> {
   if (!/^https?:\/\//i.test(url)) {
     throw new Error('Only http and https URLs can be opened here.')
   }
@@ -484,7 +519,16 @@ export function openSite(win: BrowserWindow, url: string): void {
     session = { view, win }
     attached = false
     wireEvents(win, view)
-    void installYouTubeGuard(view.webContents)
+    // A fresh WebContentsView has no renderer until it loads something, and the
+    // debugger's Page domain cannot be enabled before that - loading a blank
+    // document first is what makes the document-start guard installable ahead
+    // of YouTube's own scripts.
+    try {
+      await view.webContents.loadURL('about:blank')
+    } catch {
+      // Fall through; the guard retries on the next document.
+    }
+    await installYouTubeGuard(view.webContents)
   }
 
   const view = session.view
