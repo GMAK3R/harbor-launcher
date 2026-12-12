@@ -4,7 +4,8 @@ import { Request as AdblockRequest, type RequestType } from '@ghostery/adblocker
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { getSettings } from './store'
-import { isYouTubeView } from './browser'
+import { isAuthView, isYouTubeView } from './browser'
+import { isAuthHost } from '../shared/auth-pages'
 
 let blocker: ElectronBlocker | null = null
 let enabled = true
@@ -66,7 +67,9 @@ function installFiltering(ses: Session): void {
     if (
       details.resourceType === 'mainFrame' ||
       isMediaHost(details.url) ||
-      (typeof details.webContentsId === 'number' && isYouTubeView(details.webContentsId))
+      isAuthHost(details.url) ||
+      (typeof details.webContentsId === 'number' &&
+        (isYouTubeView(details.webContentsId) || isAuthView(details.webContentsId)))
     ) {
       callback({})
       return

@@ -1,5 +1,6 @@
 import { ipcRenderer } from 'electron'
 import * as DarkReader from 'darkreader'
+import { isAuthPage } from '../shared/auth-pages'
 
 /**
  * Runs inside the embedded browser view. Recolors the current page with
@@ -35,6 +36,9 @@ const DARK_READER_BLOCKED =
 
 function canRecolor(): boolean {
   try {
+    // Sign-in pages are never recoloured: they must look and behave exactly as
+    // the provider built them.
+    if (isAuthPage(location.href)) return false
     return !DARK_READER_BLOCKED.test(location.hostname)
   } catch {
     return true

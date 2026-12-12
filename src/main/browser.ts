@@ -2,6 +2,7 @@ import { BrowserWindow, WebContentsView, shell, type WebContents } from 'electro
 import { randomUUID } from 'crypto'
 import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
+import { isAuthPage } from '../shared/auth-pages'
 import { getSettings, readSites } from './store'
 import { addTorrents } from './qbittorrent'
 import { bundleDiscordTheme } from './discord-css'
@@ -374,8 +375,21 @@ export function isYouTubeView(webContentsId: number): boolean {
   }
 }
 
+/** True when the tab is sitting on a sign-in page, which is left untouched. */
+export function isAuthView(webContentsId: number): boolean {
+  const tab = tabs.find((entry) => entry.view.webContents.id === webContentsId)
+  if (!tab) return false
+  try {
+    return isAuthPage(tab.view.webContents.getURL())
+  } catch {
+    return false
+  }
+}
+
 async function applySiteHelpers(webContents: WebContents): Promise<void> {
-  if (!isYouTubeUrl(webContents.getURL())) return
+  const url = webContents.getURL()
+  // Sign-in flows get the page exactly as the provider ships it.
+  if (isAuthPage(url) || !isYouTubeUrl(url)) return
   try {
     await webContents.insertCSS(YOUTUBE_AD_CSS, { cssOrigin: 'user' })
   } catch {
@@ -404,6 +418,7 @@ async function applyDiscordThemeTo(wc: WebContents): Promise<void> {
 
   const theme = getSettings().theme
   if (!theme.discordInjectIntoPages || !theme.discordThemePath) return
+  if (isAuthPage(wc.getURL())) return
   if (!isDiscordUrl(wc.getURL())) return
 
   try {
@@ -489,6 +504,19 @@ function wireEvents(win: BrowserWindow, tab: BrowserTab): void {
       interceptMagnet(win, url)
     } else if (/^mailto:/i.test(url)) {
       void shell.openExternal(url)
+    } else if (isAuthPage(url)) {
+      // OAuth and "sign in with …" flows need a real window; it shares the
+      // session, so the cookies the flow sets reach the page that opened it.
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 720,
+          autoHideMenuBar: true,
+          backgroundColor: '#0b0f14',
+          webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+        }
+      }
     }
     return { action: 'deny' }
   })
