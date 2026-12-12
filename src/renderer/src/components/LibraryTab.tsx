@@ -26,6 +26,18 @@ import {
   Waves
 } from 'lucide-react'
 import type { Game, LibraryFilter } from '@shared/types'
+import steamLogo from '../assets/launchers/steam.svg'
+import epicLogo from '../assets/launchers/epic.svg'
+import xboxLogo from '../assets/launchers/xbox.svg'
+import gogLogo from '../assets/launchers/gog.svg'
+import ubisoftLogo from '../assets/launchers/ubisoft.svg'
+import eaLogo from '../assets/launchers/ea.svg'
+import battlenetLogo from '../assets/launchers/battlenet.svg'
+import rockstarLogo from '../assets/launchers/rockstar.svg'
+import modrinthLogo from '../assets/launchers/modrinth.svg'
+import curseforgeLogo from '../assets/launchers/curseforge.svg'
+import itchLogo from '../assets/launchers/itch.svg'
+import amazonLogo from '../assets/launchers/amazon.svg'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
@@ -62,6 +74,22 @@ interface LauncherLook {
   to: string
   mark?: string
   glyph?: LauncherGlyph
+  logo?: string
+}
+
+const LAUNCHER_LOGOS: Record<string, string> = {
+  steam: steamLogo,
+  epic: epicLogo,
+  xbox: xboxLogo,
+  gog: gogLogo,
+  ubisoft: ubisoftLogo,
+  ea: eaLogo,
+  battlenet: battlenetLogo,
+  rockstar: rockstarLogo,
+  modrinth: modrinthLogo,
+  curseforge: curseforgeLogo,
+  itch: itchLogo,
+  amazon: amazonLogo
 }
 
 const LAUNCHER_LOOKS: Record<string, LauncherLook> = {
@@ -70,24 +98,24 @@ const LAUNCHER_LOOKS: Record<string, LauncherLook> = {
   exe: { from: '#475569', to: '#0f172a', glyph: 'exe' },
   hidden: { from: '#52525b', to: '#18181b', glyph: 'hidden' },
   other: { from: '#475569', to: '#0f172a', mark: '?' },
-  steam: { from: '#1b4b6b', to: '#0b141d', mark: 'S' },
-  epic: { from: '#34343c', to: '#050505', mark: 'E' },
-  xbox: { from: '#107c10', to: '#043d04', mark: 'X' },
-  gog: { from: '#7b2fbe', to: '#2e1065', mark: 'GOG' },
-  ubisoft: { from: '#0b64d8', to: '#071a2e', mark: 'U' },
-  ea: { from: '#e11d48', to: '#1a0508', mark: 'EA' },
-  'battle.net': { from: '#148eff', to: '#071a2e', mark: 'B' },
-  rockstar: { from: '#f5a623', to: '#2a1a05', mark: 'R*' },
-  modrinth: { from: '#1bd96a', to: '#062e16', mark: 'M' },
-  curseforge: { from: '#f16436', to: '#2a0f05', mark: 'CF' },
+  steam: { from: '#1b4b6b', to: '#0b141d', mark: 'S', logo: 'steam' },
+  epic: { from: '#34343c', to: '#050505', mark: 'E', logo: 'epic' },
+  xbox: { from: '#107c10', to: '#043d04', mark: 'X', logo: 'xbox' },
+  gog: { from: '#7b2fbe', to: '#2e1065', mark: 'GOG', logo: 'gog' },
+  ubisoft: { from: '#0b64d8', to: '#071a2e', mark: 'U', logo: 'ubisoft' },
+  ea: { from: '#e11d48', to: '#1a0508', mark: 'EA', logo: 'ea' },
+  'battle.net': { from: '#148eff', to: '#071a2e', mark: 'B', logo: 'battlenet' },
+  rockstar: { from: '#f5a623', to: '#2a1a05', mark: 'R*', logo: 'rockstar' },
+  modrinth: { from: '#1bd96a', to: '#062e16', mark: 'M', logo: 'modrinth' },
+  curseforge: { from: '#f16436', to: '#2a0f05', mark: 'CF', logo: 'curseforge' },
   prism: { from: '#a855f7', to: '#2a0f3a', mark: 'P' },
   polymc: { from: '#3b82f6', to: '#0a1a3a', mark: 'P' },
   multimc: { from: '#94a3b8', to: '#1a1a1a', mark: 'M' },
   atlauncher: { from: '#4ade80', to: '#052e16', mark: 'ATL' },
   gdlauncher: { from: '#c084fc', to: '#2a0f3a', mark: 'GD' },
   technic: { from: '#ef4444', to: '#2a0a0a', mark: 'T' },
-  itch: { from: '#fa5c5c', to: '#2a0a0a', mark: 'itch' },
-  amazon: { from: '#ff9900', to: '#1a1005', mark: 'A' }
+  itch: { from: '#fa5c5c', to: '#2a0a0a', mark: 'itch', logo: 'itch' },
+  amazon: { from: '#ff9900', to: '#1a1005', mark: 'A', logo: 'amazon' }
 }
 
 function lookFor(filter: { value: string; label: string }): LauncherLook {
@@ -110,10 +138,12 @@ function LauncherArt({
   variant?: 'tile' | 'large'
   count?: number
 }): ReactElement {
+  const [logoFailed, setLogoFailed] = useState(false)
   const mark = look.mark ?? '?'
   const markClass =
     mark.length >= 3 ? 'mark-3' : mark.length === 2 ? 'mark-2' : 'mark-1'
   const glyphSize = variant === 'large' ? 34 : 24
+  const logoSrc = look.logo ? LAUNCHER_LOGOS[look.logo] : undefined
   return (
     <span
       className={`launcher-art ${variant} ${look.glyph ? 'glyph' : ''}`}
@@ -123,7 +153,18 @@ function LauncherArt({
       {look.glyph === 'installed' && <Gamepad2 size={glyphSize} strokeWidth={2.2} />}
       {look.glyph === 'exe' && <Terminal size={glyphSize} strokeWidth={2.2} />}
       {look.glyph === 'hidden' && <EyeOff size={glyphSize} strokeWidth={2.2} />}
-      {!look.glyph && <span className={`launcher-mark ${markClass}`}>{mark}</span>}
+      {!look.glyph && logoSrc && !logoFailed && (
+        <img
+          className="launcher-logo"
+          src={logoSrc}
+          alt=""
+          draggable={false}
+          onError={() => setLogoFailed(true)}
+        />
+      )}
+      {!look.glyph && (!logoSrc || logoFailed) && (
+        <span className={`launcher-mark ${markClass}`}>{mark}</span>
+      )}
       {count !== undefined && count > 0 && <span className="launcher-count">{count}</span>}
     </span>
   )

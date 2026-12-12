@@ -1085,6 +1085,21 @@ input:focus-visible {
   color: rgba(255, 255, 255, 0.92);
 }
 
+.launcher-logo {
+  position: relative;
+  z-index: 1;
+  width: 64%;
+  height: 56%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.4));
+}
+
+.launcher-art.large .launcher-logo {
+  width: 66%;
+  height: 58%;
+}
+
 .launcher-mark {
   position: relative;
   z-index: 1;
