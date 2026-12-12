@@ -1019,7 +1019,7 @@ export default function LibraryTab({
             </div>
           )}
 
-          {kindOptions.length > 2 && (
+          {kindOptions.length > 1 && (
             <div className="library-kind-filter" role="group" aria-label="Content type">
               {kindOptions.map((option) => (
                 <button
