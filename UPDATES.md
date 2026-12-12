@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.34.0 — 2026-12-12
+
+- Launcher tiles now show real app logos instead of letters: Steam, Epic Games, Xbox, GOG, Ubisoft Connect, EA app, Battle.net, Rockstar Games, Modrinth, CurseForge, itch.io, and Amazon Games. The brand SVGs are bundled locally with the app so the tiles work offline, and All/Installed/Exe/Hidden keep their glyphs. Launchers without a bundled mark (Prism, PolyMC, MultiMC, ATLauncher, GDLauncher, Technic) keep their branded monogram fallback. Brand-icon attribution and licensing are documented in src/renderer/src/assets/launchers/README.md.
+
 ## v0.33.0 — 2026-12-12
 
 - The Library's text filter chips are now launcher box-art tiles: All, Installed, each store/launcher that actually has entries (Steam, Epic, Xbox, GOG, Modrinth, CurseForge, Prism, PolyMC, ...), then Exe and Hidden. Tiles carry per-library installed counts and keep their brand art. Clicking a launcher opens its page with the installed grid, a hero showing installed/ready counts, a Browse installed games button, and a Ready to install jump when owned games exist; scrolling reveals that launcher's ready-to-install shelf. The Installed tile is the non-launcher quick view of installed games across all libraries. Hidden still only appears when a store/launcher library or installable game exists, manual-only libraries still show just All and Exe, and the selected launcher is remembered. Verified on the real library (15 installed, Xbox showing 5 installed + 484 ready) plus mixed, installed-only, saved-filter, and manual-only tests.
