@@ -208,6 +208,7 @@ export default function LibraryTab({
   const [previewTarget, setPreviewTarget] = useState<Game | null>(null)
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [scanning, setScanning] = useState(false)
+  const [toolbarStuck, setToolbarStuck] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
   const [storeFilter, setStoreFilter] = useState<StoreFilter>(initialFilter)
   const viewRef = useRef({ filter: initialFilter, query: initialQuery })
@@ -219,6 +220,35 @@ export default function LibraryTab({
   const [failedArt, setFailedArt] = useState<Record<string, string>>({})
   const installedRef = useRef<HTMLDivElement>(null)
   const readyRef = useRef<HTMLElement>(null)
+  const pageRef = useRef<HTMLElement>(null)
+  const toolbarRef = useRef<HTMLDivElement>(null)
+
+  // The toolbar sticks to the top of the Library, so give it a surface only
+  // once artwork is actually scrolling underneath it.
+  useEffect(() => {
+    const page = pageRef.current
+    if (!page) return undefined
+    const onScroll = (): void => setToolbarStuck(page.scrollTop > 6)
+    page.addEventListener('scroll', onScroll, { passive: true })
+    onScroll()
+    return () => page.removeEventListener('scroll', onScroll)
+  }, [])
+
+  // Section headings jump below the stuck toolbar instead of underneath it.
+  useEffect(() => {
+    const toolbar = toolbarRef.current
+    if (!toolbar) return undefined
+    const root = document.documentElement
+    const apply = (): void =>
+      root.style.setProperty('--library-toolbar-h', `${Math.round(toolbar.offsetHeight)}px`)
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(toolbar)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--library-toolbar-h')
+    }
+  }, [])
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -758,7 +788,7 @@ export default function LibraryTab({
   }
 
   return (
-    <section className="page">
+    <section className="page library-page" ref={pageRef}>
       <header className="page-header">
         <div>
           <h1>Library</h1>
@@ -814,7 +844,10 @@ export default function LibraryTab({
         </div>
       ) : (
         <>
-          <div className="library-toolbar">
+          <div
+            className={`library-toolbar ${toolbarStuck ? 'is-stuck' : ''}`}
+            ref={toolbarRef}
+          >
             <div className="library-toolbar-left">
               <div className="launcher-strip" role="group" aria-label="Game libraries">
                 {availableFilters.map((filter) => {

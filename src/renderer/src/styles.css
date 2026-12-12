@@ -356,6 +356,17 @@ input:focus-visible {
   overflow-y: auto;
 }
 
+/* The Library toolbar sticks to the very top of the viewport, so its padding
+   moves onto the header (a padded scroll container stops sticky children at its
+   padding edge). */
+.page.library-page {
+  padding-top: 0;
+}
+
+.library-page .page-header {
+  padding-top: 26px;
+}
+
 .sites-page {
   display: flex;
   flex-direction: column;
@@ -989,7 +1000,19 @@ input:focus-visible {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  /* Bleed into the page gutters so cards scrolling underneath are fully covered. */
+  margin: -8px -30px 8px;
+  padding: 8px 30px 10px;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.library-toolbar.is-stuck {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  box-shadow: 0 16px 24px -22px rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(18px) saturate(115%);
 }
 
 .launcher-strip {
@@ -1217,7 +1240,7 @@ input:focus-visible {
   justify-content: space-between;
   gap: 12px;
   margin: 16px 0 10px;
-  scroll-margin-top: 14px;
+  scroll-margin-top: calc(var(--library-toolbar-h, 96px) + 14px);
 }
 
 .library-section-heading h2 {
@@ -1230,7 +1253,7 @@ input:focus-visible {
 }
 
 .installable-section {
-  scroll-margin-top: 14px;
+  scroll-margin-top: calc(var(--library-toolbar-h, 96px) + 14px);
 }
 
 .filter-chip {
@@ -1541,14 +1564,23 @@ input:focus-visible {
   box-shadow: 0 0 0 1px var(--accent), 0 16px 36px rgba(0, 0, 0, 0.45);
 }
 
+/* Pinned to the card's padding box: 100% sizing plus the card's border and
+   subpixel grid widths used to shave a pixel off the top of the artwork when
+   Chromium centred the button's content. */
 .game-cover-full {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  border-radius: inherit;
   object-fit: cover;
 }
 
 .game-icon-full {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   display: block;
   width: 100%;
   height: 100%;
