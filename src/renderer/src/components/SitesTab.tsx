@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,6 +40,18 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const [menu, setMenu] = useState<{ site: Site; x: number; y: number } | null>(null)
   const [removeTarget, setRemoveTarget] = useState<Site | null>(null)
   const [refreshingIcons, setRefreshingIcons] = useState(false)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null)
+  const dragStateRef = useRef<{
+    id: string
+    startX: number
+    startY: number
+    active: boolean
+  } | null>(null)
+  const dropTargetRef = useRef<{ id: string; after: boolean } | null>(null)
+  const suppressClick = useRef(false)
+  const sitesRef = useRef(sites)
+  sitesRef.current = sites
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -121,6 +140,8 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   }
 
   const openRequestedSite = (site: Site): void => {
+    // A drag that ends over the tile must not also open it.
+    if (suppressClick.current) return
     pendingUrlRef.current = site.url
     onActiveSiteChange(site.id)
   }
@@ -143,6 +164,90 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
       notify(getErrorMessage(error))
     } finally {
       setRefreshingIcons(false)
+    }
+  }
+
+  const reorderSites = useCallback(
+    async (id: string, targetId: string, after: boolean): Promise<void> => {
+      const list = sitesRef.current
+      const moved = list.find((entry) => entry.id === id)
+      if (!moved) return
+      const rest = list.filter((entry) => entry.id !== id)
+      const targetIndex = rest.findIndex((entry) => entry.id === targetId)
+      if (targetIndex < 0) return
+
+      const next = [...rest]
+      next.splice(targetIndex + (after ? 1 : 0), 0, moved)
+      setSites(next)
+      try {
+        setSites(await window.api.sites.reorder(next.map((entry) => entry.id)))
+      } catch (error) {
+        notify(getErrorMessage(error))
+        void reload()
+      }
+    },
+    [notify, reload]
+  )
+
+  useEffect(() => {
+    const onPointerMove = (event: PointerEvent): void => {
+      const state = dragStateRef.current
+      if (!state) return
+      if (!state.active) {
+        if (Math.hypot(event.clientX - state.startX, event.clientY - state.startY) < 6) return
+        state.active = true
+        suppressClick.current = true
+        setDragId(state.id)
+      }
+
+      const element = document.elementFromPoint(event.clientX, event.clientY)
+      const tile = element?.closest<HTMLElement>('.site-tile') ?? null
+      const targetId = tile?.dataset.siteId
+      if (!tile || !targetId || targetId === state.id) {
+        dropTargetRef.current = null
+        setDropTarget(null)
+        return
+      }
+      const rect = tile.getBoundingClientRect()
+      const after = event.clientX > rect.left + rect.width / 2
+      if (dropTargetRef.current?.id !== targetId || dropTargetRef.current.after !== after) {
+        dropTargetRef.current = { id: targetId, after }
+        setDropTarget(dropTargetRef.current)
+      }
+    }
+
+    const finish = (): void => {
+      const state = dragStateRef.current
+      dragStateRef.current = null
+      const target = dropTargetRef.current
+      dropTargetRef.current = null
+      setDragId(null)
+      setDropTarget(null)
+      if (!state?.active) return
+      // Let the click that follows pointerup pass the guard, then clear it.
+      window.setTimeout(() => {
+        suppressClick.current = false
+      }, 40)
+      if (target) void reorderSites(state.id, target.id, target.after)
+    }
+
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', finish)
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', finish)
+    }
+  }, [reorderSites])
+
+  const beginDrag = (event: ReactPointerEvent<HTMLDivElement>, site: Site): void => {
+    if (event.button !== 0 || sitesRef.current.length < 2) return
+    dragStateRef.current = {
+      id: site.id,
+      startX: event.clientX,
+      startY: event.clientY,
+      active: false
     }
   }
 
@@ -350,8 +455,18 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         <div className="sites-grid">
           {sites.map((site) => (
             <div
-              className={`site-tile ${menu?.site.id === site.id ? 'menu-open' : ''}`}
+              className={`site-tile ${menu?.site.id === site.id ? 'menu-open' : ''} ${
+                sites.length > 1 ? 'sortable' : ''
+              } ${dragId === site.id ? 'dragging' : ''} ${
+                dropTarget?.id === site.id
+                  ? dropTarget.after
+                    ? 'drop-after'
+                    : 'drop-before'
+                  : ''
+              }`}
               key={site.id}
+              data-site-id={site.id}
+              onPointerDown={(event) => beginDrag(event, site)}
               onContextMenu={(event) => {
                 event.preventDefault()
                 setMenu({ site, x: event.clientX, y: event.clientY })

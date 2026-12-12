@@ -5,7 +5,8 @@ import {
   updateSite,
   removeSite,
   refreshSiteIcon,
-  refreshAllSiteIcons
+  refreshAllSiteIcons,
+  reorderSites
 } from './sites'
 import {
   listGames,
@@ -96,6 +97,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('sites:remove', (_event, id: string) => removeSite(id))
   ipcMain.handle('sites:refreshIcon', (_event, id: string) => refreshSiteIcon(id))
   ipcMain.handle('sites:refreshAllIcons', () => refreshAllSiteIcons())
+  ipcMain.handle('sites:reorder', (_event, ids: string[]) => reorderSites(ids))
 
   ipcMain.handle('games:list', () => listGames())
   ipcMain.handle('games:add', (event) => addGame(BrowserWindow.fromWebContents(event.sender)))

@@ -20,7 +20,8 @@ const api: HarborApi = {
     update: (id: string, input: SiteInput) => ipcRenderer.invoke('sites:update', id, input),
     remove: (id: string) => ipcRenderer.invoke('sites:remove', id),
     refreshIcon: (id: string) => ipcRenderer.invoke('sites:refreshIcon', id),
-    refreshAllIcons: () => ipcRenderer.invoke('sites:refreshAllIcons')
+    refreshAllIcons: () => ipcRenderer.invoke('sites:refreshAllIcons'),
+    reorder: (ids: string[]) => ipcRenderer.invoke('sites:reorder', ids)
   },
   games: {
     list: () => ipcRenderer.invoke('games:list'),

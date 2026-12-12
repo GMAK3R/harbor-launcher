@@ -332,6 +332,23 @@ export async function refreshAllSiteIcons(): Promise<Site[]> {
   return listSites()
 }
 
+/** Persists a new tile order from the Sites grid drag-and-drop. */
+export function reorderSites(ids: string[]): Site[] {
+  const sites = readSites()
+  const byId = new Map(sites.map((site) => [site.id, site]))
+  const ordered: StoredSite[] = []
+  for (const id of ids) {
+    const site = byId.get(id)
+    if (site && !ordered.includes(site)) ordered.push(site)
+  }
+  // Keep any site the renderer didn't know about instead of dropping it.
+  for (const site of sites) {
+    if (!ordered.includes(site)) ordered.push(site)
+  }
+  writeSites(ordered)
+  return listSites()
+}
+
 export function removeSite(id: string): Site[] {
   const sites = readSites()
   const site = sites.find((entry) => entry.id === id)

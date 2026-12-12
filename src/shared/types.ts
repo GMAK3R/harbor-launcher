@@ -294,6 +294,7 @@ export interface HarborApi {
     remove: (id: string) => Promise<Site[]>
     refreshIcon: (id: string) => Promise<Site[]>
     refreshAllIcons: () => Promise<Site[]>
+    reorder: (ids: string[]) => Promise<Site[]>
   }
   games: {
     list: () => Promise<Game[]>
