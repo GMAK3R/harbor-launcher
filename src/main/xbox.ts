@@ -461,14 +461,19 @@ function normalizeTitle(value: string): string {
     .trim()
 }
 
+function absoluteImageUrl(url?: string | null): string | undefined {
+  if (!url) return undefined
+  return url.startsWith('//') ? `https:${url}` : url
+}
+
 function pickPoster(
   images: Array<{ ImagePurpose?: string; Uri?: string; Height?: number }>
 ): string | undefined {
   const posters = images
     .filter((image) => image.ImagePurpose === 'Poster' && image.Uri)
     .sort((a, b) => (b.Height ?? 0) - (a.Height ?? 0))
-  if (posters[0]?.Uri) return posters[0].Uri
-  return images.find((image) => image.ImagePurpose === 'BoxArt' && image.Uri)?.Uri
+  if (posters[0]?.Uri) return absoluteImageUrl(posters[0].Uri)
+  return absoluteImageUrl(images.find((image) => image.ImagePurpose === 'BoxArt' && image.Uri)?.Uri)
 }
 
 async function fetchCatalogChunk(ids: string[]): Promise<Map<string, CatalogEntry>> {
@@ -671,7 +676,7 @@ export async function scanXboxOwned(
       productId,
       title: product.title,
       description: product.description,
-      posterUrl: product.poster ?? undefined
+      posterUrl: absoluteImageUrl(product.poster)
     })
   }
   games.sort((a, b) => a.title.localeCompare(b.title))
@@ -719,7 +724,8 @@ export async function fetchXboxProduct(productId: string): Promise<XboxProduct |
       images.find((image) => image.ImageType === 'BoxArt' && image.Url)
     const screenshots = images
       .filter((image) => image.ImageType === 'screenshot' && image.Url)
-      .map((image) => image.Url as string)
+      .map((image) => absoluteImageUrl(image.Url))
+      .filter((url): url is string => Boolean(url))
       .slice(0, 8)
 
     const product: XboxProduct = {
@@ -729,7 +735,7 @@ export async function fetchXboxProduct(productId: string): Promise<XboxProduct |
         : root.ShortDescription
           ? decodeEntities(root.ShortDescription)
           : undefined,
-      posterUrl: poster?.Url,
+      posterUrl: absoluteImageUrl(poster?.Url),
       images: screenshots
     }
     productCache.set(key, { at: Date.now(), product })

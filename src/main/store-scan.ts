@@ -1023,7 +1023,19 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   const existingNames = new Set(games.map((game) => normalizedName(game.name)))
   for (const scanned of ownedGames) {
     if (ignored.has(entryKey(scanned.source, scanned.storeId))) continue
-    if (games.some((game) => game.source === scanned.source && game.storeId === scanned.storeId)) {
+    const known = games.find(
+      (game) => game.source === scanned.source && game.storeId === scanned.storeId
+    )
+    if (known) {
+      // Keeps stored remote art in step with the store (and repairs older rows).
+      if (scanned.imageUrl && known.imageUrl !== scanned.imageUrl) {
+        known.imageUrl = scanned.imageUrl
+        updated += 1
+      }
+      if (!known.description && scanned.description) {
+        known.description = scanned.description
+        updated += 1
+      }
       continue
     }
     if (existingNames.has(normalizedName(scanned.name))) continue
