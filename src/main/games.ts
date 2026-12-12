@@ -20,11 +20,12 @@ import {
   type StoredGame
 } from './store'
 import { fetchStoreMetadata } from './stores'
+import { resolveKind, setKindOverride } from './game-types'
 import { resolveEpicArtUrl, steamCapsuleUrls } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
 import { fetchXboxProduct } from './xbox'
-import type { Game, GamePreview, GameUpdate } from '../shared/types'
+import type { Game, GameKind, GamePreview, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
   const game = readGames().find((entry) => entry.id === id)
@@ -396,6 +397,24 @@ export async function repairCoverArt(id?: string): Promise<{
   }
   if (repaired > 0) writeGames(games)
   return { repaired, games: games.map(toGame) }
+}
+
+/** Applies a content type picked by hand; null restores detection. */
+export function setGameKind(id: string, kind: GameKind | null): Game[] {
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+  const source = game.source ?? 'manual'
+  setKindOverride(source, game.storeId, kind)
+  if (kind) {
+    game.kind = kind
+    game.kindManual = true
+  } else {
+    game.kindManual = undefined
+    game.kind = resolveKind(source, game.storeId, game.name)
+  }
+  writeGames(games)
+  return listGames()
 }
 
 export function setGameHidden(id: string, hidden: boolean): Game[] {

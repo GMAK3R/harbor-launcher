@@ -28,6 +28,8 @@ export interface StoredGame {
   name: string
   /** Resolved content type (game, demo, tool, server, soundtrack). */
   kind?: GameKind
+  /** True when the type was chosen by hand and should survive rescans. */
+  kindManual?: boolean
   exePath?: string
   iconFile?: string
   coverFile?: string
@@ -291,6 +293,7 @@ export function toGame(stored: StoredGame): Game {
     id: stored.id,
     name: stored.name,
     kind: stored.kind,
+    kindManual: stored.kindManual,
     exePath: stored.exePath,
     addedAt: stored.addedAt,
     icon: iconDataUrl(stored.iconFile),

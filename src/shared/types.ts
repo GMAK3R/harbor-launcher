@@ -67,6 +67,8 @@ export interface Game {
   name: string
   /** What the entry is: a game, demo, dedicated server, tool, soundtrack… */
   kind?: GameKind
+  /** True when the type was picked by hand instead of detected. */
+  kindManual?: boolean
   exePath?: string
   icon?: string
   /** Box art fetched from an official store page. */
@@ -386,6 +388,8 @@ export interface HarborApi {
     buildLaunchbox: () => Promise<LaunchBoxInfo>
     fillMissingArt: () => Promise<Game[]>
     searchSteam: (term: string) => Promise<SteamSearchResult[]>
+    /** Sets the content type by hand (null restores automatic detection). */
+    setKind: (id: string, kind: GameKind | null) => Promise<Game[]>
     launch: (id: string) => Promise<void>
     openStore: (id: string) => Promise<void>
     remove: (id: string) => Promise<Game[]>

@@ -25,6 +25,7 @@ import {
   installGame,
   getGamePreview,
   setGameHidden,
+  setGameKind,
   fallbackGameArt,
   repairCoverArt,
   resolveOwnedArt,
@@ -93,6 +94,7 @@ import {
   setBrowserDarkSites
 } from './browser'
 import type {
+  GameKind,
   GameUpdate,
   QbConnectionSettings,
   Rect,
@@ -136,6 +138,7 @@ export function registerIpcHandlers(): void {
     applyStoreMetadataToGame(id, url)
   )
   ipcMain.handle('games:searchSteam', (_event, term: string) => searchSteam(term))
+  ipcMain.handle('games:setKind', (_event, id: string, kind: GameKind | null) => setGameKind(id, kind))
   ipcMain.handle('games:scanStores', () => scanGameStores())
   ipcMain.handle('games:restoreHidden', () => restoreHiddenStoreGames())
   ipcMain.handle('games:install', (_event, id: string) => installGame(id))

@@ -22,6 +22,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Tags,
   Terminal,
   Trash2,
   Waves
@@ -43,6 +44,7 @@ import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
 import GameEditorDialog from './GameEditorDialog'
+import GameTypeDialog from './GameTypeDialog'
 import StoreGameDialog from './StoreGameDialog'
 import LibrarySearch from './LibrarySearch'
 import GamePreviewDialog from './GamePreviewDialog'
@@ -208,6 +210,7 @@ export default function LibraryTab({
   const [previewTarget, setPreviewTarget] = useState<Game | null>(null)
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [kindFilter, setKindFilter] = useState<'all' | GameKind>('all')
+  const [kindTarget, setKindTarget] = useState<Game | null>(null)
   const [scanning, setScanning] = useState(false)
   const [toolbarStuck, setToolbarStuck] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
@@ -547,6 +550,11 @@ export default function LibraryTab({
         onClick: () => void refitArt(game)
       })
     }
+    items.push({
+      label: 'Content type…',
+      icon: <Tags size={15} />,
+      onClick: () => setKindTarget(game)
+    })
     items.push({ separator: true })
     if (game.hidden) {
       items.push({
@@ -1077,6 +1085,26 @@ export default function LibraryTab({
             </>
           )}
         </>
+      )}
+
+      {kindTarget && (
+        <GameTypeDialog
+          game={kindTarget}
+          onClose={() => setKindTarget(null)}
+          onApply={async (kind) => {
+            try {
+              setGames(await window.api.games.setKind(kindTarget.id, kind))
+              notify(
+                kind
+                  ? `${kindTarget.name} marked as ${kind}.`
+                  : `${kindTarget.name} is back on automatic detection.`
+              )
+            } catch (error) {
+              notify(getErrorMessage(error))
+            }
+            setKindTarget(null)
+          }}
+        />
       )}
 
       {removeTarget && (

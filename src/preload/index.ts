@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   BrowserState,
   DirectDownload,
+  GameKind,
   GameUpdate,
   LibraryFilter,
   HarborApi,
@@ -53,6 +54,7 @@ const api: HarborApi = {
     buildLaunchbox: () => ipcRenderer.invoke('games:buildLaunchbox'),
     fillMissingArt: () => ipcRenderer.invoke('games:fillMissingArt'),
     searchSteam: (term: string) => ipcRenderer.invoke('games:searchSteam', term),
+    setKind: (id: string, kind: GameKind | null) => ipcRenderer.invoke('games:setKind', id, kind),
     launch: (id: string) => ipcRenderer.invoke('games:launch', id),
     openStore: (id: string) => ipcRenderer.invoke('games:openStore', id),
     remove: (id: string) => ipcRenderer.invoke('games:remove', id),
