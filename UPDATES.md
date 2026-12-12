@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.36.2 — 2026-12-12
+
+- Fixed the clipped outline on the Library filter tiles. The launcher strip scrolls horizontally with its vertical overflow hidden, and its 2px top padding was smaller than the selected tile's 2px lift plus its 2px accent ring, so the ring and the tile's rounded top corners were sliced off by a straight line. The strip now has real headroom (8px top, 6px sides), so the active and hovered outlines stay whole at both ends of the scroll. Also includes the v0.36.1 fix: card art pinned inside its rounded frame and a toolbar that sticks to the top of the Library.
+
 ## v0.36.1 — 2026-12-12
 
 - Box art no longer gets clipped at the top of the Library. Every cover is pinned inside its card's rounded frame so the artwork can't ride over the outline or lose its top rows, and the Library toolbar (launcher tiles, search, art-size slider) now sticks to the top of the page on a frosted surface while you scroll - covers and tiles slide under a visible edge instead of being sliced by an invisible line at the top of the window. Section jumps like Browse installed games account for the stuck toolbar.
