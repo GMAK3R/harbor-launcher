@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.29.0 — 2026-12-12
+
+- Xbox app support lands in the Library. Harbor scans installed Xbox app / PC Game Pass games from every drive's XboxGames library, custom install folders listed in .GamingRoot, and mod-enabled copies under ModifiableWindowsApps by reading each title's MicrosoftGame.config and AppxManifest.xml — no access to WindowsApps needed. Games import with Microsoft Store poster box art, screenshots, and descriptions, carry an Xbox badge, get their own Xbox filter, and launch through shell:AppsFolder with the same app id the Xbox app uses, so licensing and saves behave normally. Scan stores and the on-launch scan include Xbox alongside Steam and Epic. Owned-but-not-installed Game Pass titles are not mirrored because that needs an Xbox account; installed games import automatically.
+
 ## v0.28.4 — 2026-12-12
 
 - The Advanced toggle now controls the entire qBittorrent panel in Downloads, not just the connection status. With 'Show qBittorrent in Downloads' off (the default), the tab shows only the Free Download Manager card and the direct-download tracker — no magnet link bar, filter chips, torrent list, connecting state, connection chip, unreachable banner, or sidebar torrent badge, and the subtitle reads as FDM-only. Turning the toggle on restores the full torrent panel.
