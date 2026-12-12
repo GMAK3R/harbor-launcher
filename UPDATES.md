@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.28.2 — 2026-12-12
+
+- The launcher sidebar no longer shows a qBittorrent status line — its footer is just the Harbor version. Connection state now lives only in the Downloads tab: the header chip and the 'Could not reach qBittorrent' banner, both controlled by a new Advanced checkbox, 'Show qBittorrent status in Downloads'. It defaults on, is saved with Settings, and hiding it leaves Downloads with only the torrent list and direct-download tracker.
+
 ## v0.28.1 — 2026-12-12
 
 - Settings now leads with About — rewritten to call Harbor a launcher with a game library, site shortcuts, and a download manager, with no BitTorrent wording. The qBittorrent Web UI connection moved out of the main list into a collapsed Advanced section at the bottom of Settings, ready for Web UI URL, credentials, and Test connection. The sidebar status line is now gated on qBittorrent being configured: unconfigured installs show only the version, while a configured connection shows a green dot with the qBittorrent version when online or a red 'qBittorrent offline' line when it can't connect. The Downloads empty state points to Settings → Advanced and the README setup steps follow the new location.
