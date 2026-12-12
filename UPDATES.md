@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.36.1 — 2026-12-12
+
+- Box art no longer gets clipped at the top of the Library. Every cover is pinned inside its card's rounded frame so the artwork can't ride over the outline or lose its top rows, and the Library toolbar (launcher tiles, search, art-size slider) now sticks to the top of the page on a frosted surface while you scroll - covers and tiles slide under a visible edge instead of being sliced by an invisible line at the top of the window. Section jumps like Browse installed games account for the stuck toolbar.
+
 ## v0.36.0 — 2026-12-12
 
 - Every Library card is now composed by one built-in cover pipeline. Portrait art (Steam capsules, Epic tall boxes, Xbox posters, LaunchBox scans) is scaled to fill the 2:3 card with a centre crop, while square or landscape art (Modrinth/Minecraft instance icons, store banners) keeps its whole frame over a blurred wash of itself — no card ever shows letterbox bars again. Covers store the pipeline version they were built with, so a scan rebuilds older cards in place without extra downloads, and entries built from landscape art keep looking for real portrait box art. Right-click a game for Refit box art, or run Settings → Box art fit → Repair cover art to rebuild the whole library.
