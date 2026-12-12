@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.28.4 — 2026-12-12
+
+- The Advanced toggle now controls the entire qBittorrent panel in Downloads, not just the connection status. With 'Show qBittorrent in Downloads' off (the default), the tab shows only the Free Download Manager card and the direct-download tracker — no magnet link bar, filter chips, torrent list, connecting state, connection chip, unreachable banner, or sidebar torrent badge, and the subtitle reads as FDM-only. Turning the toggle on restores the full torrent panel.
+
 ## v0.28.3 — 2026-12-12
 
 - The qBittorrent connection chip in the Downloads header and the 'Could not reach qBittorrent' banner are now opt-in. The Advanced checkbox, 'Show qBittorrent status in Downloads', is unchecked by default, so a configured but unreachable Web UI no longer adds a red chip or error banner anywhere in the launcher. Check it and save to bring both indicators back; existing settings files without the key pick up the new default.
