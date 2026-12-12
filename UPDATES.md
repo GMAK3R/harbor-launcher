@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.28.3 — 2026-12-12
+
+- The qBittorrent connection chip in the Downloads header and the 'Could not reach qBittorrent' banner are now opt-in. The Advanced checkbox, 'Show qBittorrent status in Downloads', is unchecked by default, so a configured but unreachable Web UI no longer adds a red chip or error banner anywhere in the launcher. Check it and save to bring both indicators back; existing settings files without the key pick up the new default.
+
 ## v0.28.2 — 2026-12-12
 
 - The launcher sidebar no longer shows a qBittorrent status line — its footer is just the Harbor version. Connection state now lives only in the Downloads tab: the header chip and the 'Could not reach qBittorrent' banner, both controlled by a new Advanced checkbox, 'Show qBittorrent status in Downloads'. It defaults on, is saved with Settings, and hiding it leaves Downloads with only the torrent list and direct-download tracker.
