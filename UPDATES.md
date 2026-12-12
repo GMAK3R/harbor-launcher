@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.38.0 — 2026-12-12
+
+- The embedded browser opens every site in its own tab now. A tab strip sits above the address bar with each site's icon, page title and a loading spinner; clicking a tab switches to that page with its state intact (a YouTube video keeps playing while you look something up), the x on a tab closes just that one, and opening a site you already have open jumps to its tab instead of duplicating it. Closing the last tab returns to the Sites grid, and the toolbar's close button still exits the browser entirely.
+
 ## v0.37.2 — 2026-12-12
 
 - Long unskippable YouTube ads are fixed. The document-start guard that scrubs ad placements only installed reliably after the view had loaded something once, so the very first YouTube page opened in a session kept its inline ad data - which is how a four-minute unskippable ad could slip through. The embedded view now boots a blank document first, installs the guard, and then loads the site, so every page including the first one is covered. The in-page fallback also jumps long unskippable breaks straight to their end now, instead of playing them out.
