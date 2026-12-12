@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.37.1 — 2026-12-12
+
+- YouTube ads that still slipped through are fixed. The response guard read XHR bodies through responseText, which throws for responseType 'json' - those player responses were never scrubbed, so an ad could still be scheduled; each response shape is now read the way the page reads it. As a backstop, Harbor now presses YouTube's own skip button automatically when an ad does appear (real skip controls only, never ad links, so the page can't be navigated away). Verified that the guard is installed before page scripts, that the inline ytInitialPlayerResponse and the /youtubei/v1/player response both arrive with no ad keys, and that playback starts without an ad.
+
 ## v0.37.0 — 2026-12-12
 
 - YouTube ads are now removed the way Brave removes them: instead of blocking requests and breaking the player, Harbor installs a guard before the page loads that scrubs YouTube's player responses (youtubei/v1/player, get_watch and the inline ytInitialPlayerResponse) of adPlacements, playerAds, adSlots and adBreakHeartbeatParams. No ad is ever scheduled, so videos start clean with no muted pre-roll and no black frames; CSS hides the remaining ad slots, and a muted fast-forward fallback stays for anything that slips through. Verified on the packaged build: the player response has no ad keys and ad-showing never turns on.
