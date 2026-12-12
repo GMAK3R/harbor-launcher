@@ -64,12 +64,6 @@ export default function Sidebar({
   }, [])
 
   const activeDownloads = snapshot?.torrents.filter((torrent) => isDownloading(torrent)).length ?? 0
-  const statusClass = snapshot?.connected ? 'online' : snapshot?.configured ? 'offline' : ''
-  const statusLabel = snapshot?.connected
-    ? `qBittorrent ${snapshot.version ?? ''}`.trim()
-    : snapshot?.configured
-      ? 'qBittorrent offline'
-      : 'qBittorrent not set up'
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault()
@@ -150,12 +144,6 @@ export default function Sidebar({
       </nav>
 
       <div className="sidebar-footer">
-        {snapshot?.configured && (
-          <div className="status-line" title={snapshot?.error ?? statusLabel}>
-            <span className={`status-dot ${statusClass}`} />
-            <span className="status-label">{statusLabel}</span>
-          </div>
-        )}
         <span className="sidebar-version">Harbor v{version}</span>
       </div>
 

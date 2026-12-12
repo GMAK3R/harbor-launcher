@@ -461,6 +461,23 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                   </span>
                 )}
               </div>
+
+              <label className="checkbox-row theme-check">
+                <input
+                  type="checkbox"
+                  checked={form.showQbStatus}
+                  onChange={(event) =>
+                    setForm({ ...form, showQbStatus: event.target.checked })
+                  }
+                />
+                <span>
+                  Show qBittorrent status in Downloads
+                  <span className="hint">
+                    Displays the connection chip in the Downloads header and the “Could not reach
+                    qBittorrent” banner when Harbor can&apos;t connect.
+                  </span>
+                </span>
+              </label>
             </div>
           )}
         </div>

@@ -24,6 +24,7 @@ type Filter = 'all' | 'downloading' | 'completed'
 
 interface Props {
   snapshot: QbSnapshot | null
+  showQbStatus: boolean
   notify: (message: string) => void
   onGoToSettings: () => void
 }
@@ -45,7 +46,7 @@ function stateTone(torrent: Torrent): string {
   return ''
 }
 
-export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props) {
+export default function DownloadsTab({ snapshot, showQbStatus, notify, onGoToSettings }: Props) {
   const [filter, setFilter] = useState<Filter>('all')
   const [magnetText, setMagnetText] = useState('')
   const [adding, setAdding] = useState(false)
@@ -227,7 +228,7 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
             Torrent progress from qBittorrent, direct links through Free Download Manager.
           </p>
         </div>
-        {snapshot?.configured && (
+        {showQbStatus && snapshot?.configured && (
           <span className="conn-chip">
             <span className={`status-dot ${snapshot.connected ? 'online' : 'offline'}`} />
             {snapshot.connected ? `qBittorrent ${snapshot.version ?? ''}` : 'qBittorrent offline'}
@@ -310,7 +311,7 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
         </div>
       ) : (
         <>
-          {!snapshot.connected && (
+          {showQbStatus && !snapshot.connected && (
             <div className="banner error">
               <span>{snapshot.error ?? 'Could not reach qBittorrent.'}</span>
               <button className="btn btn-ghost" onClick={onGoToSettings}>

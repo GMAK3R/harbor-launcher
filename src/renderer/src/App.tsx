@@ -183,6 +183,7 @@ export default function App() {
         {tab === 'downloads' && (
           <DownloadsTab
             snapshot={snapshot}
+            showQbStatus={settings?.showQbStatus ?? true}
             notify={notify}
             onGoToSettings={() => setTab('settings')}
           />

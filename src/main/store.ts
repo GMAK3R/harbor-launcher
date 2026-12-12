@@ -61,6 +61,7 @@ export const DEFAULT_THEME: ThemeSettings = {
 
 export const DEFAULT_SETTINGS: Settings = {
   qbittorrent: { url: '', username: 'admin', password: '' },
+  showQbStatus: true,
   iconSize: 64,
   darkSites: true,
   blockAds: true,

@@ -146,7 +146,7 @@ powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1
 3. In Harbor → **Settings → Advanced**, enter `http://127.0.0.1:8080` plus your credentials.
 4. Click **Test connection**, then **Save changes**.
 
-Once a Web UI URL is set, the sidebar footer shows a live qBittorrent status dot (green when connected, red when offline). It stays hidden until qBittorrent is configured.
+Connection status lives in the Downloads tab: a chip in the header (green with the version when connected, red when offline) and a banner when Harbor can't reach the Web UI. Turn both off with **Settings → Advanced → Show qBittorrent status in Downloads**; the launcher sidebar only shows the version.
 
 Harbor supports qBittorrent 5.3+ (HTTP 204 login with `QBT_SID_<port>` cookies) as well as older releases.
 
