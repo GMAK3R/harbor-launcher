@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.39.0 — 2026-12-12
+
+- Sign-in and authorisation pages now load exactly as the provider built them. Harbor detects them by host and path (accounts.google.com, Microsoft/Apple/Auth0/Okta logins, /login, /signin, /oauth2, x.com/i/flow/login, store login pages and similar) and skips everything it normally applies: Dark Reader stays off, ad filtering does not touch the tab or the provider's hosts, no CSS or scripts are injected, and the Discord theme injection is skipped. OAuth popups such as 'Sign in with Google' are allowed to open in their own window so the flow can finish.
+
 ## v0.38.0 — 2026-12-12
 
 - The embedded browser opens every site in its own tab now. A tab strip sits above the address bar with each site's icon, page title and a loading spinner; clicking a tab switches to that page with its state intact (a YouTube video keeps playing while you look something up), the x on a tab closes just that one, and opening a site you already have open jumps to its tab instead of duplicating it. Closing the last tab returns to the Sites grid, and the toolbar's close button still exits the browser entirely.
