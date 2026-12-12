@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.31.0 — 2026-12-12
+
+- The Library now finds games from launchers Harbor doesn't integrate directly. Scans read local launcher state for GOG Galaxy (registry), Ubisoft Connect (Installs registry), EA app/Origin (EA Games and Origin Games keys plus installer manifests), Battle.net (Agent product.db protobuf), and Rockstar Games Launcher (uninstall entries). Installed titles import with their launcher badge under a new Other filter, get icons from the launcher/exe, use LaunchBox art when available, and launch through the store URI (uplay://, origin2://, battlenet://) or the game executable. Settings → Game library gains a Detected launchers list with game counts; Amazon Games, itch.io, Bethesda.net, Riot Client, and Humble App are also detected and marked as import-not-supported instead of being silently ignored. Launcher entries are idempotent across scans and can be hidden like other store entries.
+
 ## v0.30.1 — 2026-12-12
 
 - Fixes missing box art on the Game Pass Ready to install shelf. The Microsoft Store catalog returns protocol-relative image URLs (//store-images...), which cannot load from Harbor's file:// renderer, so the shelf showed grey placeholders. Poster and screenshot URLs are now normalized to https://, and any scan repairs the image URL on Game Pass entries that were already imported instead of adding duplicates. Verified against the live library: all 470 ready-to-install titles now display their Store posters.
