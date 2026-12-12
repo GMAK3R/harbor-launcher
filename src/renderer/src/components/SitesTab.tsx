@@ -137,6 +137,14 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     window.api.browser.getState().then(setBrowserState)
   }, [])
 
+  // Closing the last tab drops the browser entirely - go back to the site grid
+  // instead of leaving an empty shell behind.
+  useEffect(() => {
+    if (browserState !== null) return
+    setBrowserOpen(false)
+    onActiveSiteChange(null)
+  }, [browserState, onActiveSiteChange])
+
   useEffect(() => {
     return () => window.api.browser.setVisible(false)
   }, [])
