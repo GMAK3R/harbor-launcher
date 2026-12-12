@@ -1,7 +1,9 @@
 import { execFile } from 'child_process'
-import { existsSync, readFileSync, readdirSync } from 'fs'
+import { createHash } from 'crypto'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs'
 import { isAbsolute, join, normalize } from 'path'
 import { net } from 'electron'
+import { dataDir } from './store'
 
 /**
  * Xbox app / PC Game Pass games.
@@ -23,7 +25,13 @@ const XBOX_STORE_API = 'https://storeedgefd.dsx.mp.microsoft.com/v9.0/products'
 const XBOX_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 const PRODUCT_CACHE_MS = 10 * 60 * 1000
+const OWNED_CACHE_MS = 12 * 60 * 60 * 1000
 const MAX_GAMING_ROOT = 64 * 1024
+const CATALOG_CHUNK = 20
+const CATALOG_WORKERS = 4
+const CATALOG_DEADLINE_MS = 25000
+const JUNK_OWNED_TITLE =
+  /\b(launcher|insider|demo|trial|soundtrack|art ?book|upgrade kit|season pass|expansion pass)\b/i
 
 export interface XboxApp {
   identityName: string
@@ -49,6 +57,13 @@ export interface XboxProduct {
 export interface XboxScanResult {
   apps: XboxApp[]
   error?: string
+}
+
+export interface XboxOwnedGame {
+  productId: string
+  title: string
+  description?: string
+  posterUrl?: string
 }
 
 interface ProductCacheEntry {
@@ -331,6 +346,336 @@ export async function scanXbox(
 
   apps.sort((a, b) => a.name.localeCompare(b.name))
   return { apps }
+}
+
+/* ------------------------------------------------------------------ */
+/* Store library: Game Pass / EA Play games you can install            */
+/* ------------------------------------------------------------------ */
+
+interface StoredEntitlement {
+  ProductId?: string
+  ProductKind?: string
+  Status?: string
+  SatisfyingProducts?: Array<{ Title?: string }>
+}
+
+interface StoredEntitlementFile {
+  Entitlements?: StoredEntitlement[]
+}
+
+interface CatalogProduct {
+  title: string
+  description?: string
+  poster?: string | null
+}
+
+interface CatalogEntry extends CatalogProduct {
+  pc: boolean
+  bundles: string[]
+}
+
+interface OwnedXboxCache {
+  fetchedAt: number
+  entitlementHash: string
+  products: Record<string, CatalogProduct>
+}
+
+interface CatalogRaw {
+  ProductId?: string
+  LocalizedProperties?: Array<{
+    ProductTitle?: string
+    ProductDescription?: string
+    ShortDescription?: string
+    Images?: Array<{ ImagePurpose?: string; Uri?: string; Height?: number }>
+  }>
+  DisplaySkuAvailabilities?: Array<{
+    Sku?: {
+      Properties?: {
+        Packages?: Array<{ PlatformDependencies?: Array<{ PlatformName?: string }> }>
+        BundledSkus?: Array<{ BigId?: string }>
+      }
+    }
+  }>
+}
+
+/** The Microsoft Store's cached entitlement files, one per signed-in account. */
+function entitlementFiles(): string[] {
+  const local = process.env.LOCALAPPDATA
+  if (!local) return []
+  const packages = join(local, 'Packages')
+  let dirs: string[]
+  try {
+    dirs = readdirSync(packages)
+  } catch {
+    return []
+  }
+
+  const files: string[] = []
+  for (const name of dirs) {
+    if (!/^Microsoft\.(WindowsStore|StorePurchaseApp)_/i.test(name)) continue
+    const cacheDir = join(packages, name, 'LocalCache')
+    try {
+      for (const file of readdirSync(cacheDir)) {
+        if (/PersistentEntitlementsCache\.json$/i.test(file)) files.push(join(cacheDir, file))
+      }
+    } catch {
+      // This package has no cache yet; try the next one.
+    }
+  }
+  return files
+}
+
+/** Store product ids this account can install through Game Pass or EA Play. */
+export function readOwnedEntitlementIds(): Set<string> {
+  const ids = new Set<string>()
+  for (const file of entitlementFiles()) {
+    let parsed: StoredEntitlementFile
+    try {
+      parsed = JSON.parse(readFileSync(file, 'utf8')) as StoredEntitlementFile
+    } catch {
+      continue
+    }
+    for (const item of parsed.Entitlements ?? []) {
+      if (!item.ProductId || item.ProductKind !== 'Game' || item.Status !== 'Active') continue
+      const satisfying = (item.SatisfyingProducts ?? []).map((entry) => entry.Title ?? '').join(' ')
+      if (!/game pass|ea play/i.test(satisfying)) continue
+      ids.add(item.ProductId)
+    }
+  }
+  return ids
+}
+
+function cleanCatalogTitle(value: string): string {
+  return decodeEntities(value)
+    .replace(/[®™©]/g, '')
+    .replace(/\s*\((?:PC|Windows)\)\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function normalizeTitle(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[®™©]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function pickPoster(
+  images: Array<{ ImagePurpose?: string; Uri?: string; Height?: number }>
+): string | undefined {
+  const posters = images
+    .filter((image) => image.ImagePurpose === 'Poster' && image.Uri)
+    .sort((a, b) => (b.Height ?? 0) - (a.Height ?? 0))
+  if (posters[0]?.Uri) return posters[0].Uri
+  return images.find((image) => image.ImagePurpose === 'BoxArt' && image.Uri)?.Uri
+}
+
+async function fetchCatalogChunk(ids: string[]): Promise<Map<string, CatalogEntry>> {
+  const entries = new Map<string, CatalogEntry>()
+  if (ids.length === 0) return entries
+
+  const response = await net.fetch(
+    'https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds=' +
+      ids.map(encodeURIComponent).join(',') +
+      '&market=US&languages=en-us&MS-CV=DGU1mcuYo0WMMp%2BF.1',
+    {
+      signal: AbortSignal.timeout(12000),
+      headers: { 'User-Agent': XBOX_USER_AGENT }
+    }
+  )
+  if (!response.ok) return entries
+
+  const payload = (await response.json()) as { Products?: CatalogRaw[] }
+  for (const product of payload.Products ?? []) {
+    const id = product.ProductId
+    const localized = (product.LocalizedProperties ?? [])[0]
+    const title = cleanCatalogTitle(localized?.ProductTitle ?? '')
+    if (!id || !title) continue
+
+    let pc = false
+    const bundles = new Set<string>()
+    for (const sku of product.DisplaySkuAvailabilities ?? []) {
+      const properties = sku.Sku?.Properties
+      for (const pkg of properties?.Packages ?? []) {
+        for (const dependency of pkg.PlatformDependencies ?? []) {
+          if (String(dependency.PlatformName).toLowerCase() === 'windows.desktop') pc = true
+        }
+      }
+      for (const bundled of properties?.BundledSkus ?? []) {
+        if (bundled.BigId) bundles.add(bundled.BigId)
+      }
+    }
+
+    const description = localized?.ProductDescription || localized?.ShortDescription
+    entries.set(id, {
+      title,
+      description: description ? decodeEntities(description) : undefined,
+      poster: pickPoster(localized?.Images ?? []) ?? null,
+      pc,
+      bundles: [...bundles]
+    })
+  }
+  return entries
+}
+
+function catalogChunks(ids: string[]): string[][] {
+  const chunks: string[][] = []
+  for (let index = 0; index < ids.length; index += CATALOG_CHUNK) {
+    chunks.push(ids.slice(index, index + CATALOG_CHUNK))
+  }
+  return chunks
+}
+
+async function runCatalogQueue(
+  chunks: string[][],
+  entries: Map<string, CatalogEntry>,
+  deadline: number
+): Promise<number> {
+  let failed = 0
+  const workers = Array.from({ length: CATALOG_WORKERS }, async () => {
+    while (chunks.length > 0 && Date.now() < deadline) {
+      const chunk = chunks.shift()
+      if (!chunk) return
+      try {
+        const result = await fetchCatalogChunk(chunk)
+        for (const [id, entry] of result) entries.set(id, entry)
+      } catch {
+        failed += 1
+      }
+    }
+  })
+  await Promise.all(workers)
+  return failed
+}
+
+/**
+ * Metadata for every PC-installable title in the account's Game Pass/EA Play
+ * entitlements. Bundles (editions) are resolved through their primary child so
+ * titles like Flight Simulator aren't dropped just because the bundle SKU has
+ * no package of its own.
+ */
+async function fetchOwnedCatalog(
+  ids: string[]
+): Promise<{ products: Record<string, CatalogProduct>; complete: boolean } | null> {
+  const deadline = Date.now() + CATALOG_DEADLINE_MS
+  const entries = new Map<string, CatalogEntry>()
+  let failed = await runCatalogQueue(catalogChunks(ids), entries, deadline)
+  if (entries.size === 0) return null
+
+  const children = new Set<string>()
+  for (const entry of entries.values()) {
+    if (entry.pc) continue
+    for (const child of entry.bundles) {
+      if (!entries.has(child)) children.add(child)
+    }
+  }
+
+  if (children.size > 0 && Date.now() < deadline) {
+    const childEntries = new Map<string, CatalogEntry>()
+    const childFailed = await runCatalogQueue(
+      catalogChunks([...children]),
+      childEntries,
+      deadline
+    )
+    if (childFailed > 0) failed += childFailed
+    for (const entry of entries.values()) {
+      if (!entry.pc && entry.bundles.some((child) => childEntries.get(child)?.pc)) {
+        entry.pc = true
+      }
+    }
+  }
+
+  const products: Record<string, CatalogProduct> = {}
+  for (const [id, entry] of entries) {
+    if (!entry.pc || JUNK_OWNED_TITLE.test(entry.title)) continue
+    products[id] = { title: entry.title, description: entry.description, poster: entry.poster }
+  }
+  if (Object.keys(products).length === 0) return null
+  return { products, complete: failed === 0 }
+}
+
+function ownedCacheFile(): string {
+  return join(dataDir(), 'xbox-owned.json')
+}
+
+function readOwnedCache(): OwnedXboxCache | null {
+  try {
+    const parsed = JSON.parse(readFileSync(ownedCacheFile(), 'utf8')) as OwnedXboxCache
+    return parsed && parsed.products && typeof parsed.fetchedAt === 'number' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeOwnedCache(cache: OwnedXboxCache): void {
+  try {
+    writeFileSync(ownedCacheFile(), JSON.stringify(cache))
+  } catch {
+    // A read-only data folder just means the next scan refetches.
+  }
+}
+
+/**
+ * Game Pass / EA Play titles the account can install but hasn't installed yet.
+ * Uses the Store's local entitlement cache (no account sign-in) plus the public
+ * catalog for names and poster art, cached for half a day.
+ */
+export async function scanXboxOwned(
+  installedProductIds: Set<string> = new Set(),
+  installedNames: Set<string> = new Set()
+): Promise<{ games: XboxOwnedGame[]; error?: string }> {
+  if (process.platform !== 'win32') return { games: [] }
+
+  const ids = readOwnedEntitlementIds()
+  if (ids.size === 0) return { games: [] }
+
+  const entitlementHash = createHash('sha1')
+    .update([...ids].sort().join(','))
+    .digest('hex')
+  const cache = readOwnedCache()
+  const fresh =
+    cache &&
+    cache.entitlementHash === entitlementHash &&
+    Date.now() - cache.fetchedAt < OWNED_CACHE_MS
+
+  let products: Record<string, CatalogProduct> | null = fresh ? cache.products : null
+  if (!products) {
+    const fetched = await fetchOwnedCatalog([...ids])
+    if (fetched) {
+      products = fetched.products
+      // A partial catalog is still useful now, but force the next scan to retry.
+      writeOwnedCache({
+        fetchedAt: fetched.complete ? Date.now() : 0,
+        entitlementHash,
+        products
+      })
+    } else if (cache) {
+      // Offline: a stale shelf beats no shelf.
+      products = cache.products
+    }
+  }
+  if (!products) {
+    return { games: [], error: 'The Microsoft Store library could not be reached.' }
+  }
+
+  const games: XboxOwnedGame[] = []
+  const seenTitles = new Set<string>()
+  for (const [productId, product] of Object.entries(products)) {
+    if (!ids.has(productId)) continue
+    if (installedProductIds.has(productId)) continue
+    const titleKey = normalizeTitle(product.title)
+    if (installedNames.has(titleKey) || seenTitles.has(titleKey)) continue
+    seenTitles.add(titleKey)
+    games.push({
+      productId,
+      title: product.title,
+      description: product.description,
+      posterUrl: product.poster ?? undefined
+    })
+  }
+  games.sort((a, b) => a.title.localeCompare(b.title))
+  return { games }
 }
 
 /** Public Microsoft Store catalog entry: box art, description, screenshots. */

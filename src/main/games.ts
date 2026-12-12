@@ -330,6 +330,17 @@ export async function installGame(id: string): Promise<void> {
     )
     return
   }
+  if (game.source === 'xbox' && game.storeId) {
+    // The Store page owns the install entitlement; for Game Pass titles it
+    // shows Install and hands the download to the Xbox app.
+    const productId = encodeURIComponent(game.storeId)
+    try {
+      await shell.openExternal(`ms-windows-store://pdp/?ProductId=${productId}`)
+    } catch {
+      await shell.openExternal(`https://apps.microsoft.com/detail/${productId}`)
+    }
+    return
+  }
   throw new Error('This entry has no store installer.')
 }
 

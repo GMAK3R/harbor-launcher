@@ -199,9 +199,13 @@ export default function LibraryTab({
   const install = async (game: Game): Promise<void> => {
     try {
       await window.api.games.install(game.id)
-      notify(
-        `Opening ${game.source === 'epic' ? 'Epic Games' : 'Steam'} to install ${game.name}.`
-      )
+      const storeName =
+        game.source === 'xbox'
+          ? 'the Microsoft Store'
+          : game.source === 'epic'
+            ? 'Epic Games'
+            : 'Steam'
+      notify(`Opening ${storeName} to install ${game.name}.`)
     } catch (error) {
       notify(getErrorMessage(error))
     }
@@ -613,11 +617,8 @@ export default function LibraryTab({
                 <div>
                   <h2>Ready to install</h2>
                   <p className="card-sub">
-                    Owned but not installed — click a cover to open it in{' '}
-                    {installable.some((game) => game.source === 'steam')
-                      ? 'Steam or Epic'
-                      : 'Epic'}{' '}
-                    and start the install.
+                    Owned but not installed — open a cover and choose Install to hand off to its
+                    store.
                   </p>
                 </div>
                 <span className="installable-count">

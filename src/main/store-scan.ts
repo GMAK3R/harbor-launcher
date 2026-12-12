@@ -5,7 +5,7 @@ import { join, normalize } from 'path'
 import { net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
 import { fillMissingBoxArtQuiet } from './launchbox'
-import { fetchXboxProduct, scanXbox } from './xbox'
+import { fetchXboxProduct, scanXbox, scanXboxOwned } from './xbox'
 import {
   dataDir,
   getSettings,
@@ -711,6 +711,7 @@ interface ScannedGame {
   installPath?: string
   storeUrl?: string
   storeLabel: string
+  description?: string
   namespaceId?: string
   itemId?: string
   /** Xbox app launch id (`<package family name>!<application id>`). */
@@ -868,6 +869,22 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     coverPath: app.coverPath
   }))
 
+  const xboxOwned = await scanXboxOwned(
+    new Set(xboxGames.map((game) => game.storeId)),
+    new Set(xboxGames.map((game) => normalizedName(game.name)))
+  )
+  if (xboxOwned.error) errors.push(xboxOwned.error)
+  const xboxOwnedGames: ScannedGame[] = xboxOwned.games.map((game) => ({
+    source: 'xbox' as const,
+    storeId: game.productId,
+    name: game.title,
+    storeLabel: 'Xbox',
+    storeUrl: `https://apps.microsoft.com/detail/${game.productId}`,
+    description: game.description,
+    installed: false,
+    imageUrl: game.posterUrl
+  }))
+
   const installedGames = [...steam.apps, ...epic.installed, ...xboxGames]
   const installedKeys = new Set(
     installedGames.map((game) => entryKey(game.source, game.storeId))
@@ -882,7 +899,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     : { apps: [] }
   if (steamOwned.error) errors.push(steamOwned.error)
 
-  const ownedGames = [...steamOwned.apps, ...epic.owned]
+  const ownedGames = [...steamOwned.apps, ...epic.owned, ...xboxOwnedGames]
   const ownedKeys = new Set(ownedGames.map((game) => entryKey(game.source, game.storeId)))
 
   let added = 0
@@ -890,7 +907,12 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
 
   // Keep the installed flag in step with what the launchers report.
   for (const existing of games) {
-    if ((existing.source !== 'steam' && existing.source !== 'epic') || !existing.storeId) {
+    if (
+      (existing.source !== 'steam' &&
+        existing.source !== 'epic' &&
+        existing.source !== 'xbox') ||
+      !existing.storeId
+    ) {
       continue
     }
     const key = entryKey(existing.source, existing.storeId)
@@ -948,6 +970,10 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.store = scanned.storeLabel
         dirty = true
       }
+      if (!existing.description && scanned.description) {
+        existing.description = scanned.description
+        dirty = true
+      }
       if (!existing.coverFile || isWideCover(existing.coverFile) || !existing.storeUrl) {
         const art = await coverFor(scanned, budget)
         if ((!existing.coverFile || isWideCover(existing.coverFile)) && art.coverFile) {
@@ -984,6 +1010,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       installPath: scanned.installPath,
       store: scanned.storeLabel,
       storeUrl: scanned.storeUrl ?? art.storeUrl,
+      description: scanned.description,
       coverFile: art.coverFile,
       installed: true,
       addedAt: Date.now()
@@ -1010,6 +1037,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       itemId: scanned.itemId,
       store: scanned.storeLabel,
       storeUrl: scanned.storeUrl,
+      description: scanned.description,
       installed: false,
       imageUrl: scanned.imageUrl,
       addedAt: Date.now()
