@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.42.1 — 2026-12-12
+
+- The content-type row now appears for any store or launcher selection, even when that library currently holds only games, so the sort is visible instead of hidden behind a count check. Chips for Demos, Tools, Servers, Soundtracks and Other appear as soon as the library has entries of those types.
+
 ## v0.42.0 — 2026-12-12
 
 - The Library can now sort a launcher's entries by what they are: Games, Demos, Tools, Servers, Soundtracks or Other, with counts, in a chip row between the installed grid and Ready to install. The filter applies to both shelves. Types come from Steam's store catalogue (fetched in the background and cached), with a name-based fallback, so dedicated servers, demos, applications like Wallpaper Engine and soundtracks are separated from normal games. Wallpaper Engine is no longer filtered out of the Steam import.
