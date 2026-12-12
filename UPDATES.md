@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.42.0 — 2026-12-12
+
+- The Library can now sort a launcher's entries by what they are: Games, Demos, Tools, Servers, Soundtracks or Other, with counts, in a chip row between the installed grid and Ready to install. The filter applies to both shelves. Types come from Steam's store catalogue (fetched in the background and cached), with a name-based fallback, so dedicated servers, demos, applications like Wallpaper Engine and soundtracks are separated from normal games. Wallpaper Engine is no longer filtered out of the Steam import.
+
 ## v0.41.0 — 2026-12-12
 
 - The sidebar destinations (Sites, Library, Themes, Downloads, Settings) can be dragged up or down to change their order, with an accent line showing the drop position; the order is saved in settings and restored on launch. Site tabs in the browser strip can be dragged left or right the same way, and that order is saved with the tab session.
