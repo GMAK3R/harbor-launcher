@@ -150,10 +150,12 @@ export default function Sidebar({
       </nav>
 
       <div className="sidebar-footer">
-        <div className="status-line" title={snapshot?.error ?? statusLabel}>
-          <span className={`status-dot ${statusClass}`} />
-          <span className="status-label">{statusLabel}</span>
-        </div>
+        {snapshot?.configured && (
+          <div className="status-line" title={snapshot?.error ?? statusLabel}>
+            <span className={`status-dot ${statusClass}`} />
+            <span className="status-label">{statusLabel}</span>
+          </div>
+        )}
         <span className="sidebar-version">Harbor v{version}</span>
       </div>
 

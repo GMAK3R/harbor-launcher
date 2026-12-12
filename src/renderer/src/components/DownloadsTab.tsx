@@ -302,7 +302,7 @@ export default function DownloadsTab({ snapshot, notify, onGoToSettings }: Props
           <h2>Connect qBittorrent</h2>
           <p>
             Harbor shows live progress by talking to qBittorrent&apos;s Web UI. Enable it under
-            Tools → Options → Web UI, then enter your credentials in Settings.
+            Tools → Options → Web UI, then enter your credentials in Settings → Advanced.
           </p>
           <button className="btn btn-primary" onClick={onGoToSettings}>
             Open settings

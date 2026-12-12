@@ -143,8 +143,10 @@ powershell -ExecutionPolicy Bypass -File scripts/create-shortcut.ps1
 
 1. Open qBittorrent → **Tools → Options → Web UI**.
 2. Enable the Web UI and set a username/password (default port `8080`).
-3. In Harbor → **Settings**, enter `http://127.0.0.1:8080` plus your credentials.
+3. In Harbor → **Settings → Advanced**, enter `http://127.0.0.1:8080` plus your credentials.
 4. Click **Test connection**, then **Save changes**.
+
+Once a Web UI URL is set, the sidebar footer shows a live qBittorrent status dot (green when connected, red when offline). It stays hidden until qBittorrent is configured.
 
 Harbor supports qBittorrent 5.3+ (HTTP 204 login with `QBT_SID_<port>` cookies) as well as older releases.
 

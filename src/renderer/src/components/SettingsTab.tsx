@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, FolderOpen, Loader2, Waves } from 'lucide-react'
+import { ChevronDown, Download, FolderOpen, Loader2, Waves } from 'lucide-react'
 import type { LaunchBoxInfo, QbConnectionSettings, QbTestResult, Settings } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 
@@ -19,6 +19,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [fdmDetected, setFdmDetected] = useState<string | null>(null)
   const [launchbox, setLaunchbox] = useState<LaunchBoxInfo | null>(null)
   const [launchboxBusy, setLaunchboxBusy] = useState(false)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   useEffect(() => {
     setForm(settings)
@@ -142,61 +143,18 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
 
       <div className="settings-stack">
         <div className="card">
-          <h2>qBittorrent</h2>
+          <h2>About</h2>
           <p className="card-sub">
-            Harbor uses the qBittorrent Web API for live progress and sending links. Enable it in
-            qBittorrent → Tools → Options → Web UI.
+            Harbor is a general-purpose launcher: a game library, a site shortcut manager, and a
+            download manager. It ships with no site presets and no content.
           </p>
-
-          <div className="field">
-            <label htmlFor="qb-url">Web UI URL</label>
-            <input
-              id="qb-url"
-              className="input"
-              placeholder="http://127.0.0.1:8080"
-              value={form.qbittorrent.url}
-              onChange={(event) => updateQb('url', event.target.value)}
-              spellCheck={false}
-            />
+          <div className="about-line">
+            <span>Version</span>
+            <span>{version}</span>
           </div>
-
-          <div className="card-row">
-            <div className="field">
-              <label htmlFor="qb-user">Username</label>
-              <input
-                id="qb-user"
-                className="input"
-                value={form.qbittorrent.username}
-                onChange={(event) => updateQb('username', event.target.value)}
-              />
-            </div>
-            <div className="field">
-              <label htmlFor="qb-pass">Password</label>
-              <input
-                id="qb-pass"
-                className="input"
-                type="password"
-                value={form.qbittorrent.password}
-                onChange={(event) => updateQb('password', event.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="form-actions">
-            <button
-              className="btn btn-ghost"
-              onClick={test}
-              disabled={testing || !form.qbittorrent.url.trim()}
-            >
-              {testing ? 'Testing…' : 'Test connection'}
-            </button>
-            {testResult && (
-              <span className={`test-result ${testResult.ok ? 'ok' : 'fail'}`}>
-                {testResult.ok
-                  ? `Connected — qBittorrent ${testResult.version}`
-                  : testResult.error}
-              </span>
-            )}
+          <div className="about-line">
+            <span>Releases</span>
+            <span>Notes only — build from source</span>
           </div>
         </div>
 
@@ -426,20 +384,85 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
           </div>
         </div>
 
-        <div className="card">
-          <h2>About</h2>
-          <p className="card-sub">
-            Harbor is a general-purpose launcher: a game library, a site shortcut manager, and a
-            qBittorrent remote. It ships with no site presets and no content.
-          </p>
-          <div className="about-line">
-            <span>Version</span>
-            <span>{version}</span>
-          </div>
-          <div className="about-line">
-            <span>Releases</span>
-            <span>Notes only — build from source</span>
-          </div>
+        <div className="card advanced-card">
+          <button
+            type="button"
+            className="advanced-toggle"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen((open) => !open)}
+          >
+            <span className="advanced-heading">
+              <span className="advanced-title">Advanced</span>
+              <span className="card-sub">
+                Download manager integration — qBittorrent Web UI connection and diagnostics.
+              </span>
+            </span>
+            <ChevronDown
+              className={`advanced-chevron ${advancedOpen ? 'open' : ''}`}
+              size={18}
+            />
+          </button>
+
+          {advancedOpen && (
+            <div className="advanced-body">
+              <h3>qBittorrent</h3>
+              <p className="card-sub">
+                Harbor uses the qBittorrent Web API for live progress and sending links. Enable it
+                in qBittorrent → Tools → Options → Web UI.
+              </p>
+
+              <div className="field">
+                <label htmlFor="qb-url">Web UI URL</label>
+                <input
+                  id="qb-url"
+                  className="input"
+                  placeholder="http://127.0.0.1:8080"
+                  value={form.qbittorrent.url}
+                  onChange={(event) => updateQb('url', event.target.value)}
+                  spellCheck={false}
+                />
+              </div>
+
+              <div className="card-row">
+                <div className="field">
+                  <label htmlFor="qb-user">Username</label>
+                  <input
+                    id="qb-user"
+                    className="input"
+                    value={form.qbittorrent.username}
+                    onChange={(event) => updateQb('username', event.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="qb-pass">Password</label>
+                  <input
+                    id="qb-pass"
+                    className="input"
+                    type="password"
+                    value={form.qbittorrent.password}
+                    onChange={(event) => updateQb('password', event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-actions">
+                <button
+                  className="btn btn-ghost"
+                  onClick={test}
+                  disabled={testing || !form.qbittorrent.url.trim()}
+                >
+                  {testing ? 'Testing…' : 'Test connection'}
+                </button>
+                {testResult && (
+                  <span className={`test-result ${testResult.ok ? 'ok' : 'fail'}`}>
+                    {testResult.ok
+                      ? `Connected — qBittorrent ${testResult.version}`
+                      : testResult.error}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>
