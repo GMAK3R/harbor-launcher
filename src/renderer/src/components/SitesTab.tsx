@@ -116,6 +116,13 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     setAddress(browserState?.url ?? '')
   }, [browserState?.url])
 
+  // Switching tabs changes which saved site is on screen; keep the app's
+  // selection in step so the chrome (icon, name, FDM routing) follows it.
+  useEffect(() => {
+    const siteId = browserState?.siteId ?? null
+    if (siteId && siteId !== activeSiteId) onActiveSiteChange(siteId)
+  }, [browserState?.siteId, activeSiteId, onActiveSiteChange])
+
   useEffect(() => {
     window.api.browser.getState().then(setBrowserState)
   }, [])
@@ -639,6 +646,44 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
 
       {activeSite ? (
         <div className="browser-shell">
+          {browserState && browserState.tabs.length > 0 && (
+            <div className="browser-tabs" role="tablist" aria-label="Open sites">
+              {browserState.tabs.map((tab) => {
+                const site = sites.find((entry) => entry.id === tab.siteId) ?? null
+                const isActive = tab.id === browserState.activeTabId
+                const label = tab.title || site?.name || tab.url || 'Tab'
+                return (
+                  <div key={tab.id} className={`browser-tab ${isActive ? 'active' : ''}`}>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className="browser-tab-main"
+                      onClick={() => void window.api.browser.activateTab(tab.id)}
+                      title={label}
+                    >
+                      {site?.icon ? (
+                        <img className="browser-tab-icon" src={site.icon} alt="" />
+                      ) : (
+                        <Globe2 className="browser-tab-icon-fallback" size={12} />
+                      )}
+                      <span className="browser-tab-label">{label}</span>
+                      {tab.loading && <Loader2 className="spin browser-tab-spinner" size={11} />}
+                    </button>
+                    <button
+                      type="button"
+                      className="browser-tab-close"
+                      onClick={() => void window.api.browser.closeTab(tab.id)}
+                      title="Close tab"
+                    >
+                      <X size={11} />
+                    </button>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
           <div className="browser-toolbar">
             <div className="browser-site">
               {activeSite.icon ? (

@@ -78,6 +78,8 @@ import {
 } from './qbittorrent'
 import {
   openSite,
+  activateTab,
+  closeTab,
   closeBrowser,
   setBrowserBounds,
   setBrowserVisible,
@@ -266,6 +268,8 @@ export function registerIpcHandlers(): void {
     return openSite(win, url)
   })
   ipcMain.handle('browser:close', () => closeBrowser())
+  ipcMain.handle('browser:activateTab', (_event, id: string) => activateTab(id))
+  ipcMain.handle('browser:closeTab', (_event, id: string) => closeTab(id))
   ipcMain.on('browser:setBounds', (_event, rect: Rect) => setBrowserBounds(rect))
   ipcMain.on('browser:setVisible', (_event, value: boolean) => setBrowserVisible(value))
   ipcMain.on('browser:back', () => browserBack())

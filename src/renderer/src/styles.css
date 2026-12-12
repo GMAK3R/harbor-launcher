@@ -800,6 +800,99 @@ input:focus-visible {
   background: var(--bg-panel);
 }
 
+.browser-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 10px 0;
+  flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.browser-tab {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: 210px;
+  flex: 0 1 auto;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+}
+
+.browser-tab.active {
+  background: var(--bg-input);
+  border-color: var(--border);
+}
+
+.browser-tab-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 2px 6px 9px;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.browser-tab.active .browser-tab-main {
+  color: var(--text);
+}
+
+.browser-tab-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.browser-tab-icon-fallback {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.browser-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.browser-tab-spinner {
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.browser-tab-close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.browser-tab-close:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
 .browser-toolbar {
   display: flex;
   align-items: center;

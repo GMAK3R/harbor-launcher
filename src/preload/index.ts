@@ -137,6 +137,8 @@ const api: HarborApi = {
   browser: {
     open: (url: string) => ipcRenderer.invoke('browser:open', url),
     close: () => ipcRenderer.invoke('browser:close'),
+    activateTab: (id: string) => ipcRenderer.invoke('browser:activateTab', id),
+    closeTab: (id: string) => ipcRenderer.invoke('browser:closeTab', id),
     // DOMRect loses its values in structured clone — always send a plain rectangle.
     setBounds: (rect: Rect) =>
       ipcRenderer.send('browser:setBounds', {

@@ -1,34 +1,58 @@
 import { BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
+import { randomUUID } from 'crypto'
 import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
 import { getSettings, readSites } from './store'
 import { addTorrents } from './qbittorrent'
 import { bundleDiscordTheme } from './discord-css'
 
-let session: { view: WebContentsView; win: BrowserWindow } | null = null
-let attached = false
+interface BrowserTab {
+  id: string
+  view: WebContentsView
+  /** Saved site the tab was opened from, used for FDM routing and icons. */
+  siteId: string | null
+}
+
+let hostWindow: BrowserWindow | null = null
+let tabs: BrowserTab[] = []
+let activeTabId: string | null = null
+/** View currently parented to the window; only the active tab is attached. */
+let attachedTabId: string | null = null
 let visible = false
 let bounds: Rect = { x: 0, y: 0, width: 0, height: 0 }
 let lastMagnet: { url: string; at: number } | null = null
-let activeSiteId: string | null = null
-let discordCssKey: string | null = null
+let discordCssKey: { wcId: number; key: string } | null = null
+
+function activeTab(): BrowserTab | null {
+  return tabs.find((tab) => tab.id === activeTabId) ?? null
+}
 
 function currentState(): BrowserState | null {
-  if (!session) return null
-  const wc = session.view.webContents
+  const active = activeTab()
+  if (!hostWindow || !active) return null
+  const wc = active.view.webContents
   const history = wc.navigationHistory
   return {
     url: wc.getURL(),
     title: wc.getTitle(),
     canGoBack: history.canGoBack(),
     canGoForward: history.canGoForward(),
-    loading: wc.isLoading()
+    loading: wc.isLoading(),
+    siteId: active.siteId,
+    activeTabId: active.id,
+    tabs: tabs.map((tab) => ({
+      id: tab.id,
+      title: tab.view.webContents.getTitle() || 'New tab',
+      url: tab.view.webContents.getURL(),
+      siteId: tab.siteId,
+      loading: tab.view.webContents.isLoading()
+    }))
   }
 }
 
 function pushState(): void {
-  if (!session) return
-  session.win.webContents.send('browser:state', currentState())
+  if (!hostWindow) return
+  hostWindow.webContents.send('browser:state', currentState())
 }
 
 async function handleMagnet(win: BrowserWindow, url: string): Promise<void> {
@@ -341,10 +365,10 @@ async function installYouTubeGuard(wc: WebContents): Promise<void> {
  * there are handled in-page instead (see YOUTUBE_AD_SCRIPT).
  */
 export function isYouTubeView(webContentsId: number): boolean {
-  if (!session) return false
+  const tab = tabs.find((entry) => entry.view.webContents.id === webContentsId)
+  if (!tab) return false
   try {
-    if (session.view.webContents.id !== webContentsId) return false
-    return isYouTubeUrl(session.view.webContents.getURL())
+    return isYouTubeUrl(tab.view.webContents.getURL())
   } catch {
     return false
   }
@@ -366,19 +390,17 @@ async function applySiteHelpers(webContents: WebContents): Promise<void> {
 
 let injectToken = 0
 
-async function applyDiscordThemeToView(): Promise<void> {
-  if (!session) return
+async function applyDiscordThemeTo(wc: WebContents): Promise<void> {
   const token = ++injectToken
-  const wc = session.view.webContents
 
-  if (discordCssKey) {
+  if (discordCssKey && discordCssKey.wcId === wc.id) {
     try {
-      await wc.removeInsertedCSS(discordCssKey)
+      await wc.removeInsertedCSS(discordCssKey.key)
     } catch {
       // Navigation may already have discarded the stylesheet.
     }
-    discordCssKey = null
   }
+  discordCssKey = null
 
   const theme = getSettings().theme
   if (!theme.discordInjectIntoPages || !theme.discordThemePath) return
@@ -389,10 +411,16 @@ async function applyDiscordThemeToView(): Promise<void> {
     // local fonts or images) still apply inside the embedded page.
     const css = await bundleDiscordTheme(theme.discordThemePath)
     if (!css || token !== injectToken || !isDiscordUrl(wc.getURL())) return
-    discordCssKey = await wc.insertCSS(css, { cssOrigin: 'user' })
+    discordCssKey = { wcId: wc.id, key: await wc.insertCSS(css, { cssOrigin: 'user' }) }
   } catch (error) {
     console.error('Harbor could not apply the selected Discord theme:', error)
   }
+}
+
+async function applyDiscordThemeToView(): Promise<void> {
+  const active = activeTab()
+  if (!active) return
+  await applyDiscordThemeTo(active.view.webContents)
 }
 
 export function refreshDiscordTheme(): void {
@@ -406,14 +434,19 @@ function interceptMagnet(win: BrowserWindow, url: string): void {
   void handleMagnet(win, url)
 }
 
-function wireEvents(win: BrowserWindow, view: WebContentsView): void {
-  const wc = view.webContents
+function wireEvents(win: BrowserWindow, tab: BrowserTab): void {
+  const wc = tab.view.webContents
 
   wc.on('did-start-loading', pushState)
   wc.on('render-process-gone', () => guardedViews.delete(wc.id))
   wc.on('did-stop-loading', pushState)
-  wc.on('did-navigate', pushState)
-  wc.on('did-navigate-in-page', () => {
+  wc.on('did-navigate', (_event, url) => {
+    // The tab may have been navigated to another saved site by hand.
+    tab.siteId = findSiteIdForUrl(url)
+    pushState()
+  })
+  wc.on('did-navigate-in-page', (_event, url) => {
+    tab.siteId = findSiteIdForUrl(url)
     pushState()
     void applyDiscordThemeToView()
     void applySiteHelpers(wc)
@@ -461,21 +494,36 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
   })
 }
 
-function attachView(): void {
-  if (!session || attached) return
-  session.win.contentView.addChildView(session.view)
-  attached = true
-  session.view.setBounds(bounds)
+function attachTab(tab: BrowserTab): void {
+  if (!hostWindow) return
+  if (attachedTabId === tab.id) {
+    tab.view.setBounds(bounds)
+    return
+  }
+  const previous = tabs.find((entry) => entry.id === attachedTabId)
+  if (previous) {
+    try {
+      hostWindow.contentView.removeChildView(previous.view)
+    } catch {
+      // Already detached.
+    }
+  }
+  hostWindow.contentView.addChildView(tab.view)
+  tab.view.setBounds(bounds)
+  attachedTabId = tab.id
 }
 
-function detachView(): void {
-  if (!session || !attached) return
-  try {
-    session.win.contentView.removeChildView(session.view)
-  } catch {
-    // The view may already be detached.
+function detachActiveView(): void {
+  if (!hostWindow || !attachedTabId) return
+  const current = tabs.find((entry) => entry.id === attachedTabId)
+  if (current) {
+    try {
+      hostWindow.contentView.removeChildView(current.view)
+    } catch {
+      // Already detached.
+    }
   }
-  attached = false
+  attachedTabId = null
 }
 
 function findSiteIdForUrl(url: string): string | null {
@@ -499,65 +547,119 @@ function findSiteIdForUrl(url: string): string | null {
   }
 }
 
+async function createTab(win: BrowserWindow, url: string, siteId: string | null): Promise<BrowserTab> {
+  const view = new WebContentsView({
+    webPreferences: {
+      preload: join(__dirname, '../preload/browser.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+  const tab: BrowserTab = { id: randomUUID(), view, siteId }
+  wireEvents(win, tab)
+  // A fresh WebContentsView has no renderer until it loads something, and the
+  // debugger's Page domain cannot be enabled before that - loading a blank
+  // document first is what makes the document-start guard installable ahead
+  // of YouTube's own scripts.
+  try {
+    await view.webContents.loadURL('about:blank')
+  } catch {
+    // Fall through; the guard retries on the next document.
+  }
+  await installYouTubeGuard(view.webContents)
+  void view.webContents.loadURL(url).catch(() => undefined)
+  return tab
+}
+
 export async function openSite(win: BrowserWindow, url: string): Promise<void> {
   if (!/^https?:\/\//i.test(url)) {
     throw new Error('Only http and https URLs can be opened here.')
   }
 
-  activeSiteId = findSiteIdForUrl(url)
-
-  if (!session || session.win !== win) {
-    detachView()
-    const view = new WebContentsView({
-      webPreferences: {
-        preload: join(__dirname, '../preload/browser.js'),
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    })
-    session = { view, win }
-    attached = false
-    wireEvents(win, view)
-    // A fresh WebContentsView has no renderer until it loads something, and the
-    // debugger's Page domain cannot be enabled before that - loading a blank
-    // document first is what makes the document-start guard installable ahead
-    // of YouTube's own scripts.
-    try {
-      await view.webContents.loadURL('about:blank')
-    } catch {
-      // Fall through; the guard retries on the next document.
-    }
-    await installYouTubeGuard(view.webContents)
+  if (!hostWindow || hostWindow !== win) {
+    closeAllTabs()
+    hostWindow = win
   }
 
-  const view = session.view
-  attachView()
-  view.setBounds(bounds)
+  const siteId = findSiteIdForUrl(url)
+  const existing = siteId ? tabs.find((tab) => tab.siteId === siteId) : null
+
+  if (existing) {
+    // Same site already open: switch to it and load the page that was asked
+    // for (a site tile opens the site's own URL).
+    await activateTab(existing.id)
+    const wc = existing.view.webContents
+    if (wc.getURL() !== url) void wc.loadURL(url).catch(() => undefined)
+    wc.focus()
+    pushState()
+    return
+  }
+
+  const tab = await createTab(win, url, siteId)
+  tabs.push(tab)
+  activeTabId = tab.id
   visible = true
-
-  const wc = view.webContents
-  if (wc.getURL() !== url) {
-    void wc.loadURL(url).catch(() => undefined)
-  }
-  wc.focus()
+  attachTab(tab)
+  tab.view.webContents.focus()
   pushState()
 }
 
-export function closeBrowser(): void {
-  activeSiteId = null
-  discordCssKey = null
-  if (!session) return
-  const { view, win } = session
-  session = null
-  visible = false
-  detachView()
+export async function activateTab(id: string): Promise<void> {
+  const tab = tabs.find((entry) => entry.id === id)
+  if (!tab) return
+  activeTabId = tab.id
+  visible = true
+  attachTab(tab)
+  tab.view.webContents.focus()
+  await applyDiscordThemeTo(tab.view.webContents)
+  pushState()
+}
+
+function destroyTab(tab: BrowserTab): void {
+  if (attachedTabId === tab.id) {
+    detachActiveView()
+  }
+  if (discordCssKey && discordCssKey.wcId === tab.view.webContents.id) discordCssKey = null
   try {
-    view.webContents.close()
+    tab.view.webContents.close()
   } catch {
     // Already closed.
   }
-  win.webContents.send('browser:state', null)
+}
+
+export function closeTab(id: string): void {
+  const index = tabs.findIndex((entry) => entry.id === id)
+  if (index === -1) return
+  const [tab] = tabs.splice(index, 1)
+  destroyTab(tab)
+
+  if (tabs.length === 0) {
+    closeBrowser()
+    return
+  }
+  if (activeTabId === id) {
+    const next = tabs[Math.min(index, tabs.length - 1)]
+    activeTabId = next.id
+    if (visible) attachTab(next)
+  }
+  pushState()
+}
+
+function closeAllTabs(): void {
+  for (const tab of tabs) destroyTab(tab)
+  tabs = []
+  activeTabId = null
+  attachedTabId = null
+  discordCssKey = null
+}
+
+export function closeBrowser(): void {
+  const win = hostWindow
+  closeAllTabs()
+  visible = false
+  hostWindow = null
+  win?.webContents.send('browser:state', null)
 }
 
 export function setBrowserBounds(rect: Rect): void {
@@ -567,27 +669,29 @@ export function setBrowserBounds(rect: Rect): void {
     width: Math.max(0, Math.round(rect.width)),
     height: Math.max(0, Math.round(rect.height))
   }
-  if (session && visible) session.view.setBounds(bounds)
+  const attached = tabs.find((tab) => tab.id === attachedTabId)
+  if (attached && visible) attached.view.setBounds(bounds)
 }
 
 export function setBrowserDarkSites(enabled: boolean): void {
-  if (!session) return
-  try {
-    session.view.webContents.send('browser:darkSites', enabled)
-  } catch {
-    // The view is gone.
+  for (const tab of tabs) {
+    try {
+      tab.view.webContents.send('browser:darkSites', enabled)
+    } catch {
+      // The view is gone.
+    }
   }
 }
 
 export function setBrowserVisible(value: boolean): void {
   visible = value
-  if (!session) return
+  const active = activeTab()
+  if (!active) return
   if (value) {
-    attachView()
-    session.view.setBounds(bounds)
-    session.view.webContents.focus()
+    attachTab(active)
+    active.view.webContents.focus()
   } else {
-    detachView()
+    detachActiveView()
   }
 }
 
@@ -596,29 +700,30 @@ export function getBrowserState(): BrowserState | null {
 }
 
 export function isEmbeddedBrowserContents(contents: WebContents): boolean {
-  return Boolean(session && session.view.webContents.id === contents.id)
+  return tabs.some((tab) => tab.view.webContents.id === contents.id)
 }
 
 export function getActiveSiteFdmRouting(): boolean {
-  if (!session || !activeSiteId) return false
-  const site = readSites().find((entry) => entry.id === activeSiteId)
+  const active = activeTab()
+  if (!active || !active.siteId) return false
+  const site = readSites().find((entry) => entry.id === active.siteId)
   return site?.routeDownloadsToFdm === true
 }
 
 export function browserBack(): void {
-  session?.view.webContents.navigationHistory.goBack()
+  activeTab()?.view.webContents.navigationHistory.goBack()
 }
 
 export function browserForward(): void {
-  session?.view.webContents.navigationHistory.goForward()
+  activeTab()?.view.webContents.navigationHistory.goForward()
 }
 
 export function browserReload(): void {
-  session?.view.webContents.reload()
+  activeTab()?.view.webContents.reload()
 }
 
 export function browserStop(): void {
-  session?.view.webContents.stop()
+  activeTab()?.view.webContents.stop()
 }
 
 export async function browserOpenExternal(url: string): Promise<void> {

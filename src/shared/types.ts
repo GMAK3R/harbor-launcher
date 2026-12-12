@@ -311,12 +311,24 @@ export interface QbTestResult {
   error?: string
 }
 
+export interface BrowserTabInfo {
+  id: string
+  title: string
+  url: string
+  siteId: string | null
+  loading: boolean
+}
+
 export interface BrowserState {
   url: string
   title: string
   canGoBack: boolean
   canGoForward: boolean
   loading: boolean
+  /** Site the active tab belongs to, when it was opened from a saved site. */
+  siteId: string | null
+  activeTabId: string
+  tabs: BrowserTabInfo[]
 }
 
 export interface Rect {
@@ -434,6 +446,10 @@ export interface HarborApi {
   browser: {
     open: (url: string) => Promise<void>
     close: () => Promise<void>
+    /** Switches the embedded browser to an open site tab. */
+    activateTab: (id: string) => Promise<void>
+    /** Closes one site tab; closing the last one leaves the browser. */
+    closeTab: (id: string) => Promise<void>
     setBounds: (rect: Rect) => void
     setVisible: (visible: boolean) => void
     back: () => void
