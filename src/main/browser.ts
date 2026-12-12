@@ -60,12 +60,133 @@ function isDiscordUrl(url: string): boolean {
 
 /**
  * YouTube keeps its own ad pipeline, and the generic filter lists only remove
- * the banner/tracking requests. In-stream ads are served by the same player and
- * CDN as the video, so they are handled inside the page instead: ad surfaces
- * are hidden with CSS, skip buttons are clicked, and unskippable ads are
- * advanced to their end. None of this touches the player's own scripts, which is
- * what broke when cosmetic ad filters were injected into YouTube's DOM.
+ * banner/tracking requests. Brave's approach - and now Harbor's - is to strip
+ * the ad metadata out of the player responses before YouTube parses them, so no
+ * ad is ever scheduled and the video plays untouched. The CSS and the muted
+ * fallback below only catch anything that still slips through.
  */
+
+/**
+ * Runs at document start in the page's main world (installed through the
+ * debugger's Page.addScriptToEvaluateOnNewDocument) so it is in place before
+ * YouTube's own scripts. It wraps fetch/XHR for the player endpoints and traps
+ * the inline `ytInitialPlayerResponse` assignment, deleting the ad keys the way
+ * Brave's trusted-replace-xhr-response scriptlets do.
+ */
+const YOUTUBE_AD_GUARD = `(() => {
+  if (!/(^|\\.)youtube\\.com$/.test(location.hostname)) return
+  if (window.__harborYtGuard) return
+  Object.defineProperty(window, '__harborYtGuard', { value: true })
+
+  const AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams']
+  const PLAYER_ENDPOINT = /\\/youtubei\\/v1\\/(player|get_watch)/
+  const MAX_DEPTH = 4
+
+  function scrub(node, depth) {
+    if (!node || typeof node !== 'object' || depth > MAX_DEPTH) return node
+    for (const key of AD_KEYS) {
+      if (Object.prototype.hasOwnProperty.call(node, key)) {
+        try {
+          delete node[key]
+        } catch (error) {
+          // Frozen response objects are left alone.
+        }
+      }
+    }
+    if (node.playerResponse) scrub(node.playerResponse, depth + 1)
+    return node
+  }
+
+  function scrubText(text) {
+    try {
+      return JSON.stringify(scrub(JSON.parse(text), 0))
+    } catch (error) {
+      return text
+    }
+  }
+
+  const nativeFetch = window.fetch
+  if (typeof nativeFetch === 'function') {
+    window.fetch = async function (input, init) {
+      const response = await nativeFetch.call(this, input, init)
+      try {
+        const url = typeof input === 'string' ? input : (input && input.url) || ''
+        if (PLAYER_ENDPOINT.test(url)) {
+          const original = await response.clone().text()
+          const body = scrubText(original)
+          if (body !== original) {
+            const headers = new Headers(response.headers)
+            headers.delete('content-length')
+            headers.delete('content-encoding')
+            return new Response(body, {
+              status: response.status,
+              statusText: response.statusText,
+              headers
+            })
+          }
+        }
+      } catch (error) {
+        // Fall back to the untouched response.
+      }
+      return response
+    }
+  }
+
+  const XHR = window.XMLHttpRequest
+  if (XHR && XHR.prototype) {
+    const nativeOpen = XHR.prototype.open
+    const nativeSend = XHR.prototype.send
+    const responseTextGetter = Object.getOwnPropertyDescriptor(XHR.prototype, 'responseText')?.get
+    XHR.prototype.open = function (method, url) {
+      try {
+        this.__harborUrl = String(url)
+      } catch (error) {}
+      return nativeOpen.apply(this, arguments)
+    }
+    XHR.prototype.send = function () {
+      const url = this.__harborUrl
+      if (url && PLAYER_ENDPOINT.test(url)) {
+        this.addEventListener('readystatechange', () => {
+          if (this.readyState !== 4) return
+          try {
+            const original = responseTextGetter ? responseTextGetter.call(this) : this.responseText
+            const body = scrubText(String(original))
+            if (body !== original) {
+              Object.defineProperty(this, 'responseText', { configurable: true, get: () => body })
+              if (!this.responseType || this.responseType === 'text') {
+                Object.defineProperty(this, 'response', { configurable: true, get: () => body })
+              } else if (this.responseType === 'json') {
+                Object.defineProperty(this, 'response', {
+                  configurable: true,
+                  get: () => JSON.parse(body)
+                })
+              }
+            }
+          } catch (error) {
+            // Keep the untouched body.
+          }
+        })
+      }
+      return nativeSend.apply(this, arguments)
+    }
+  }
+
+  try {
+    let initial
+    Object.defineProperty(window, 'ytInitialPlayerResponse', {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return initial
+      },
+      set(value) {
+        initial = scrub(value, 0)
+      }
+    })
+  } catch (error) {
+    // A non-configurable global would leave the inline response intact.
+  }
+})()`
 const YOUTUBE_AD_CSS = `
 #player-ads,
 #masthead-ad,
@@ -125,6 +246,29 @@ function isYouTubeUrl(value: string): boolean {
     return host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be'
   } catch {
     return false
+  }
+}
+
+const guardedViews = new Set<number>()
+
+/**
+ * Installs the player-response guard in the view's page world before it loads
+ * anything. `Page.addScriptToEvaluateOnNewDocument` runs ahead of YouTube's own
+ * inline scripts, which is the only way to catch the `ytInitialPlayerResponse`
+ * that the first watch page embeds in its HTML.
+ */
+async function installYouTubeGuard(wc: WebContents): Promise<void> {
+  if (guardedViews.has(wc.id)) return
+  try {
+    if (!wc.debugger.isAttached()) wc.debugger.attach('1.3')
+    await wc.debugger.sendCommand('Page.enable')
+    await wc.debugger.sendCommand('Page.addScriptToEvaluateOnNewDocument', {
+      source: YOUTUBE_AD_GUARD
+    })
+    guardedViews.add(wc.id)
+    wc.once('destroyed', () => guardedViews.delete(wc.id))
+  } catch (error) {
+    console.error('Harbor could not install the YouTube response guard:', error)
   }
 }
 
@@ -309,6 +453,7 @@ export function openSite(win: BrowserWindow, url: string): void {
     session = { view, win }
     attached = false
     wireEvents(win, view)
+    void installYouTubeGuard(view.webContents)
   }
 
   const view = session.view
