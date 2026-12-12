@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.37.2 — 2026-12-12
+
+- Long unskippable YouTube ads are fixed. The document-start guard that scrubs ad placements only installed reliably after the view had loaded something once, so the very first YouTube page opened in a session kept its inline ad data - which is how a four-minute unskippable ad could slip through. The embedded view now boots a blank document first, installs the guard, and then loads the site, so every page including the first one is covered. The in-page fallback also jumps long unskippable breaks straight to their end now, instead of playing them out.
+
 ## v0.37.1 — 2026-12-12
 
 - YouTube ads that still slipped through are fixed. The response guard read XHR bodies through responseText, which throws for responseType 'json' - those player responses were never scrubbed, so an ad could still be scheduled; each response shape is now read the way the page reads it. As a backstop, Harbor now presses YouTube's own skip button automatically when an ad does appear (real skip controls only, never ad links, so the page can't be navigated away). Verified that the guard is installed before page scripts, that the inline ytInitialPlayerResponse and the /youtubei/v1/player response both arrive with no ad keys, and that playback starts without an ad.
