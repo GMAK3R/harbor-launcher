@@ -843,6 +843,20 @@ input:focus-visible {
   border-color: var(--border-strong);
 }
 
+.tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
 .browser-tab {
   display: flex;
   align-items: center;

@@ -25,7 +25,14 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import type { BrowserState, FolderSnapshot, Settings, Site, SiteFolder } from '@shared/types'
+import type {
+  BrowserState,
+  BrowserTabInfo,
+  FolderSnapshot,
+  Settings,
+  Site,
+  SiteFolder
+} from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
 import ContextMenu, { type ContextMenuItem } from './ContextMenu'
@@ -92,7 +99,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const foldersRef = useRef(folders)
   foldersRef.current = folders
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
-  const [browserHidden, setBrowserHidden] = useState(false)
+  const [browserOpen, setBrowserOpen] = useState(false)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
   const pendingUrlRef = useRef<string | null>(null)
@@ -121,10 +128,10 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   // Switching tabs changes which saved site is on screen; keep the app's
   // selection in step so the chrome (icon, name, FDM routing) follows it.
   useEffect(() => {
-    if (browserHidden) return
+    if (!browserOpen) return
     const siteId = browserState?.siteId ?? null
     if (siteId && siteId !== activeSiteId) onActiveSiteChange(siteId)
-  }, [browserState?.siteId, activeSiteId, onActiveSiteChange, browserHidden])
+  }, [browserState?.siteId, activeSiteId, onActiveSiteChange, browserOpen])
 
   useEffect(() => {
     window.api.browser.getState().then(setBrowserState)
@@ -156,7 +163,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   }, [folderDialog, folders])
 
   useLayoutEffect(() => {
-    if (!activeSite || browserHidden) return
+    if (!activeSite || !browserOpen) return
     const viewport = viewportRef.current
     if (!viewport) return
     const rect = viewport.getBoundingClientRect()
@@ -178,7 +185,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         window.api.browser.open(activeSite.url).catch((error) => notify(getErrorMessage(error)))
       }
     })
-  }, [activeSite?.id, notify])
+  }, [activeSite?.id, browserOpen, notify])
 
   useEffect(() => {
     const viewport = viewportRef.current
@@ -263,7 +270,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   const openRequestedSite = (site: Site): void => {
     // A drag that ends over the tile must not also open it.
     if (suppressClick.current) return
-    setBrowserHidden(false)
+    setBrowserOpen(true)
     pendingUrlRef.current = site.url
     onActiveSiteChange(site.id)
   }
@@ -271,9 +278,40 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
   // Leaves the browser for the site grid without closing any tabs, so the next
   // tile opens a new tab alongside the ones already running.
   const showSiteGrid = (): void => {
-    setBrowserHidden(true)
+    setBrowserOpen(false)
     onActiveSiteChange(null)
     window.api.browser.setVisible(false)
+  }
+
+  const siteForTab = (tab: BrowserTabInfo | null): Site | null => {
+    if (!tab) return null
+    const byId = sites.find((site) => site.id === tab.siteId)
+    if (byId) return byId
+    try {
+      const host = new URL(tab.url).hostname.toLowerCase().replace(/^www\./, '')
+      return (
+        sites.find((site) => {
+          try {
+            const siteHost = new URL(site.url).hostname.toLowerCase().replace(/^www\./, '')
+            return siteHost === host || host.endsWith(`.${siteHost}`) || siteHost.endsWith(`.${host}`)
+          } catch {
+            return false
+          }
+        }) ?? null
+      )
+    } catch {
+      return null
+    }
+  }
+
+  // Re-opens the tab strip without touching the tabs themselves.
+  const openTabsView = (): void => {
+    const state = browserState
+    if (!state || state.tabs.length === 0) return
+    const target = state.tabs.find((tab) => tab.id === state.activeTabId) ?? state.tabs[0]
+    const site = siteForTab(target)
+    if (site) onActiveSiteChange(site.id)
+    setBrowserOpen(true)
   }
 
   const openSiteFromFolder = (site: Site): void => {
@@ -626,15 +664,24 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
     return minis
   }
 
+  const showBrowser = Boolean(activeSite) && browserOpen
+  const openTabCount = browserState?.tabs.length ?? 0
+
   return (
-    <section className={`page sites-page ${activeSite ? 'browser-open' : ''}`}>
-      {!activeSite && (
+    <section className={`page sites-page ${showBrowser ? 'browser-open' : ''}`}>
+      {!showBrowser && (
         <header className="page-header">
           <div>
             <h1>Sites</h1>
             <p className="page-subtitle">Pin your favorite places. Icons are yours to customize.</p>
           </div>
           <div className="header-actions">
+            {openTabCount > 0 && (
+              <button className="btn btn-ghost" onClick={openTabsView}>
+                <LayoutGrid size={16} /> Open tabs
+                <span className="tab-count">{openTabCount}</span>
+              </button>
+            )}
             {sites.length > 0 && (
               <button
                 className="btn btn-ghost"
@@ -656,7 +703,7 @@ export default function SitesTab({ settings, activeSiteId, onActiveSiteChange, n
         </header>
       )}
 
-      {activeSite && !browserHidden ? (
+      {showBrowser && activeSite ? (
         <div className="browser-shell">
           {browserState && browserState.tabs.length > 0 && (
             <div className="browser-tabs-row">

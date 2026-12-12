@@ -3,7 +3,7 @@ import { join } from 'path'
 import { registerIpcHandlers } from './ipc'
 import { primeDiscordTheme } from './themes'
 import { autoScanGameStores } from './store-scan'
-import { closeBrowser } from './browser'
+import { closeBrowser, restoreBrowserSession, saveBrowserSession } from './browser'
 import { setupAdBlocker } from './adblock'
 import { setupDownloadRouting } from './downloads'
 import { startMediaServer } from './media'
@@ -27,7 +27,11 @@ function createWindow(): BrowserWindow {
   })
 
   win.on('ready-to-show', () => win.show())
-  win.on('close', () => closeBrowser())
+  win.on('close', () => {
+    // Keep the open site tabs for the next launch, then tear the views down.
+    saveBrowserSession()
+    closeBrowser(true)
+  })
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     void shell.openExternal(url)
@@ -50,7 +54,9 @@ app.whenReady().then(async () => {
     console.error('Harbor media server could not start:', error)
   )
   registerIpcHandlers()
-  createWindow()
+  const win = createWindow()
+  // Bring back the tabs from the last session, without showing the browser.
+  void restoreBrowserSession(win)
   // Resolving a Discord theme can involve fetching remote @imports; do it after
   // the window exists so startup stays instant and the palette streams in.
   void primeDiscordTheme()

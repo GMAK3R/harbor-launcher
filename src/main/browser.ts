@@ -1,5 +1,6 @@
-import { BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
 import { randomUUID } from 'crypto'
+import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import type { BrowserState, Rect } from '../shared/types'
 import { isAuthPage } from '../shared/auth-pages'
@@ -12,7 +13,15 @@ interface BrowserTab {
   view: WebContentsView
   /** Saved site the tab was opened from, used for FDM routing and icons. */
   siteId: string | null
+  /** URL still to load (restored tabs stay lazy until first shown). */
+  pendingUrl?: string
+  /** Title remembered from the last session, used until the page loads. */
+  title?: string
 }
+
+const SESSION_FILE = 'browser-session.json'
+const MAX_RESTORED_TABS = 6
+let saveTimer: NodeJS.Timeout | null = null
 
 let hostWindow: BrowserWindow | null = null
 let tabs: BrowserTab[] = []
@@ -43,8 +52,10 @@ function currentState(): BrowserState | null {
     activeTabId: active.id,
     tabs: tabs.map((tab) => ({
       id: tab.id,
-      title: tab.view.webContents.getTitle() || 'New tab',
-      url: tab.view.webContents.getURL(),
+      title: tab.pendingUrl
+        ? tab.title || 'New tab'
+        : tab.view.webContents.getTitle() || tab.title || 'New tab',
+      url: tab.pendingUrl ?? tab.view.webContents.getURL(),
       siteId: tab.siteId,
       loading: tab.view.webContents.isLoading()
     }))
@@ -54,6 +65,71 @@ function currentState(): BrowserState | null {
 function pushState(): void {
   if (!hostWindow) return
   hostWindow.webContents.send('browser:state', currentState())
+  scheduleSave()
+}
+
+/** Writes the open tabs to disk shortly after anything changes. */
+function scheduleSave(): void {
+  if (saveTimer) clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    saveBrowserSession()
+  }, 800)
+}
+
+function sessionPath(): string {
+  return join(app.getPath('userData'), SESSION_FILE)
+}
+
+/** Persists the open tabs so the next launch can restore them. */
+export function saveBrowserSession(): void {
+  try {
+    const activeIndex = Math.max(
+      0,
+      tabs.findIndex((tab) => tab.id === activeTabId)
+    )
+    const payload = {
+      activeIndex,
+      tabs: tabs.slice(0, MAX_RESTORED_TABS).map((tab) => {
+        const liveTitle = tab.view.webContents.getTitle()
+        return {
+          url: tab.pendingUrl ?? tab.view.webContents.getURL(),
+          siteId: tab.siteId,
+          title: liveTitle && liveTitle !== 'about:blank' ? liveTitle : tab.title || ''
+        }
+      })
+    }
+    writeFileSync(sessionPath(), JSON.stringify(payload))
+  } catch (error) {
+    console.error('Harbor could not save the browser session:', error)
+  }
+}
+
+function clearBrowserSession(): void {
+  try {
+    writeFileSync(sessionPath(), JSON.stringify({ activeIndex: 0, tabs: [] }))
+  } catch {
+    // Nothing to clear.
+  }
+}
+
+function readBrowserSession(): { activeIndex: number; tabs: { url: string; siteId: string | null; title: string }[] } | null {
+  try {
+    const raw = JSON.parse(readFileSync(sessionPath(), 'utf8')) as {
+      activeIndex?: number
+      tabs?: { url?: string; siteId?: string | null; title?: string }[]
+    }
+    const entries = (raw.tabs ?? [])
+      .filter((tab): tab is { url: string; siteId?: string | null; title?: string } =>
+        typeof tab?.url === 'string' && /^https?:\/\//i.test(tab.url)
+      )
+      .slice(0, MAX_RESTORED_TABS)
+      .map((tab) => ({ url: tab.url, siteId: tab.siteId ?? null, title: tab.title ?? '' }))
+    if (entries.length === 0) return null
+    return { activeIndex: Math.min(Math.max(0, Number(raw.activeIndex) || 0), entries.length - 1), tabs: entries }
+  } catch {
+    return null
+  }
 }
 
 async function handleMagnet(win: BrowserWindow, url: string): Promise<void> {
@@ -456,11 +532,14 @@ function wireEvents(win: BrowserWindow, tab: BrowserTab): void {
   wc.on('render-process-gone', () => guardedViews.delete(wc.id))
   wc.on('did-stop-loading', pushState)
   wc.on('did-navigate', (_event, url) => {
+    // The blank document used to install the YouTube guard is not a real page.
+    if (/^about:/i.test(url)) return
     // The tab may have been navigated to another saved site by hand.
     tab.siteId = findSiteIdForUrl(url)
     pushState()
   })
   wc.on('did-navigate-in-page', (_event, url) => {
+    if (/^about:/i.test(url)) return
     tab.siteId = findSiteIdForUrl(url)
     pushState()
     void applyDiscordThemeToView()
@@ -575,7 +654,12 @@ function findSiteIdForUrl(url: string): string | null {
   }
 }
 
-async function createTab(win: BrowserWindow, url: string, siteId: string | null): Promise<BrowserTab> {
+async function createTab(
+  win: BrowserWindow,
+  url: string,
+  siteId: string | null,
+  options: { lazy?: boolean } = {}
+): Promise<BrowserTab> {
   const view = new WebContentsView({
     webPreferences: {
       preload: join(__dirname, '../preload/browser.js'),
@@ -596,7 +680,12 @@ async function createTab(win: BrowserWindow, url: string, siteId: string | null)
     // Fall through; the guard retries on the next document.
   }
   await installYouTubeGuard(view.webContents)
-  void view.webContents.loadURL(url).catch(() => undefined)
+  if (options.lazy) {
+    // Restored tabs stay on the blank document until the tab is first shown.
+    tab.pendingUrl = url
+  } else {
+    void view.webContents.loadURL(url).catch(() => undefined)
+  }
   return tab
 }
 
@@ -639,6 +728,11 @@ export async function activateTab(id: string): Promise<void> {
   activeTabId = tab.id
   visible = true
   attachTab(tab)
+  if (tab.pendingUrl) {
+    const url = tab.pendingUrl
+    tab.pendingUrl = undefined
+    void tab.view.webContents.loadURL(url).catch(() => undefined)
+  }
   tab.view.webContents.focus()
   await applyDiscordThemeTo(tab.view.webContents)
   pushState()
@@ -682,12 +776,38 @@ function closeAllTabs(): void {
   discordCssKey = null
 }
 
-export function closeBrowser(): void {
+export function closeBrowser(keepSession = false): void {
   const win = hostWindow
+  if (keepSession) {
+    // The launcher is closing: remember the tabs for the next launch.
+    saveBrowserSession()
+  } else {
+    clearBrowserSession()
+  }
   closeAllTabs()
   visible = false
   hostWindow = null
+  if (saveTimer) {
+    clearTimeout(saveTimer)
+    saveTimer = null
+  }
   win?.webContents.send('browser:state', null)
+}
+
+/** Recreates the tabs from the last session (active one loaded, rest lazy). */
+export async function restoreBrowserSession(win: BrowserWindow): Promise<void> {
+  const saved = readBrowserSession()
+  if (!saved) return
+  hostWindow = win
+  for (const [index, entry] of saved.tabs.entries()) {
+    const tab = await createTab(win, entry.url, entry.siteId, {
+      lazy: index !== saved.activeIndex
+    })
+    tab.title = entry.title
+    tabs.push(tab)
+  }
+  activeTabId = tabs[saved.activeIndex]?.id ?? null
+  pushState()
 }
 
 export function setBrowserBounds(rect: Rect): void {
