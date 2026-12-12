@@ -424,7 +424,9 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
           <h2>Privacy</h2>
           <p className="card-sub">
             Harbor blocks ads and trackers on embedded sites with EasyList, EasyPrivacy, and
-            uBlock-style filters — the same open filter ecosystem Brave builds on.
+            uBlock-style filters — the same open filter ecosystem Brave builds on. On YouTube the
+            video player is left untouched so playback never breaks; in-stream ads are muted and
+            skipped automatically instead.
           </p>
           <label className="checkbox-row setting-check">
             <input
@@ -436,7 +438,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               Block ads and trackers on embedded sites
               <span className="hint">
                 Applies as soon as settings are saved; reload an open site to clear what already
-                loaded.
+                loaded. Video sites keep their player traffic; YouTube ads are skipped in-page.
               </span>
             </span>
           </label>

@@ -167,7 +167,7 @@ Per-site routing is opt-in: right-click a site and check **Route downloads throu
 
 ### Ad blocking
 
-Embedded sites are filtered by the Ghostery adblocker using EasyList, EasyPrivacy, and uBlock Origin-compatible rules — the same open filter ecosystem Brave's blocker builds on. Lists are downloaded once and cached in the user data folder. Toggle it under **Settings → Privacy**.
+Embedded sites are filtered by the Ghostery adblocker using EasyList, EasyPrivacy, and uBlock Origin-compatible rules — the same open filter ecosystem Brave's blocker builds on. Lists are downloaded once and cached in the user data folder, and Harbor runs them through its own request handler instead of the library's (that handler crashes Electron's network service on YouTube). Blocking is network-only — no scripts are injected into pages — and top-level documents plus video/player hosts are never cancelled, so media sites keep working. YouTube's in-stream ads are muted, fast-forwarded and skipped in the page instead; ad overlays and feed/banner slots are hidden with CSS. Toggle it under **Settings → Privacy**.
 
 ### Where your data lives
 

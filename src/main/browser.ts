@@ -58,6 +58,108 @@ function isDiscordUrl(url: string): boolean {
   }
 }
 
+/**
+ * YouTube keeps its own ad pipeline, and the generic filter lists only remove
+ * the banner/tracking requests. In-stream ads are served by the same player and
+ * CDN as the video, so they are handled inside the page instead: ad surfaces
+ * are hidden with CSS, skip buttons are clicked, and unskippable ads are
+ * advanced to their end. None of this touches the player's own scripts, which is
+ * what broke when cosmetic ad filters were injected into YouTube's DOM.
+ */
+const YOUTUBE_AD_CSS = `
+#player-ads,
+#masthead-ad,
+#panels-full-bleed-container ytd-ad-slot-renderer,
+ytd-ad-slot-renderer,
+ytd-display-ad-renderer,
+ytd-promoted-sparkles-web-renderer,
+ytd-promoted-video-renderer,
+ytd-compact-promoted-video-renderer,
+ytd-in-feed-ad-layout-renderer,
+ytd-banner-promo-renderer,
+ytd-statement-banner-renderer,
+ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+.ytp-ad-overlay-container,
+.ytp-ad-player-overlay-layout,
+.ytp-ad-image-overlay,
+.ytp-featured-product {
+  display: none !important;
+}
+`
+
+const YOUTUBE_AD_SCRIPT = `(() => {
+  if (window.__harborAdSkipper) return
+  window.__harborAdSkipper = true
+  let mutedByHarbor = false
+  const skipSelectors = [
+    '.ytp-skip-ad-button',
+    '.ytp-ad-skip-button-modern',
+    '.ytp-ad-skip-button'
+  ]
+  const tick = () => {
+    const player = document.querySelector('.html5-video-player')
+    const video = document.querySelector('video')
+    if (!player || !video) return
+    const adShowing =
+      player.classList.contains('ad-showing') ||
+      Boolean(document.querySelector('.ytp-ad-player-overlay, .ytp-ad-text'))
+    if (!adShowing) {
+      if (mutedByHarbor) {
+        video.muted = false
+        mutedByHarbor = false
+      }
+      if (video.playbackRate !== 1) video.playbackRate = 1
+      return
+    }
+    if (!video.muted) {
+      video.muted = true
+      mutedByHarbor = true
+    }
+    // Rush the ad through: muted, 16x, and any skip button clicked.
+    if (video.playbackRate < 16) video.playbackRate = 16
+    for (const selector of skipSelectors) {
+      const button = document.querySelector(selector)
+      if (button) {
+        button.click()
+        break
+      }
+    }
+    // Unskippable ad: jump to its final frame so the video can start.
+    if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.3) {
+      try {
+        video.currentTime = video.duration
+      } catch {
+        // The ad media is not seekable yet; the next tick retries.
+      }
+    }
+  }
+  setInterval(tick, 500)
+  tick()
+})()`
+
+function isYouTubeUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname.toLowerCase()
+    return host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be'
+  } catch {
+    return false
+  }
+}
+
+async function applySiteHelpers(webContents: WebContents): Promise<void> {
+  if (!isYouTubeUrl(webContents.getURL())) return
+  try {
+    await webContents.insertCSS(YOUTUBE_AD_CSS, { cssOrigin: 'user' })
+  } catch {
+    // The page navigated away before the stylesheet landed.
+  }
+  try {
+    await webContents.executeJavaScript(YOUTUBE_AD_SCRIPT, true)
+  } catch {
+    // Frames without a DOM (or a navigation race) are fine to skip.
+  }
+}
+
 let injectToken = 0
 
 async function applyDiscordThemeToView(): Promise<void> {
@@ -109,12 +211,15 @@ function wireEvents(win: BrowserWindow, view: WebContentsView): void {
   wc.on('did-navigate-in-page', () => {
     pushState()
     void applyDiscordThemeToView()
+    void applySiteHelpers(wc)
   })
   wc.on('dom-ready', () => {
     void applyDiscordThemeToView()
+    void applySiteHelpers(wc)
   })
   wc.on('did-finish-load', () => {
     void applyDiscordThemeToView()
+    void applySiteHelpers(wc)
   })
   wc.on('page-title-updated', pushState)
   wc.on('did-fail-load', (_event, _code, _description, validatedURL) => {

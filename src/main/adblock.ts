@@ -1,5 +1,6 @@
 import { app, session, type Session } from 'electron'
 import { ElectronBlocker } from '@ghostery/adblocker-electron'
+import { Request as AdblockRequest, type RequestType } from '@ghostery/adblocker'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import { getSettings } from './store'
@@ -12,38 +13,74 @@ function enginePath(): string {
   return join(app.getPath('userData'), 'adblock-engine.bin')
 }
 
-interface PreloadRegistrar {
-  registerPreloadScript?: (script: { type: 'frame'; filePath: string }) => number
-  unregisterPreloadScript?: (id: number) => void
+/** Electron's resource types mapped onto the ad blocker's vocabulary. */
+const REQUEST_TYPES: Record<string, RequestType> = {
+  mainFrame: 'main_frame',
+  subFrame: 'sub_frame',
+  stylesheet: 'stylesheet',
+  script: 'script',
+  image: 'image',
+  font: 'font',
+  object: 'object',
+  xhr: 'xmlhttprequest',
+  ping: 'ping',
+  cspReport: 'csp_report',
+  media: 'media',
+  webSocket: 'websocket',
+  other: 'other'
 }
 
 /**
- * Electron 33 predates session.registerPreloadScript. The blocker uses it to
- * inject cosmetic filters; emulate it with the older session-wide preloads.
+ * Video and player hosts are left alone. Their traffic is what the embedded
+ * browser needs to play anything, in-stream ads are handled inside the page
+ * (see browser.ts), and cancelling requests in this pipeline has crashed
+ * Chromium's network service before.
  */
-function addPreloadCompat(ses: Session): void {
-  const target = ses as Session & PreloadRegistrar
-  if (typeof target.registerPreloadScript === 'function') return
+const MEDIA_HOSTS =
+  /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com|ggpht\.com|googleusercontent\.com)$/i
 
-  const installed = new Map<number, string>()
-  let nextId = 1
+function isMediaHost(url: string): boolean {
+  try {
+    return MEDIA_HOSTS.test(new URL(url).hostname)
+  } catch {
+    return false
+  }
+}
 
-  target.registerPreloadScript = (script) => {
-    const id = nextId++
-    installed.set(id, script.filePath)
-    const preloads = ses.getPreloads()
-    if (!preloads.includes(script.filePath)) {
-      ses.setPreloads([...preloads, script.filePath])
+/**
+ * Registers the network filter by hand instead of using the blocker's own
+ * `enableBlockingInSession`. Its handler cancels requests through a code path
+ * that takes Electron 33's network service down with an access violation on
+ * YouTube; matching ourselves keeps every filter list while staying in-process.
+ */
+function installFiltering(ses: Session): void {
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    if (!enabled || !blocker) {
+      callback({})
+      return
     }
-    return id
-  }
-
-  target.unregisterPreloadScript = (id) => {
-    const filePath = installed.get(id)
-    if (!filePath) return
-    installed.delete(id)
-    ses.setPreloads(ses.getPreloads().filter((preload) => preload !== filePath))
-  }
+    // Never block a top-level document, and leave video delivery untouched.
+    if (details.resourceType === 'mainFrame' || isMediaHost(details.url)) {
+      callback({})
+      return
+    }
+    try {
+      const match = blocker.match(
+        AdblockRequest.fromRawDetails({
+          url: details.url,
+          type: (REQUEST_TYPES[details.resourceType] ?? 'other') as RequestType,
+          sourceUrl: details.referrer || undefined
+        })
+      )
+      if (match.match) {
+        callback({ cancel: true })
+        return
+      }
+    } catch {
+      // A matcher error must never take the request (or the app) down with it.
+    }
+    callback({})
+  })
 }
 
 async function initialize(): Promise<void> {
@@ -54,18 +91,13 @@ async function initialize(): Promise<void> {
       write: fs.writeFile
     })
 
-    const ses = session.defaultSession
-    addPreloadCompat(ses)
-    try {
-      if (enabled) blocker.enableBlockingInSession(ses)
-    } catch (error) {
-      // Cosmetic filtering needs a preload; if that is unavailable, keep
-      // network blocking (which handles the actual ad requests).
-      console.error('Harbor cosmetic filtering unavailable, using network-only:', error)
-      ;(blocker.config as { loadCosmeticFilters: boolean }).loadCosmeticFilters = false
-      if (enabled) blocker.enableBlockingInSession(ses)
-    }
-    console.log('Harbor ad blocker ready')
+    // Cosmetic filtering injects a DOM script into every page; YouTube's
+    // Trusted Types policy rejects it, which floods the console and breaks the
+    // player. All blocking below is network-level.
+    ;(blocker.config as { loadCosmeticFilters: boolean }).loadCosmeticFilters = false
+
+    installFiltering(session.defaultSession)
+    console.log('Harbor ad blocker ready (network filters)')
   } catch (error) {
     console.error('Harbor ad blocker could not initialize:', error)
     blocker = null
@@ -76,26 +108,11 @@ async function initialize(): Promise<void> {
 export function setupAdBlocker(): Promise<void> {
   if (setupPromise) return setupPromise
   enabled = getSettings().blockAds
-  if (!enabled) return Promise.resolve()
   setupPromise = initialize()
   return setupPromise
 }
 
 export function setAdBlockingEnabled(value: boolean): void {
   enabled = value
-  if (!blocker) {
-    if (value) void setupAdBlocker()
-    return
-  }
-  try {
-    if (value) {
-      if (!blocker.isBlockingEnabled(session.defaultSession)) {
-        blocker.enableBlockingInSession(session.defaultSession)
-      }
-    } else if (blocker.isBlockingEnabled(session.defaultSession)) {
-      blocker.disableBlockingInSession(session.defaultSession)
-    }
-  } catch (error) {
-    console.error('Harbor ad blocker toggle failed:', error)
-  }
+  if (value && !blocker) void setupAdBlocker()
 }
