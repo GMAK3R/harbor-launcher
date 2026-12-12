@@ -1,7 +1,7 @@
 import { execFile } from 'child_process'
 import { randomUUID } from 'crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs'
-import { join, normalize } from 'path'
+import { basename, join, normalize } from 'path'
 import { app, nativeImage, net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
 import { fillMissingBoxArtQuiet } from './launchbox'
@@ -917,6 +917,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     installPath: game.installPath,
     exePath: game.exePath,
     iconPath: game.iconPath,
+    coverPath: game.coverPath,
     launchTarget: game.launchUri,
     launchArgs: game.launchArgs,
     description: game.description,
@@ -1013,9 +1014,24 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.exePath = scanned.exePath
         dirty = true
       }
+      const launcherArtSource =
+        scanned.source === 'launcher' ? (scanned.coverPath ?? scanned.coverUrl) : undefined
+      const artChanged =
+        scanned.source === 'launcher' &&
+        Boolean(launcherArtSource) &&
+        existing.artSource !== launcherArtSource
       if (scanned.iconFile && !existing.iconFile) {
         existing.iconFile = scanned.iconFile
         dirty = true
+      }
+      if (artChanged && scanned.iconPath) {
+        // The pack/custom icon behind the card art changed; replace the cached icon too.
+        const iconFile = await extractLauncherIcon(scanned)
+        if (iconFile) {
+          removeIcon(existing.iconFile)
+          existing.iconFile = iconFile
+          dirty = true
+        }
       }
       if (!existing.iconFile && scanned.source === 'launcher') {
         const iconFile = await extractLauncherIcon(scanned)
@@ -1032,15 +1048,35 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         existing.store = scanned.storeLabel
         dirty = true
       }
+      if (scanned.source === 'launcher' && scanned.name !== existing.name) {
+        // Keep custom renames, but let the launcher's own display name replace
+        // the folder-derived name used on first import.
+        const folderName = basename(existing.installPath ?? '')
+        const loose = (value: string): string =>
+          value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+        if (!existing.name || loose(existing.name) === loose(folderName)) {
+          existing.name = scanned.name
+          dirty = true
+        }
+      }
       if (!existing.description && scanned.description) {
         existing.description = scanned.description
         dirty = true
       }
-      if (!existing.coverFile || isWideCover(existing.coverFile) || !existing.storeUrl) {
+      if (
+        !existing.coverFile ||
+        isWideCover(existing.coverFile) ||
+        artChanged ||
+        (!existing.storeUrl && scanned.source !== 'launcher')
+      ) {
         const art = await coverFor(scanned, budget)
-        if ((!existing.coverFile || isWideCover(existing.coverFile)) && art.coverFile) {
+        if (
+          art.coverFile &&
+          (!existing.coverFile || isWideCover(existing.coverFile) || artChanged)
+        ) {
           removeIcon(existing.coverFile)
           existing.coverFile = art.coverFile
+          if (launcherArtSource) existing.artSource = launcherArtSource
           dirty = true
         } else if (existing.coverFile && isWideCover(existing.coverFile)) {
           // No official replacement: letterbox the wide art we already have.
@@ -1079,6 +1115,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       storeUrl: scanned.storeUrl ?? art.storeUrl,
       description: scanned.description,
       coverFile: art.coverFile,
+      artSource: scanned.source === 'launcher' ? (scanned.coverPath ?? scanned.coverUrl) : undefined,
       installed: true,
       addedAt: Date.now()
     })

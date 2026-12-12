@@ -650,7 +650,9 @@ export async function scanOtherLaunchers(): Promise<LauncherScanResult> {
 
   const games = found.flatMap((result) => result.games)
   for (const game of games) {
-    if (!game.coverUrl) game.coverUrl = lookupLaunchBoxArt(game.name) ?? undefined
+    if (!game.coverUrl && !game.coverPath) {
+      game.coverUrl = lookupLaunchBoxArt(game.name) ?? undefined
+    }
   }
 
   const launchers = found

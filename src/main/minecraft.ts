@@ -1,5 +1,6 @@
+import { execFile } from 'child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs'
-import { join, normalize } from 'path'
+import { isAbsolute, join, normalize } from 'path'
 import type { LauncherGame, LauncherProviderResult } from './launcher-types'
 
 /**
@@ -17,6 +18,39 @@ const LOCAL = process.env.LOCALAPPDATA ?? ''
 const HOME = process.env.USERPROFILE ?? ''
 const PF = process.env['ProgramFiles'] ?? 'C:\\Program Files'
 const PF86 = process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)'
+
+function runPowerShell(script: string, extraEnv: Record<string, string>): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
+      {
+        windowsHide: true,
+        timeout: 15000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: { ...process.env, ...extraEnv }
+      },
+      (error, stdout) => resolve(error ? null : String(stdout))
+    )
+  })
+}
+
+async function psJson<T>(script: string, extraEnv: Record<string, string>): Promise<T | null> {
+  const output = await runPowerShell(script, extraEnv)
+  if (!output) return null
+  const text = output.trim()
+  if (!text) return null
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
+  }
+}
+
+function asArray<T>(value: T | T[] | null | undefined): T[] {
+  if (!value) return []
+  return Array.isArray(value) ? value : [value]
+}
 
 function isDir(path?: string | null): path is string {
   if (!path) return false
@@ -104,6 +138,7 @@ function mmcInstances(
     const dir = join(instancesDir, id)
     const config = join(dir, 'instance.cfg')
     if (!existsSync(config)) continue
+    const icon = instanceIcon(dir)
     games.push({
       launcherId,
       storeLabel,
@@ -112,7 +147,8 @@ function mmcInstances(
       installPath: dir,
       exePath,
       launchArgs: ['--launch', id],
-      iconPath: instanceIcon(dir),
+      iconPath: icon,
+      coverPath: icon,
       description
     })
   }
@@ -245,6 +281,7 @@ function scanAtLauncher(): LauncherProviderResult | null {
   if (exe && instances && isDir(instances)) {
     for (const id of subdirectories(instances)) {
       const dir = join(instances, id)
+      const icon = instanceIcon(dir)
       games.push({
         launcherId: 'atlauncher',
         storeLabel: 'ATLauncher',
@@ -253,7 +290,8 @@ function scanAtLauncher(): LauncherProviderResult | null {
         installPath: dir,
         exePath: exe,
         launchArgs: ['--launch', id],
-        iconPath: instanceIcon(dir),
+        iconPath: icon,
+        coverPath: icon,
         description: 'Minecraft instance managed by ATLauncher.'
       })
     }
@@ -265,7 +303,139 @@ function scanAtLauncher(): LauncherProviderResult | null {
 /* Modrinth App                                                        */
 /* ------------------------------------------------------------------ */
 
-function scanModrinth(): LauncherProviderResult | null {
+interface ModrinthDbRow {
+  path?: string
+  name?: string
+  iconPath?: string
+}
+
+interface ModrinthInstanceMeta {
+  name?: string
+  iconPath?: string
+}
+
+// Modrinth keeps instance names and icon paths in its SQLite app.db. Windows
+// ships winsqlite3.dll, so this needs no extra dependency and never writes.
+const MODRINTH_DB_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class HarborSqlite
+{
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_open_v2(
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string filename,
+        out IntPtr db,
+        int flags,
+        IntPtr vfs);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_prepare_v2(
+        IntPtr db,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string sql,
+        int nBytes,
+        out IntPtr stmt,
+        IntPtr tail);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_step(IntPtr stmt);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr sqlite3_column_text(IntPtr stmt, int column);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_column_count(IntPtr stmt);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_finalize(IntPtr stmt);
+
+    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int sqlite3_close(IntPtr db);
+
+    private static string Utf8(IntPtr pointer)
+    {
+        if (pointer == IntPtr.Zero) return null;
+        int length = 0;
+        while (Marshal.ReadByte(pointer, length) != 0) length++;
+        byte[] bytes = new byte[length];
+        Marshal.Copy(pointer, bytes, 0, length);
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    public static string[][] Query(string path, string sql)
+    {
+        IntPtr db;
+        int rc = sqlite3_open_v2(path, out db, 1, IntPtr.Zero);
+        if (rc != 0)
+        {
+            if (db != IntPtr.Zero) sqlite3_close(db);
+            throw new Exception("open failed: " + rc);
+        }
+
+        IntPtr stmt;
+        rc = sqlite3_prepare_v2(db, sql, -1, out stmt, IntPtr.Zero);
+        if (rc != 0)
+        {
+            sqlite3_close(db);
+            throw new Exception("prepare failed: " + rc);
+        }
+
+        int columns = sqlite3_column_count(stmt);
+        var rows = new List<string[]>();
+        while (sqlite3_step(stmt) == 100)
+        {
+            var row = new string[columns];
+            for (int i = 0; i < columns; i++) row[i] = Utf8(sqlite3_column_text(stmt, i));
+            rows.Add(row);
+        }
+
+        sqlite3_finalize(stmt);
+        sqlite3_close(db);
+        return rows.ToArray();
+    }
+}
+'@
+$rows = [HarborSqlite]::Query($env:HARBOR_MODRINTH_DB, 'SELECT path, name, icon_path FROM instances')
+$out = @()
+foreach ($row in $rows) {
+    $out += [pscustomobject]@{
+        path = $row[0]
+        name = $row[1]
+        iconPath = $row[2]
+    }
+}
+ConvertTo-Json -InputObject @($out) -Compress -Depth 4
+`
+
+async function readModrinthInstances(): Promise<Map<string, ModrinthInstanceMeta>> {
+  const instances = new Map<string, ModrinthInstanceMeta>()
+  if (!ROAMING) return instances
+  const db = join(ROAMING, 'ModrinthApp', 'app.db')
+  if (!existsSync(db)) return instances
+
+  const parsed = await psJson<ModrinthDbRow[] | ModrinthDbRow>(MODRINTH_DB_SCRIPT, {
+    HARBOR_MODRINTH_DB: db
+  })
+  for (const row of asArray(parsed)) {
+    if (!row.path) continue
+    instances.set(row.path.toLowerCase(), { name: row.name, iconPath: row.iconPath })
+  }
+  return instances
+}
+
+function resolveModrinthIcon(iconPath?: string): { local?: string; remote?: string } {
+  if (!iconPath) return {}
+  if (/^https?:\/\//i.test(iconPath)) return { remote: iconPath }
+  const root = ROAMING ? join(ROAMING, 'ModrinthApp') : ''
+  const absolute = normalize(isAbsolute(iconPath) ? iconPath : join(root, iconPath))
+  return existsSync(absolute) ? { local: absolute } : {}
+}
+
+async function scanModrinth(): Promise<LauncherProviderResult | null> {
   const root = ROAMING ? join(ROAMING, 'ModrinthApp') : null
   if (!root && !LOCAL) return null
   const profilesDir = root ? join(root, 'profiles') : null
@@ -280,17 +450,23 @@ function scanModrinth(): LauncherProviderResult | null {
 
   const games: LauncherGame[] = []
   if (profilesDir && isDir(profilesDir)) {
+    const instances = await readModrinthInstances()
     for (const id of subdirectories(profilesDir)) {
       const dir = join(profilesDir, id)
+      const meta = instances.get(id.toLowerCase())
+      const icon = resolveModrinthIcon(meta?.iconPath)
+      const fallbackIcon = icon.local ? undefined : instanceIcon(dir)
       games.push({
         launcherId: 'modrinth',
         storeLabel: 'Modrinth',
         storeId: `modrinth:${id}`,
-        name: cleanTitle(readJsonName(join(dir, 'profile.json')) ?? folderTitle(id)),
+        name: cleanTitle(meta?.name ?? readJsonName(join(dir, 'profile.json')) ?? folderTitle(id)),
         installPath: dir,
         exePath: exe,
         launchUri: `modrinth://launch/instance/${encodeURIComponent(id)}`,
-        iconPath: instanceIcon(dir),
+        iconPath: icon.local ?? fallbackIcon,
+        coverPath: icon.local ?? fallbackIcon,
+        coverUrl: icon.remote,
         description: 'Minecraft instance from the Modrinth App.'
       })
     }
@@ -321,6 +497,7 @@ function scanCurseForge(): LauncherProviderResult | null {
     for (const id of subdirectories(root)) {
       const dir = join(root, id)
       if (!existsSync(join(dir, 'minecraftinstance.json'))) continue
+      const icon = instanceIcon(dir)
       games.push({
         launcherId: 'curseforge',
         storeLabel: 'CurseForge',
@@ -328,7 +505,8 @@ function scanCurseForge(): LauncherProviderResult | null {
         name: cleanTitle(readJsonName(join(dir, 'minecraftinstance.json')) ?? folderTitle(id)),
         installPath: dir,
         exePath: exe,
-        iconPath: instanceIcon(dir),
+        iconPath: icon,
+        coverPath: icon,
         description: 'Opens CurseForge. Start this instance from the app.'
       })
     }
@@ -359,6 +537,7 @@ function scanGdLauncher(): LauncherProviderResult | null {
       const dir = join(root, id)
       const metadata = join(dir, 'instance.json')
       if (!existsSync(metadata)) continue
+      const icon = instanceIcon(dir)
       games.push({
         launcherId: 'gdlauncher',
         storeLabel: 'GDLauncher',
@@ -366,7 +545,8 @@ function scanGdLauncher(): LauncherProviderResult | null {
         name: cleanTitle(readJsonName(metadata) ?? folderTitle(id)),
         installPath: dir,
         exePath: exe,
-        iconPath: instanceIcon(dir),
+        iconPath: icon,
+        coverPath: icon,
         description: 'Opens GDLauncher. Start this instance from the app.'
       })
     }
@@ -448,7 +628,7 @@ export async function scanMinecraftLaunchers(): Promise<LauncherProviderResult[]
     scanPolyMC(),
     scanMultiMC(),
     scanAtLauncher(),
-    scanModrinth(),
+    await scanModrinth(),
     scanCurseForge(),
     scanGdLauncher(),
     scanTechnic(),

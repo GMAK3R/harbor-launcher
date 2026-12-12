@@ -43,6 +43,8 @@ export interface StoredGame {
   installPath?: string
   installed?: boolean
   imageUrl?: string
+  /** Local path or URL the current cover was generated from (launcher art). */
+  artSource?: string
   hidden?: boolean
   addedAt: number
 }

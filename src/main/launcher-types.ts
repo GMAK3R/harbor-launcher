@@ -7,6 +7,8 @@ export interface LauncherGame {
   exePath?: string
   launchArgs?: string[]
   iconPath?: string
+  /** Local artwork (an instance/pack icon) used to build the card cover. */
+  coverPath?: string
   launchUri?: string
   coverUrl?: string
   description?: string
