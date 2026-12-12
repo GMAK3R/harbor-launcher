@@ -471,10 +471,11 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                   }
                 />
                 <span>
-                  Show qBittorrent status in Downloads
+                  Show qBittorrent in Downloads
                   <span className="hint">
-                    Displays the connection chip in the Downloads header and the “Could not reach
-                    qBittorrent” banner when Harbor can&apos;t connect.
+                    Adds the qBittorrent panel to Downloads: connection state, magnet link bar,
+                    and torrent progress. Leave it off to keep Downloads focused on Free Download
+                    Manager.
                   </span>
                 </span>
               </label>

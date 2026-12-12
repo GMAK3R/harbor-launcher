@@ -225,7 +225,9 @@ export default function DownloadsTab({ snapshot, showQbStatus, notify, onGoToSet
         <div>
           <h1>Downloads</h1>
           <p className="page-subtitle">
-            Torrent progress from qBittorrent, direct links through Free Download Manager.
+            {showQbStatus
+              ? 'Torrent progress from qBittorrent, direct links through Free Download Manager.'
+              : 'Direct downloads through Free Download Manager.'}
           </p>
         </div>
         {showQbStatus && snapshot?.configured && (
@@ -290,12 +292,14 @@ export default function DownloadsTab({ snapshot, showQbStatus, notify, onGoToSet
         )}
       </div>
 
-      {!snapshot ? (
+      {showQbStatus && !snapshot && (
         <div className="empty-state">
           <Loader2 className="spin" size={26} />
           <p>Connecting to qBittorrent…</p>
         </div>
-      ) : !snapshot.configured ? (
+      )}
+
+      {showQbStatus && snapshot && !snapshot.configured && (
         <div className="empty-state">
           <div className="empty-icon">
             <Gauge size={30} />
@@ -309,9 +313,11 @@ export default function DownloadsTab({ snapshot, showQbStatus, notify, onGoToSet
             Open settings
           </button>
         </div>
-      ) : (
+      )}
+
+      {showQbStatus && snapshot && snapshot.configured && (
         <>
-          {showQbStatus && !snapshot.connected && (
+          {!snapshot.connected && (
             <div className="banner error">
               <span>{snapshot.error ?? 'Could not reach qBittorrent.'}</span>
               <button className="btn btn-ghost" onClick={onGoToSettings}>

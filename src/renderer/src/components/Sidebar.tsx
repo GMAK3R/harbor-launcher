@@ -37,6 +37,7 @@ interface Props {
   tab: Tab
   onChange: (tab: Tab) => void
   snapshot: QbSnapshot | null
+  showQbStatus: boolean
   version: string
   width: number
   onWidthChange: (width: number) => void
@@ -46,6 +47,7 @@ export default function Sidebar({
   tab,
   onChange,
   snapshot,
+  showQbStatus,
   version,
   width,
   onWidthChange
@@ -63,7 +65,9 @@ export default function Sidebar({
     return () => document.body.classList.remove('resizing-sidebar')
   }, [])
 
-  const activeDownloads = snapshot?.torrents.filter((torrent) => isDownloading(torrent)).length ?? 0
+  const activeDownloads = showQbStatus
+    ? (snapshot?.torrents.filter((torrent) => isDownloading(torrent)).length ?? 0)
+    : 0
 
   const startResize = (event: ReactPointerEvent<HTMLDivElement>): void => {
     event.preventDefault()

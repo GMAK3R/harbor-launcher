@@ -153,6 +153,7 @@ export default function App() {
         tab={tab}
         onChange={setTab}
         snapshot={snapshot}
+        showQbStatus={settings?.showQbStatus ?? false}
         version={version}
         width={settings?.sidebarWidth ?? 228}
         onWidthChange={handleSidebarWidthChange}
