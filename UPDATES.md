@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.40.0 — 2026-12-12
+
+- Site tabs now survive a restart. The launcher saves the open tabs (and which one was active) when it closes and restores them on the next launch: the tab you were on loads straight away and the others load the moment you click them. Returning to Sites from another sidebar tab shows the site grid instead of jumping back into a page, and the grid has an Open tabs button with a count so you can go back to your tabs without opening a new site.
+
 ## v0.39.1 — 2026-12-12
 
 - Added a Sites button at the right end of the browser tab strip. It takes you back to the launcher's site grid without closing any tabs, so you can pick another site and it opens as an additional tab next to the ones already open; switching back to an earlier tab keeps its page running.
