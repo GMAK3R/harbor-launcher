@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.43.0 — 2026-12-12
+
+- Content types now work on any PC and can be corrected by hand. Names that are structurally a demo, playtest, open beta, dedicated server, soundtrack or tool win over the store type (Valve lists betas as ordinary games, which is why open betas and servers were all showing as Games), the store catalogue fills in the rest in the background, and a new right-click Content type... dialog lets you set an entry's type manually - that choice survives rescans, and Automatic restores detection. Wallpaper Engine and other tools import as Tools instead of being filtered out.
+
 ## v0.42.1 — 2026-12-12
 
 - The content-type row now appears for any store or launcher selection, even when that library currently holds only games, so the sort is visible instead of hidden behind a count check. Chips for Demos, Tools, Servers, Soundtracks and Other appear as soon as the library has entries of those types.
