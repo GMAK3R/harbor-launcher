@@ -1021,7 +1021,9 @@ input:focus-visible {
   gap: 12px;
   flex: 1;
   min-width: 0;
-  padding: 2px 2px 0;
+  /* Room for the active/hover lift (2px) plus its 2px accent ring, otherwise
+     the scroll strip's overflow clips the outline off the top of the tile. */
+  padding: 8px 6px 2px;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
