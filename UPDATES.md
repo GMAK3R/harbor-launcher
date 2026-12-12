@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.28.0 — 2026-12-12
+
+- Site folders: drag one site's circle onto another and Harbor groups them Start-menu style. The folder keeps the same circular tile, showing its sites as smaller circles inside (up to four, with a +N badge past that) and its name in plain text underneath. Click a folder to open it, rename it inline, remove sites one by one, or ungroup the whole folder; drag folders to reorder them like any tile. Folders persist in folders.json and one that falls below two members removes itself. Plain clicks still open sites, and drops on a tile's name reorder instead of grouping.
+
 ## v0.27.0 — 2026-12-12
 
 - Sites can now be reordered by dragging a tile. A pointer-based drag starts after a small movement from anywhere on the tile (including the icon), an accent line shows whether it will drop before or after the hovered tile, and the new order is saved to sites.json. A plain click still opens the site, and the drag guard prevents an accidental open after a drop.
