@@ -207,7 +207,7 @@ export interface DiscordThemeInfo {
 
 export interface Settings {
   qbittorrent: QbConnectionSettings
-  /** Show the qBittorrent connection chip and offline banner in Downloads. */
+  /** Show the qBittorrent connection chip and offline banner in Downloads. Off by default. */
   showQbStatus: boolean
   iconSize: number
   /** Recolor embedded web pages with the Harbor dark theme. */
