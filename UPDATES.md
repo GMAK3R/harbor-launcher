@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.40.3 — 2026-12-12
+
+- Leaving the Sites tab and coming back now returns you to the page you were on, not the site grid. The browser's open/closed state lives with the app instead of the Sites view, so a video you were watching is still there on its tab when you switch back from Library or Settings; if you had gone back to the grid, that is what you come back to. Closing the last tab still drops you to the grid.
+
 ## v0.40.2 — 2026-12-12
 
 - Closing the last site tab now returns you to the normal Sites grid instead of leaving an empty browser shell behind. The saved tab session is cleared at the same time, so the next launch starts on the grid.
