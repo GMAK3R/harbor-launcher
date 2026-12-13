@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.57.1 — 2026-12-13
+
+- The Discord card's title now reads Spacewar instead of the registered application's name. Discord lets an activity override its display name, which solves the card advertising the Steam game called Harbor: the built-in app is a real game, so its name and store page were showing up. The card itself is unchanged - box art, Playing: <game>, Harbor launcher and the timer - and the custom image field still applies. The application-id field stays out of Settings, as asked.
+
 ## v0.57.0 — 2026-12-13
 
 - The custom Discord card image can now come from a local file. A Browse... button next to the URL field opens a picker for PNG, JPG, GIF, WebP and AVIF; the chosen file is uploaded once to a keyless public host and its URL is written into the field, so it is saved with settings and can be edited or cleared like any pasted URL. Animated GIFs still animate, the size limit is 16 MB, and direct image URLs keep working exactly as before.
