@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, ExternalLink, Play } from 'lucide-react'
 import type { Game, GamePreview } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
+import { formatLastPlayed, formatPlaytime } from '../lib/playtime'
 import Modal from './Modal'
 
 interface Props {
@@ -55,6 +56,7 @@ export default function GamePreviewDialog({
   const activeImage = images[Math.min(active, Math.max(0, images.length - 1))]
   const description = preview?.description ?? game.description ?? null
   const installable = game.installed === false
+  const lastPlayed = formatLastPlayed(game.lastPlayedAt)
 
   return (
     <Modal title={game.name} wide onClose={onClose}>
@@ -99,6 +101,14 @@ export default function GamePreviewDialog({
             </span>
             {installable && <span className="preview-owned">Owned · not installed</span>}
             {game.review && <span className="preview-review">{game.review}</span>}
+            {(!installable || game.playtime) && (
+              <span className="preview-playtime">
+                {game.playtime
+                  ? `Played ${formatPlaytime(game.playtime)}`
+                  : 'Not played yet'}
+                {lastPlayed ? ` · last played ${lastPlayed}` : ''}
+              </span>
+            )}
           </div>
 
           <p className={`preview-description ${description ? '' : 'muted'}`}>

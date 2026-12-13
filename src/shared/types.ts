@@ -62,7 +62,7 @@ export interface LaunchBoxInfo {
 
 export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'other'
 
-export type LibrarySort = 'default' | 'az' | 'za'
+export type LibrarySort = 'default' | 'az' | 'za' | 'played-desc' | 'played-asc'
 
 export interface Game {
   id: string
@@ -99,6 +99,10 @@ export interface Game {
   imageUrl?: string
   /** Hidden from the normal library view; shown under the Hidden filter. */
   hidden?: boolean
+  /** Total seconds played, merging Harbor's tracking with Steam's counter. */
+  playtime?: number
+  /** Epoch ms of the last time the game was seen running. */
+  lastPlayedAt?: number
   addedAt: number
 }
 
@@ -398,6 +402,8 @@ export interface HarborApi {
     openStore: (id: string) => Promise<void>
     remove: (id: string) => Promise<Game[]>
     showInFolder: (id: string) => Promise<void>
+    /** Fires when tracked playtime changes (a game session ended). */
+    onChanged: (callback: () => void) => () => void
   }
   settings: {
     get: () => Promise<Settings>

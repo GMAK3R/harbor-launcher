@@ -49,6 +49,7 @@ import GameTypeDialog from './GameTypeDialog'
 import StoreGameDialog from './StoreGameDialog'
 import LibrarySearch from './LibrarySearch'
 import GamePreviewDialog from './GamePreviewDialog'
+import { formatPlaytime } from '../lib/playtime'
 
 interface Props {
   notify: (message: string) => void
@@ -299,6 +300,9 @@ export default function LibraryTab({
     setGames(await window.api.games.list())
     setLoaded(true)
   }, [])
+
+  // A game session ended: pull the new playtime in without a manual refresh.
+  useEffect(() => window.api.games.onChanged(() => void reload()), [reload])
 
   useEffect(() => {
     let cancelled = false
@@ -736,6 +740,16 @@ export default function LibraryTab({
     !normalizedQuery || normalizeSearch(game.name).includes(normalizedQuery)
   const sortGames = (list: Game[]): Game[] => {
     if (sortMode === 'default') return list
+    if (sortMode === 'played-desc' || sortMode === 'played-asc') {
+      // Most played first, or least played first; unplayed games count as zero
+      // and fall back to name order so the list stays predictable.
+      const direction = sortMode === 'played-asc' ? 1 : -1
+      return [...list].sort((a, b) => {
+        const difference = (a.playtime ?? 0) - (b.playtime ?? 0)
+        if (difference !== 0) return direction * difference
+        return a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
+      })
+    }
     const sorted = [...list].sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
     )
@@ -889,9 +903,23 @@ export default function LibraryTab({
           {hiddenCard ? (
             <span className="game-hover-review">Double-click to show</span>
           ) : installableCard ? (
-            <span className="game-hover-review">Click to preview</span>
+            <>
+              <span className="game-hover-review">Click to preview</span>
+              {game.playtime ? (
+                <span className="game-hover-playtime">
+                  Played {formatPlaytime(game.playtime)}
+                </span>
+              ) : null}
+            </>
           ) : (
-            game.review && <span className="game-hover-review">{game.review}</span>
+            <>
+              {game.review && <span className="game-hover-review">{game.review}</span>}
+              {game.playtime ? (
+                <span className="game-hover-playtime">
+                  Played {formatPlaytime(game.playtime)}
+                </span>
+              ) : null}
+            </>
           )}
         </span>
       </button>
@@ -1021,6 +1049,8 @@ export default function LibraryTab({
                   <option value="default">Launcher order</option>
                   <option value="az">Name A–Z</option>
                   <option value="za">Name Z–A</option>
+                  <option value="played-desc">Most played</option>
+                  <option value="played-asc">Least played</option>
                 </select>
               </label>
               <label className="library-size" title="Box art size">

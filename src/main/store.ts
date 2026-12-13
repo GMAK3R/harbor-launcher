@@ -3,6 +3,7 @@ import { randomUUID } from 'crypto'
 import { join } from 'path'
 import fs from 'fs'
 import { composeCover, COVER_VERSION, isCardCover } from './cover-art'
+import { playtimeInfo } from './playtime'
 import type { Game, GameKind, Settings, Site, ThemeSettings } from '../shared/types'
 
 export interface StoredFolder {
@@ -290,6 +291,7 @@ export function toSite(stored: StoredSite): Site {
 }
 
 export function toGame(stored: StoredGame): Game {
+  const playtime = playtimeInfo(stored)
   return {
     id: stored.id,
     name: stored.name,
@@ -312,6 +314,8 @@ export function toGame(stored: StoredGame): Game {
     installPath: stored.installPath,
     installed: stored.installed,
     imageUrl: stored.imageUrl,
-    hidden: stored.hidden
+    hidden: stored.hidden,
+    playtime: playtime.total > 0 ? playtime.total : undefined,
+    lastPlayedAt: playtime.lastPlayedAt
   }
 }

@@ -96,6 +96,7 @@ import {
 import type {
   GameKind,
   GameUpdate,
+  LibrarySort,
   QbConnectionSettings,
   Rect,
   Settings,
@@ -176,7 +177,10 @@ export function registerIpcHandlers(): void {
   })
   ipcMain.handle('settings:setLibrarySort', (_event, sort: string) => {
     const settings = getSettings()
-    const next = sort === 'az' || sort === 'za' ? sort : 'default'
+    const next: LibrarySort =
+      sort === 'az' || sort === 'za' || sort === 'played-desc' || sort === 'played-asc'
+        ? sort
+        : 'default'
     saveSettings({ ...settings, librarySort: next })
   })
   ipcMain.handle('settings:setLibraryCardSize', (_event, size: number) => {

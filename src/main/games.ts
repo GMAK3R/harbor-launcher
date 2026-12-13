@@ -25,6 +25,7 @@ import { resolveEpicArtUrl, steamCapsuleUrls } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
 import { fetchXboxProduct } from './xbox'
+import { startPlaySession } from './playtime'
 import type { Game, GameKind, GamePreview, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
@@ -498,7 +499,14 @@ export async function resolveOwnedArt(): Promise<Game[]> {
 
 export async function launchGame(id: string): Promise<void> {
   const game = findGame(id)
+  if (game.installed === false) throw new Error('Install this game before playing it.')
+  await startGame(game)
+  // Count time from the moment the client actually takes over. Steam games are
+  // also counted by Steam itself; the two are merged when the Library reads them.
+  startPlaySession(game)
+}
 
+async function startGame(game: StoredGame): Promise<void> {
   // Store entries launch through the client so Steam, Epic, and the Xbox app
   // handle updates, cloud saves, and licensing exactly as they normally would.
   if (game.source === 'steam' && game.storeId) {

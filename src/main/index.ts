@@ -5,6 +5,7 @@ import { primeDiscordTheme } from './themes'
 import { autoScanGameStores } from './store-scan'
 import { closeBrowser, restoreBrowserSession, saveBrowserSession } from './browser'
 import { setupAdBlocker } from './adblock'
+import { flushPlaySessions } from './playtime'
 import { setupDownloadRouting } from './downloads'
 import { startMediaServer } from './media'
 
@@ -91,6 +92,9 @@ app.whenReady().then(async () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+// Fold the time still on the clock into the playtime file before the app goes.
+app.on('before-quit', () => flushPlaySessions())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

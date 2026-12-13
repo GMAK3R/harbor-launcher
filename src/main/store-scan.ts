@@ -1,6 +1,6 @@
 import { execFile } from 'child_process'
 import { randomUUID } from 'crypto'
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'fs'
 import { basename, join, normalize } from 'path'
 import { app, nativeImage, net } from 'electron'
 import type { GameSource, StoreScanSummary } from '../shared/types'
@@ -25,6 +25,7 @@ import {
   writeGames,
   type StoredGame
 } from './store'
+import { setSteamPlaytime } from './playtime'
 
 /**
  * Imports the games a user owns through Steam or Epic, split into installed and
@@ -228,6 +229,10 @@ function steamLoginUserId(steamPath: string): string | null {
 interface SteamOwnedGame {
   appid: number
   name: string
+  /** Minutes Steam reports for this account, when the API returned them. */
+  playtimeForever?: number
+  /** Epoch seconds of the last session, when the API returned it. */
+  lastPlayed?: number
 }
 
 interface SteamOwnedCache {
@@ -277,11 +282,27 @@ async function fetchSteamOwned(steamPath: string, apiKey: string): Promise<Steam
       }
     }
     const payload = (await response.json()) as {
-      response?: { games?: Array<{ appid?: number; name?: string }> }
+      response?: {
+        games?: Array<{
+          appid?: number
+          name?: string
+          playtime_forever?: number
+          rtime_last_played?: number
+        }>
+      }
     }
     const games = (payload.response?.games ?? [])
       .filter((game) => game.appid && game.name)
-      .map((game) => ({ appid: game.appid as number, name: game.name as string }))
+      .map((game) => ({
+        appid: game.appid as number,
+        name: game.name as string,
+        playtimeForever:
+          typeof game.playtime_forever === 'number' ? game.playtime_forever : undefined,
+        lastPlayed:
+          typeof game.rtime_last_played === 'number' && game.rtime_last_played > 0
+            ? game.rtime_last_played
+            : undefined
+      }))
     writeFileSync(cacheFile, JSON.stringify({ fetchedAt: Date.now(), steamId, games }))
     return { games }
   } catch {
@@ -770,14 +791,30 @@ async function scanSteam(): Promise<SteamScanResult> {
   return { apps, steamPath }
 }
 
+interface SteamPlayed {
+  /** Minutes Steam has recorded. */
+  minutes: number
+  /** Epoch ms of the last session, when Steam reported one. */
+  lastPlayed?: number
+}
+
 async function scanSteamOwned(
   steamPath: string,
   apiKey: string,
   installedIds: Set<string>
-): Promise<{ apps: ScannedGame[]; error?: string }> {
-  if (!apiKey.trim()) return { apps: [] }
+): Promise<{ apps: ScannedGame[]; played: Map<string, SteamPlayed>; error?: string }> {
+  if (!apiKey.trim()) return { apps: [], played: new Map() }
   const owned = await fetchSteamOwned(steamPath, apiKey)
-  if (owned.error) return { apps: [], error: owned.error }
+  if (owned.error) return { apps: [], played: new Map(), error: owned.error }
+
+  const played = new Map<string, SteamPlayed>()
+  for (const game of owned.games) {
+    const minutes = game.playtimeForever ?? 0
+    const lastPlayed = game.lastPlayed ? game.lastPlayed * 1000 : undefined
+    if (minutes > 0 || lastPlayed) {
+      played.set(String(game.appid), { minutes, lastPlayed })
+    }
+  }
 
   const apps = owned.games
     .filter((game) => !installedIds.has(String(game.appid)))
@@ -796,7 +833,66 @@ async function scanSteamOwned(
       installed: false,
       imageUrl: steamCoverUrl(String(game.appid))
     }))
-  return { apps }
+  return { apps, played }
+}
+
+/**
+ * Total playtime Steam itself keeps for the accounts that signed in on this PC
+ * (`userdata/<id>/config/localconfig.vdf`). This is the only playtime source
+ * that works without an API key, and it includes time played outside Harbor.
+ */
+function readSteamLocalPlaytime(steamPath: string | null): Map<string, SteamPlayed> {
+  const playedByApp = new Map<string, SteamPlayed>()
+  if (!steamPath) return playedByApp
+  const userdata = join(steamPath, 'userdata')
+  if (!existsSync(userdata)) return playedByApp
+
+  let accounts: string[]
+  try {
+    accounts = readdirSync(userdata).filter((entry) => /^\d+$/.test(entry))
+  } catch {
+    return playedByApp
+  }
+
+  for (const account of accounts) {
+    const file = join(userdata, account, 'config', 'localconfig.vdf')
+    let text: string
+    try {
+      if (!existsSync(file) || statSync(file).size > 20 * 1024 * 1024) continue
+      text = readFileSync(file, 'utf8')
+    } catch {
+      continue
+    }
+    // App blocks are flat, so each `"<appid>" { … }` can be read on its own.
+    for (const block of text.matchAll(/"(\d{2,10})"\s*\{([^{}]*)\}/g)) {
+      const minutesMatch = /"Playtime"\s+"(\d+)"/i.exec(block[2])
+      const lastMatch = /"LastPlayed"\s+"(\d+)"/i.exec(block[2])
+      const minutes = minutesMatch ? Number(minutesMatch[1]) : 0
+      const lastPlayed = lastMatch ? Number(lastMatch[1]) * 1000 : undefined
+      if (!Number.isFinite(minutes) && !lastPlayed) continue
+      const previous = playedByApp.get(block[1])
+      // Several accounts can share this PC; the largest values win.
+      playedByApp.set(block[1], {
+        minutes: Math.max(previous?.minutes ?? 0, Number.isFinite(minutes) ? minutes : 0),
+        lastPlayed: Math.max(previous?.lastPlayed ?? 0, lastPlayed ?? 0) || undefined
+      })
+    }
+  }
+  return playedByApp
+}
+
+/** Hands Steam's counters to the playtime store. */
+function applySteamPlaytime(played: Map<string, SteamPlayed>, games: StoredGame[]): void {
+  if (played.size === 0) return
+  const libraryIds = new Set(
+    games
+      .filter((game) => game.source === 'steam' && game.storeId)
+      .map((game) => game.storeId as string)
+  )
+  for (const [appId, entry] of played) {
+    if (!libraryIds.has(appId)) continue
+    setSteamPlaytime(appId, entry.minutes * 60, entry.lastPlayed)
+  }
 }
 
 interface ArtBudget {
@@ -997,7 +1093,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
         settings.steamApiKey,
         new Set(steam.apps.map((game) => game.storeId))
       )
-    : { apps: [] }
+    : { apps: [], played: new Map<string, SteamPlayed>() }
   if (steamOwned.error) errors.push(steamOwned.error)
 
   const ownedGames = [...steamOwned.apps, ...epic.owned, ...xboxOwnedGames]
@@ -1259,6 +1355,18 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   // has been downloaded.
   await fillMissingBoxArtQuiet()
   const finalGames = readGames()
+
+  // Steam's counter is authoritative for Steam titles (it also counts launches
+  // started outside Harbor). API values win over the client's local file.
+  const steamPlayed = readSteamLocalPlaytime(steam.steamPath)
+  for (const [appId, entry] of steamOwned.played ?? new Map<string, SteamPlayed>()) {
+    const previous = steamPlayed.get(appId)
+    steamPlayed.set(appId, {
+      minutes: Math.max(previous?.minutes ?? 0, entry.minutes),
+      lastPlayed: Math.max(previous?.lastPlayed ?? 0, entry.lastPlayed ?? 0) || undefined
+    })
+  }
+  applySteamPlaytime(steamPlayed, finalGames)
 
   const result: StoreScanSummary = {
     steam: steam.apps.length,
