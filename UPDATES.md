@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.45.0 — 2026-12-13
+
+- The Library now tracks how long you have played each game. Time is counted while a game launched from Harbor is running and written to disk as it accrues, so it covers Steam, Epic, Xbox, GOG, Minecraft and hand-added executables alike; hover a cover for the total, or open the detail sheet for the total plus when you last played. Steam titles also import Steam's own playtime and last-played date (Web API when a key is set, otherwise the client's localconfig file) and the larger of the two wins, so nothing is double-counted and hours from before Harbor still show. The sort control gained Most played and Least played orders for the installed grid, the Ready to install shelf, and Hidden.
+
 ## v0.44.1 — 2026-12-13
 
 - The launcher strip now owns the whole top bar of the Library, so every launcher tile fits side by side without the search, sort, and box-art controls crowding it into a scroll. Those controls moved into their own row directly above Installed games — under the launcher hero when a launcher is open — and still pin beneath the tiles while you scroll, so the size slider and search stay reachable however far down the grid you are.
