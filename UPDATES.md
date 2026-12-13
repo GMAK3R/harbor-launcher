@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.44.1 — 2026-12-13
+
+- The launcher strip now owns the whole top bar of the Library, so every launcher tile fits side by side without the search, sort, and box-art controls crowding it into a scroll. Those controls moved into their own row directly above Installed games — under the launcher hero when a launcher is open — and still pin beneath the tiles while you scroll, so the size slider and search stay reachable however far down the grid you are.
+
 ## v0.44.0 — 2026-12-13
 
 - The Library can now be sorted by name. A sort control beside the box-art slider offers Launcher order, Name A–Z, and Name Z–A for the installed grid, the Ready to install shelf, and the Hidden filter, including when you open a single launcher. Names are compared the way a person reads them — case and accents ignored, numbers in natural order — and the choice is saved with your settings, so it survives switching tabs and restarting the launcher.
