@@ -56,6 +56,8 @@ export interface StoredGame {
   /** The cached cover came from landscape art, so better box art may exist. */
   coverWide?: boolean
   hidden?: boolean
+  /** Discord card image: the game's own box art, or the custom image. */
+  discordArt?: 'auto' | 'custom'
   addedAt: number
 }
 
@@ -91,6 +93,7 @@ export const DEFAULT_SETTINGS: Settings = {
   librarySort: 'default',
   discordRichPresence: true,
   discordCustomArt: '',
+  discordLauncherArt: '',
   discordClientId: '',
   sidebarWidth: 228,
   sidebarOrder: ['sites', 'library', 'themes', 'downloads', 'settings'],
@@ -318,6 +321,7 @@ export function toGame(stored: StoredGame): Game {
     installed: stored.installed,
     imageUrl: stored.imageUrl,
     hidden: stored.hidden,
+    discordArt: stored.discordArt,
     playtime: playtime.total > 0 ? playtime.total : undefined,
     playtimeSource: playtime.source,
     lastPlayedAt: playtime.lastPlayedAt

@@ -279,9 +279,9 @@ async function steamSearchArt(name: string): Promise<string | undefined> {
  * is nothing better than Harbor's own logo.
  */
 export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | undefined> {
-  // A custom image or GIF replaces the automatic cover entirely.
+  // A custom image or GIF replaces the automatic cover for games set to use it.
   const custom = customArtUrl()
-  if (custom) return custom
+  if (custom && game.discordArt === 'custom') return custom
 
   const key = playtimeKey(game)
   const cached = readCache().games[key]

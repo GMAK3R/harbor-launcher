@@ -233,6 +233,9 @@ export function updateGame(id: string, input: GameUpdate): Game[] {
   if (typeof input.description === 'string') {
     game.description = input.description.trim() || undefined
   }
+  if (input.discordArt === 'auto' || input.discordArt === 'custom') {
+    game.discordArt = input.discordArt
+  }
   if (input.coverDataUrl === null) {
     removeIcon(game.coverFile)
     game.coverFile = undefined

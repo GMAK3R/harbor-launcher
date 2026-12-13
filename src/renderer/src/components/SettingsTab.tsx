@@ -35,7 +35,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [coverBusy, setCoverBusy] = useState(false)
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [uploadingArt, setUploadingArt] = useState(false)
+  const [uploadingArt, setUploadingArt] = useState<'game' | 'launcher' | null>(null)
 
   useEffect(() => {
     setForm(settings)
@@ -64,19 +64,27 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     }
   }
 
-  const chooseCustomArt = async (): Promise<void> => {
+  const chooseCustomArt = async (target: 'game' | 'launcher'): Promise<void> => {
     if (!form || uploadingArt) return
-    setUploadingArt(true)
+    setUploadingArt(target)
     try {
       const url = await window.api.discord.chooseCustomArt()
       if (url) {
-        setForm({ ...form, discordCustomArt: url })
-        notify('Custom card image uploaded — save to apply it.')
+        setForm(
+          target === 'launcher'
+            ? { ...form, discordLauncherArt: url }
+            : { ...form, discordCustomArt: url }
+        )
+        notify(
+          target === 'launcher'
+            ? 'Launcher image uploaded — save to apply it.'
+            : 'Custom card image uploaded — save to apply it.'
+        )
       }
     } catch (error) {
       notify(getErrorMessage(error))
     } finally {
-      setUploadingArt(false)
+      setUploadingArt(null)
     }
   }
 
@@ -282,16 +290,44 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               <button
                 type="button"
                 className="btn btn-ghost btn-small"
-                onClick={chooseCustomArt}
-                disabled={uploadingArt}
+                onClick={() => void chooseCustomArt('game')}
+                disabled={uploadingArt !== null}
               >
-                {uploadingArt ? 'Uploading…' : 'Browse…'}
+                {uploadingArt === 'game' ? 'Uploading…' : 'Browse…'}
               </button>
             </div>
             <span className="hint">
               A direct PNG, JPG, GIF, WebP, or AVIF URL, or pick a file with Browse — the file is
               uploaded once to a public host so Discord can load it, and the URL is saved here.
-              Animated GIFs keep animating. Leave it empty for automatic box art.
+              Animated GIFs keep animating. Games use it only when their right-click menu is set to
+              “Discord card: custom image”; leave it empty to keep automatic box art everywhere.
+            </span>
+          </div>
+          <div className="field">
+            <label htmlFor="discord-launcher-art">Custom launcher image (optional)</label>
+            <div className="custom-art-row">
+              <input
+                id="discord-launcher-art"
+                className="input"
+                type="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Leave empty for the Harbor logo"
+                value={form.discordLauncherArt}
+                onChange={(event) => setForm({ ...form, discordLauncherArt: event.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => void chooseCustomArt('launcher')}
+                disabled={uploadingArt !== null}
+              >
+                {uploadingArt === 'launcher' ? 'Uploading…' : 'Browse…'}
+              </button>
+            </div>
+            <span className="hint">
+              Shown as the large image on the idle card — the one that says Harbor Launcher while
+              you browse. Leave it empty for the Harbor logo; a GIF animates here too.
             </span>
           </div>
         </div>

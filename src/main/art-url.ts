@@ -25,14 +25,28 @@ const shapes = new Map<string, ArtShape>()
 
 /** User-supplied image or GIF that replaces the automatic art. */
 let customArt = ''
+/** User-supplied image or GIF for the idle launcher card. */
+let launcherArt = ''
+
+function validArt(url: string): string {
+  const trimmed = url.trim()
+  return /^https?:\/\//i.test(trimmed) ? trimmed : ''
+}
 
 export function setCustomArt(url: string): void {
-  const trimmed = url.trim()
-  customArt = /^https?:\/\//i.test(trimmed) ? trimmed : ''
+  customArt = validArt(url)
 }
 
 export function customArtUrl(): string {
   return customArt
+}
+
+export function setLauncherArt(url: string): void {
+  launcherArt = validArt(url)
+}
+
+export function launcherArtUrl(): string {
+  return launcherArt
 }
 
 /** Remembered when the resolver measures an image, so the first frame is right. */

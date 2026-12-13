@@ -42,7 +42,7 @@ import { setAdBlockingEnabled } from './adblock'
 import { configureDiscordPresence, setBrowsingLocation, setDiscordGame } from './discord'
 import { hasActivePlaySession } from './playtime'
 import { chooseCustomArt } from './custom-art'
-import { setCustomArt } from './art-url'
+import { setCustomArt, setLauncherArt } from './art-url'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
   getThemeState,
@@ -215,6 +215,7 @@ export function registerIpcHandlers(): void {
     setBrowserDarkSites(settings.darkSites)
     setAdBlockingEnabled(settings.blockAds)
     setCustomArt(settings.discordCustomArt)
+    setLauncherArt(settings.discordLauncherArt)
     configureDiscordPresence(settings.discordRichPresence, settings.discordClientId)
     return getSettings()
   })

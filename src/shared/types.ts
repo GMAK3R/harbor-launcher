@@ -64,6 +64,9 @@ export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'oth
 
 export type LibrarySort = 'default' | 'az' | 'za' | 'played-desc' | 'played-asc'
 
+/** Which image the Discord card uses for a game. */
+export type DiscordArtChoice = 'auto' | 'custom'
+
 export interface Game {
   id: string
   name: string
@@ -99,6 +102,8 @@ export interface Game {
   imageUrl?: string
   /** Hidden from the normal library view; shown under the Hidden filter. */
   hidden?: boolean
+  /** Discord card image: the game's own box art, or the custom image. */
+  discordArt?: DiscordArtChoice
   /** Total seconds played, merging Harbor's tracking with the client's counter. */
   playtime?: number
   /** Launcher that supplied the playtime, when it is the source of the total. */
@@ -131,6 +136,7 @@ export interface StoreScanSummary {
 export interface GameUpdate {
   name?: string
   description?: string
+  discordArt?: DiscordArtChoice
   /** undefined = unchanged, null = remove, string = new image data URL */
   coverDataUrl?: string | null
 }
@@ -273,6 +279,8 @@ export interface Settings {
   discordRichPresence: boolean
   /** Optional https image or GIF shown instead of the automatic cover art. */
   discordCustomArt: string
+  /** Optional https image or GIF shown on the idle launcher card. */
+  discordLauncherArt: string
   /** Discord application (client) id used for Rich Presence. */
   discordClientId: string
   sidebarWidth: number

@@ -1,7 +1,13 @@
 import { randomUUID } from 'crypto'
 import { connect, type Socket } from 'net'
 import { join } from 'path'
-import { customArtUrl, fitSquare, HARBOR_ICON, steamCapsule } from './art-url'
+import {
+  customArtUrl,
+  fitSquare,
+  HARBOR_ICON,
+  launcherArtUrl,
+  steamCapsule
+} from './art-url'
 import type { PlaytimeGame } from './playtime'
 
 /**
@@ -99,9 +105,10 @@ export function decodeFrames(buffer: Buffer): {
 /** Public box art for a game, fitted to Discord's square slot. */
 export function artUrlFor(game: PlaytimeGame): string {
   // A user-supplied image or GIF takes over the card untouched, so animation
-  // survives (the fit proxy would re-encode it as a still JPEG).
+  // survives (the fit proxy would re-encode it as a still JPEG). Only games
+  // set to "custom" use it; everything else keeps its own box art.
   const custom = customArtUrl()
-  if (custom) return custom
+  if (custom && game.discordArt === 'custom') return custom
   if (game.imageUrl && /^https?:\/\//i.test(game.imageUrl)) return fitSquare(game.imageUrl)
   if (game.source === 'steam' && game.storeId) {
     return fitSquare(steamCapsule(game.storeId))
@@ -143,7 +150,7 @@ export function idleActivity(): DiscordActivity {
     details: 'Harbor Launcher',
     state: browsing,
     assets: {
-      large_image: HARBOR_ICON,
+      large_image: launcherArtUrl() || HARBOR_ICON,
       large_text: 'Harbor'
     },
     instance: false

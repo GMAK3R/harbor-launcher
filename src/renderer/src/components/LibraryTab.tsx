@@ -17,6 +17,7 @@ import {
   Gamepad2,
   Globe2,
   Image as ImageIcon,
+  Sparkles,
   LayoutGrid,
   Loader2,
   Pencil,
@@ -555,6 +556,20 @@ export default function LibraryTab({
     }
   }
 
+  // Per-game choice of what the Discord card shows.
+  const setDiscordArt = async (game: Game, mode: 'auto' | 'custom'): Promise<void> => {
+    try {
+      setGames(await window.api.games.update(game.id, { discordArt: mode }))
+      notify(
+        mode === 'custom'
+          ? `${game.name} will use the custom Discord image.`
+          : `${game.name} will use its own box art on Discord.`
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
   const canPlay = (game: Game): boolean => Boolean(game.exePath || game.storeId)
 
   const buildMenuItems = (game: Game): ContextMenuItem[] => {
@@ -594,6 +609,19 @@ export default function LibraryTab({
         label: 'Refit box art',
         icon: <ImageIcon size={15} />,
         onClick: () => void refitArt(game)
+      })
+      items.push({ separator: true })
+      items.push({
+        label: 'Discord card: box art',
+        icon: <ImageIcon size={15} />,
+        checked: game.discordArt !== 'custom',
+        onClick: () => void setDiscordArt(game, 'auto')
+      })
+      items.push({
+        label: 'Discord card: custom image',
+        icon: <Sparkles size={15} />,
+        checked: game.discordArt === 'custom',
+        onClick: () => void setDiscordArt(game, 'custom')
       })
     }
     items.push({

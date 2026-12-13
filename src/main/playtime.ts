@@ -165,6 +165,8 @@ export interface PlaytimeGame {
   imageUrl?: string
   /** Store page, used to recover a Steam app id for the card art. */
   storeUrl?: string
+  /** Which Discord card image this entry prefers. */
+  discordArt?: 'auto' | 'custom'
   /** Content type: tools, servers and soundtracks never count as "playing". */
   kind?: 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'other'
 }
