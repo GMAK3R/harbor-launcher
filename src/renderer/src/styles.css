@@ -1166,15 +1166,13 @@ input:focus-visible {
 .library-toolbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 12px;
   position: sticky;
   top: 0;
-  z-index: 7;
+  z-index: 8;
   /* Bleed into the page gutters so cards scrolling underneath are fully covered. */
-  margin: -8px -30px 8px;
-  padding: 8px 30px 10px;
+  margin: -8px -30px 0;
+  padding: 8px 30px 4px;
   transition: background 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -1184,11 +1182,34 @@ input:focus-visible {
   backdrop-filter: blur(18px) saturate(115%);
 }
 
+/* Search, sort order and box-art size live in their own bar under the launcher
+   strip, so the strip gets the full width of the window for its tiles. */
+.library-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  position: sticky;
+  top: var(--library-toolbar-h, 92px);
+  z-index: 7;
+  margin: 0 -30px 2px;
+  padding: 6px 30px;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.library-controls.is-stuck {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  box-shadow: 0 16px 24px -22px rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(18px) saturate(115%);
+}
+
 .launcher-strip {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  flex: 1;
+  flex: 1 1 auto;
+  width: 100%;
   min-width: 0;
   /* Room for the active/hover lift (2px) plus its 2px accent ring, otherwise
      the scroll strip's overflow clips the outline off the top of the tile. */
@@ -1410,8 +1431,10 @@ input:focus-visible {
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin: 16px 0 10px;
-  scroll-margin-top: calc(var(--library-toolbar-h, 96px) + 14px);
+  margin: 10px 0 10px;
+  scroll-margin-top: calc(
+    var(--library-toolbar-h, 96px) + var(--library-controls-h, 46px) + 14px
+  );
 }
 
 .library-section-heading h2 {
@@ -1424,7 +1447,9 @@ input:focus-visible {
 }
 
 .installable-section {
-  scroll-margin-top: calc(var(--library-toolbar-h, 96px) + 14px);
+  scroll-margin-top: calc(
+    var(--library-toolbar-h, 96px) + var(--library-controls-h, 46px) + 14px
+  );
 }
 
 .filter-chip {
@@ -1452,22 +1477,15 @@ input:focus-visible {
 .filter-count {
   color: var(--text-muted);
   font-size: 12px;
+  white-space: nowrap;
 }
 
-.library-toolbar-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex: 1;
-  min-width: 0;
-  flex-wrap: nowrap;
-}
-
-.library-toolbar-right {
+.library-controls-right {
   display: flex;
   align-items: center;
   gap: 14px;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .library-sort {

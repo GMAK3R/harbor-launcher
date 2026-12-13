@@ -219,6 +219,7 @@ export default function LibraryTab({
   const [sortMode, setSortMode] = useState<LibrarySort>(initialSort)
   const [scanning, setScanning] = useState(false)
   const [toolbarStuck, setToolbarStuck] = useState(false)
+  const [controlsStuck, setControlsStuck] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
   const [storeFilter, setStoreFilter] = useState<StoreFilter>(initialFilter)
   const viewRef = useRef({ filter: initialFilter, query: initialQuery })
@@ -237,33 +238,62 @@ export default function LibraryTab({
   const readyRef = useRef<HTMLElement>(null)
   const pageRef = useRef<HTMLElement>(null)
   const toolbarRef = useRef<HTMLDivElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
 
-  // The toolbar sticks to the top of the Library, so give it a surface only
-  // once artwork is actually scrolling underneath it.
+  // The launcher strip sticks to the top of the Library and the search/sort/size
+  // controls park directly beneath it, so each one gets a surface only once
+  // artwork is actually scrolling underneath it.
+  const measureStuck = useCallback((): void => {
+    const page = pageRef.current
+    if (!page) return
+    setToolbarStuck(page.scrollTop > 6)
+    const controls = controlsRef.current
+    const toolbar = toolbarRef.current
+    if (!controls || !toolbar) return
+    const offset =
+      controls.getBoundingClientRect().top -
+      page.getBoundingClientRect().top -
+      toolbar.offsetHeight
+    setControlsStuck(offset <= 6)
+  }, [])
+
   useEffect(() => {
     const page = pageRef.current
     if (!page) return undefined
-    const onScroll = (): void => setToolbarStuck(page.scrollTop > 6)
-    page.addEventListener('scroll', onScroll, { passive: true })
-    onScroll()
-    return () => page.removeEventListener('scroll', onScroll)
-  }, [])
+    page.addEventListener('scroll', measureStuck, { passive: true })
+    measureStuck()
+    return () => page.removeEventListener('scroll', measureStuck)
+  }, [measureStuck])
 
-  // Section headings jump below the stuck toolbar instead of underneath it.
+  // Switching launcher adds or removes the hero above the controls, which moves
+  // them, so re-measure whenever the layout below the toolbar changes.
+  useEffect(() => {
+    measureStuck()
+  }, [measureStuck, storeFilter, games.length])
+
+  // The sticky controls park under the sticky strip, and section headings jump
+  // below both of them instead of underneath them.
   useEffect(() => {
     const toolbar = toolbarRef.current
+    const controls = controlsRef.current
     if (!toolbar) return undefined
     const root = document.documentElement
-    const apply = (): void =>
+    const apply = (): void => {
       root.style.setProperty('--library-toolbar-h', `${Math.round(toolbar.offsetHeight)}px`)
+      if (controls) {
+        root.style.setProperty('--library-controls-h', `${Math.round(controls.offsetHeight)}px`)
+      }
+    }
     apply()
     const observer = new ResizeObserver(apply)
     observer.observe(toolbar)
+    if (controls) observer.observe(controls)
     return () => {
       observer.disconnect()
       root.style.removeProperty('--library-toolbar-h')
+      root.style.removeProperty('--library-controls-h')
     }
-  }, [])
+  }, [loaded, games.length])
 
   const reload = useCallback(async (): Promise<void> => {
     setGames(await window.api.games.list())
@@ -929,28 +959,58 @@ export default function LibraryTab({
             className={`library-toolbar ${toolbarStuck ? 'is-stuck' : ''}`}
             ref={toolbarRef}
           >
-            <div className="library-toolbar-left">
-              <div className="launcher-strip" role="group" aria-label="Game libraries">
-                {availableFilters.map((filter) => {
-                  const active = storeFilter === filter.value
-                  return (
-                    <button
-                      key={filter.value}
-                      type="button"
-                      className={`launcher-tile ${active ? 'active' : ''}`}
-                      aria-pressed={active}
-                      title={filter.label}
-                      onClick={() => changeFilter(filter.value)}
-                    >
-                      <LauncherArt look={lookFor(filter)} count={filter.count} />
-                      <span className="launcher-tile-label">{filter.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-              <LibrarySearch value={query} onChange={changeQuery} />
+            <div className="launcher-strip" role="group" aria-label="Game libraries">
+              {availableFilters.map((filter) => {
+                const active = storeFilter === filter.value
+                return (
+                  <button
+                    key={filter.value}
+                    type="button"
+                    className={`launcher-tile ${active ? 'active' : ''}`}
+                    aria-pressed={active}
+                    title={filter.label}
+                    onClick={() => changeFilter(filter.value)}
+                  >
+                    <LauncherArt look={lookFor(filter)} count={filter.count} />
+                    <span className="launcher-tile-label">{filter.label}</span>
+                  </button>
+                )
+              })}
             </div>
-            <div className="library-toolbar-right">
+          </div>
+
+          {isLauncherSelection && selectedFilter && (
+            <section className="launcher-hero">
+              <LauncherArt look={lookFor(selectedFilter)} variant="large" />
+              <div className="launcher-hero-info">
+                <div>
+                  <h2>{selectedFilter.label}</h2>
+                  <p className="card-sub">
+                    {selectedInstalled.length} installed · {selectedReady.length} ready to
+                    install
+                  </p>
+                </div>
+                <div className="launcher-hero-actions">
+                  <button className="btn btn-primary btn-small" onClick={scrollToInstalled}>
+                    <Gamepad2 size={16} /> Browse installed games
+                  </button>
+                  {selectedReady.length > 0 && (
+                    <button className="btn btn-ghost btn-small" onClick={scrollToReady}>
+                      <Download size={16} /> Ready to install
+                      <span>{selectedReady.length}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          <div
+            className={`library-controls ${controlsStuck ? 'is-stuck' : ''}`}
+            ref={controlsRef}
+          >
+            <LibrarySearch value={query} onChange={changeQuery} />
+            <div className="library-controls-right">
               <label className="library-sort" title="Sort games">
                 <ArrowDownAZ size={14} />
                 <select
@@ -980,32 +1040,6 @@ export default function LibraryTab({
               </span>
             </div>
           </div>
-
-          {isLauncherSelection && selectedFilter && (
-            <section className="launcher-hero">
-              <LauncherArt look={lookFor(selectedFilter)} variant="large" />
-              <div className="launcher-hero-info">
-                <div>
-                  <h2>{selectedFilter.label}</h2>
-                  <p className="card-sub">
-                    {selectedInstalled.length} installed · {selectedReady.length} ready to
-                    install
-                  </p>
-                </div>
-                <div className="launcher-hero-actions">
-                  <button className="btn btn-primary btn-small" onClick={scrollToInstalled}>
-                    <Gamepad2 size={16} /> Browse installed games
-                  </button>
-                  {selectedReady.length > 0 && (
-                    <button className="btn btn-ghost btn-small" onClick={scrollToReady}>
-                      <Download size={16} /> Ready to install
-                      <span>{selectedReady.length}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
 
           {isHiddenView ? (
             <>
