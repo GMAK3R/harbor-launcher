@@ -799,6 +799,116 @@ interface SteamPlayed {
   lastPlayed?: number
 }
 
+interface SteamLuaApp {
+  appId: string
+  name?: string
+}
+
+/**
+ * LuaTools, SteamTools, and their forks (BetterSteamTools and friends) hand
+ * Steam an app by dropping a script into its config folder. Steam then lists,
+ * downloads, and plays the app like an owned one, but no `appmanifest` exists
+ * until it is installed — so without reading these files the app never shows
+ * up in the library.
+ */
+const LUA_APP_DIRS = ['stplug-in', 'lua', 'stUI']
+
+function readSteamLuaApps(steamPath: string): SteamLuaApp[] {
+  const apps = new Map<string, SteamLuaApp>()
+  const dirs = [
+    ...LUA_APP_DIRS.map((name) => join(steamPath, 'config', name)),
+    join(steamPath, 'steamapps')
+  ]
+
+  for (const dir of dirs) {
+    if (!existsSync(dir)) continue
+    let files: string[]
+    try {
+      files = readdirSync(dir).filter((file) => /\.lua$/i.test(file))
+    } catch {
+      continue
+    }
+    for (const file of files) {
+      // The script is named after the app it unlocks.
+      const appId = /^(\d{2,12})\.lua$/i.exec(file)?.[1]
+      if (!appId) continue
+      let name: string | undefined
+      try {
+        const head = readFileSync(join(dir, file), 'utf8').slice(0, 4000)
+        const header = new RegExp(`^--\\s*${appId}\\s*-\\s*(.+?)\\s*$`, 'm').exec(head)
+        if (header?.[1]) name = header[1].trim()
+      } catch {
+        // Unreadable script: the store lookup below can still name the app.
+      }
+      const previous = apps.get(appId)
+      if (!previous || (!previous.name && name)) apps.set(appId, { appId, name: name ?? previous?.name })
+    }
+  }
+  return [...apps.values()]
+}
+
+/** Store API name for a script that carried no header comment. */
+async function fetchSteamAppName(appId: string): Promise<string | undefined> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 10000)
+  try {
+    const response = await net.fetch(
+      `https://store.steampowered.com/api/appdetails?appids=${appId}&filters=basic&l=en`,
+      { signal: controller.signal, headers: { 'User-Agent': EPIC_USER_AGENT } }
+    )
+    if (!response.ok) return undefined
+    const payload = (await response.json()) as Record<
+      string,
+      { success?: boolean; data?: { name?: string; type?: string } }
+    >
+    const entry = payload[appId]
+    if (!entry?.success || !entry.data?.name) return undefined
+    // Depots and DLC aren't entries of their own.
+    if (entry.data.type && entry.data.type !== 'game' && entry.data.type !== 'software') {
+      return undefined
+    }
+    return entry.data.name.trim() || undefined
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+async function luaAppEntries(apps: SteamLuaApp[]): Promise<ScannedGame[]> {
+  if (apps.length === 0) return []
+  const cacheFile = join(dataDir(), 'steam-lua-names.json')
+  const cached = readJsonFile<Record<string, string>>(cacheFile) ?? {}
+  let fetched = 0
+  const games: ScannedGame[] = []
+
+  for (const app of apps) {
+    let name: string | undefined = app.name ?? cached[app.appId]
+    if (!name && fetched < 8) {
+      fetched += 1
+      name = await fetchSteamAppName(app.appId)
+      if (name) cached[app.appId] = name
+    }
+    if (!name) continue
+    games.push({
+      source: 'steam',
+      storeId: app.appId,
+      name,
+      storeUrl: `https://store.steampowered.com/app/${app.appId}/`,
+      storeLabel: 'Steam',
+      installed: false,
+      imageUrl: steamCoverUrl(app.appId)
+    })
+  }
+
+  try {
+    writeFileSync(cacheFile, JSON.stringify(cached, null, 2))
+  } catch {
+    // A missing cache only costs another lookup next scan.
+  }
+  return games
+}
+
 async function scanSteamOwned(
   steamPath: string,
   apiKey: string,
@@ -1099,6 +1209,20 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   if (steamOwned.error) errors.push(steamOwned.error)
 
   const ownedGames = [...steamOwned.apps, ...epic.owned, ...xboxOwnedGames]
+
+  // Apps added through LuaTools / SteamTools: Steam lists them as if owned, so
+  // Harbor does too, and their playtime then arrives like any other Steam app.
+  if (steam.steamPath) {
+    const known = new Set([
+      ...installedKeys,
+      ...ownedGames.map((game) => entryKey(game.source, game.storeId))
+    ])
+    const luaApps = readSteamLuaApps(steam.steamPath).filter(
+      (app) => !known.has(`steam:${app.appId}`)
+    )
+    ownedGames.push(...(await luaAppEntries(luaApps)))
+  }
+
   const ownedKeys = new Set(ownedGames.map((game) => entryKey(game.source, game.storeId)))
 
   // Fill in content types for Steam apps the cache has not seen yet. This is

@@ -28,23 +28,63 @@ const WRITE_DELAY_MS = 4000
  * session alive long after the game closed.
  */
 const LAUNCHER_PROCESSES = new Set([
-  'steam.exe',
-  'steamwebhelper.exe',
-  'epicgameslauncher.exe',
-  'galaxyclient.exe',
-  'galaxylauncher.exe',
-  'eadesktop.exe',
-  'origin.exe',
-  'battle.net.exe',
-  'ubisoftconnect.exe',
-  'upc.exe',
-  'rockstarlauncher.exe',
-  'socialclubhelper.exe',
-  'explorer.exe',
-  'harbor.exe',
-  'powershell.exe',
-  'conhost.exe',
-  'cmd.exe'
+  'steam',
+  'steamwebhelper',
+  'epicgameslauncher',
+  'galaxyclient',
+  'galaxylauncher',
+  'eadesktop',
+  'origin',
+  'battle.net',
+  'ubisoftconnect',
+  'upc',
+  'rockstarlauncher',
+  'socialclubhelper',
+  'explorer',
+  'harbor',
+  'powershell',
+  'pwsh',
+  'conhost',
+  'cmd'
+])
+
+/**
+ * Executable names that say nothing about which game is running. They are
+ * skipped when a game is matched by process name, so a stray `launcher.exe`
+ * elsewhere on the PC can't keep someone else's session alive.
+ */
+const GENERIC_PROCESS_NAMES = new Set([
+  'game',
+  'launcher',
+  'start',
+  'run',
+  'setup',
+  'install',
+  'uninstall',
+  'unins000',
+  'unins001',
+  'update',
+  'updater',
+  'helper',
+  'config',
+  'settings',
+  'bootstrap',
+  'unitycrashhandler64',
+  'unitycrashhandler32',
+  'crashhandler',
+  'crashreportclient',
+  'crashpad_handler',
+  'dxsetup',
+  'vcredist_x64',
+  'vcredist_x86',
+  'dotnet',
+  'java',
+  'javaw',
+  'python',
+  'pythonw',
+  'msiexec',
+  'steamerrorreporter',
+  'epicwebhelper'
 ])
 
 /** Folders that are too broad to prove anything about which game is running. */
@@ -78,8 +118,19 @@ interface PlaytimeFile {
 interface Matchers {
   /** Install folders; a process inside one of them is this game. */
   dirs: string[]
-  /** Executable names, used only when no usable folder was found. */
+  /**
+   * Executable names (no extension) this game can run as. Names still work
+   * when Windows hides a process path, which is what happens to anything
+   * started elevated — exactly how most repacks and many games launch.
+   */
   names: string[]
+}
+
+interface RunningProcess {
+  /** Lower-case executable name without the extension. */
+  name: string
+  /** Lower-case full path, or null when Windows won't reveal it. */
+  path: string | null
 }
 
 interface PlaySession {
@@ -130,13 +181,21 @@ function stats(): PlaytimeFile {
 
   // v0.45 wrote Steam's counter to `steam`; the field is now shared by every
   // launcher that reports playtime, so fold the old value in.
-  for (const saved of Object.values(cache.games)) {
+  for (const [key, saved] of Object.entries(cache.games)) {
     const legacy = saved as PlaytimeRecord & { steam?: number }
     if (typeof legacy.steam === 'number' && !(legacy.client ?? 0)) {
       legacy.client = legacy.steam
       legacy.clientLabel = 'Steam'
     }
     delete legacy.steam
+    // Drop rows that never recorded anything, e.g. an app the store listed
+    // with zero playtime.
+    if (
+      !saved ||
+      ((saved.tracked ?? 0) <= 0 && !saved.client && !saved.lastPlayed && !saved.sessions)
+    ) {
+      delete cache.games[key]
+    }
   }
   return cache
 }
@@ -213,9 +272,12 @@ export function setClientPlaytime(
   lastPlayedAt?: number
 ): void {
   if (!key) return
-  const saved = record(key)
+  const hasTime = Number.isFinite(seconds) && seconds > 0
+  const existing = stats().games[key]
+  if (!existing && !hasTime && !lastPlayedAt) return
+  const saved = existing ?? record(key)
   let changed = false
-  if (Number.isFinite(seconds) && seconds > 0) {
+  if (hasTime) {
     const next = Math.round(seconds)
     if (next > (saved.client ?? 0)) {
       saved.client = next
@@ -252,14 +314,65 @@ function matchersFor(game: {
     dirs.add(path)
   }
 
-  if (game.exePath) {
-    const name = basename(game.exePath, extname(game.exePath)).toLowerCase()
-    if (name) names.add(name)
-    addDir(dirname(game.exePath))
+  const addName = (name?: string): void => {
+    if (!name) return
+    const clean = name.toLowerCase().replace(/\.exe$/, '')
+    if (clean.length < 3 || GENERIC_PROCESS_NAMES.has(clean)) return
+    names.add(clean)
   }
-  addDir(game.installPath)
+
+  if (game.exePath) {
+    const folder = dirname(game.exePath)
+    addName(basename(game.exePath, extname(game.exePath)))
+    addDir(folder)
+    // A hand-added shortcut often points at one executable of a multi-mode
+    // game (single-player, multiplayer, zombies). Learn its siblings too.
+    for (const name of exeNamesIn(folder)) addName(name)
+  }
+  if (game.installPath) {
+    addDir(game.installPath)
+    // Store entries have no recorded executable, so learn the names that live
+    // in the install folder. This is what lets an elevated Steam or Epic game
+    // still be recognised when Windows hides its path.
+    for (const name of exeNamesIn(game.installPath)) addName(name)
+  }
 
   return { dirs: [...dirs], names: [...names] }
+}
+
+/**
+ * Executable names in a game folder, two levels deep and capped, so a big
+ * install can't stall a launch.
+ */
+function exeNamesIn(root: string): string[] {
+  const names = new Set<string>()
+  let visited = 0
+
+  const walk = (dir: string, depth: number): void => {
+    if (names.size >= 40 || visited >= 600) return
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (names.size >= 40 || visited >= 600) return
+      visited += 1
+      if (entry.isFile()) {
+        if (!entry.name.toLowerCase().endsWith('.exe')) continue
+        const name = entry.name.slice(0, -4)
+        if (name.length >= 3 && !GENERIC_PROCESS_NAMES.has(name.toLowerCase())) {
+          names.add(name.toLowerCase())
+        }
+        continue
+      }
+      if (entry.isDirectory() && depth < 2) walk(join(dir, entry.name), depth + 1)
+    }
+  }
+
+  walk(root, 0)
+  return [...names]
 }
 
 function powershellPath(): string {
@@ -268,43 +381,50 @@ function powershellPath(): string {
   return fs.existsSync(full) ? full : 'powershell.exe'
 }
 
-/** Every running executable path the current user can see. */
-function listProcessPaths(): Promise<string[]> {
+/**
+ * Every running process as `name|path`. The name is always visible, while the
+ * path is blank for anything running above the user's integrity level (games
+ * started with "Run as administrator", anti-cheat services, system processes).
+ */
+function listProcesses(): Promise<RunningProcess[]> {
   const script =
-    'Get-Process -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Path } catch { } }'
+    'Get-Process -ErrorAction SilentlyContinue | ForEach-Object { ' +
+    '$p = ""; try { $p = $_.Path } catch { }; "{0}|{1}" -f $_.ProcessName, $p }'
   return new Promise((resolve) => {
     execFile(
       powershellPath(),
       ['-NoProfile', '-NonInteractive', '-Command', script],
-      { windowsHide: true, timeout: 8000, maxBuffer: 4 * 1024 * 1024 },
+      { windowsHide: true, timeout: 8000, maxBuffer: 8 * 1024 * 1024 },
       (error, stdout) => {
         if (error && !stdout) {
           resolve([])
           return
         }
-        resolve(
-          stdout
-            .split(/\r?\n/)
-            .map((line) => line.trim())
-            .filter(Boolean)
-        )
+        const processes: RunningProcess[] = []
+        for (const line of stdout.split(/\r?\n/)) {
+          const separator = line.indexOf('|')
+          if (separator <= 0) continue
+          const name = line.slice(0, separator).trim().toLowerCase()
+          if (!name) continue
+          const raw = line.slice(separator + 1).trim()
+          processes.push({ name, path: raw ? normalizePath(raw) : null })
+        }
+        resolve(processes)
       }
     )
   })
 }
 
-function isRunning(session: PlaySession, paths: string[]): boolean {
-  for (const raw of paths) {
-    const path = normalizePath(raw)
-    const name = basename(path)
-    if (LAUNCHER_PROCESSES.has(name)) continue
-    if (session.matchers.dirs.some((dir) => path.startsWith(`${dir}\\`))) return true
+function isRunning(session: PlaySession, processes: RunningProcess[]): boolean {
+  for (const process of processes) {
+    if (LAUNCHER_PROCESSES.has(process.name)) continue
     if (
-      session.matchers.dirs.length === 0 &&
-      session.matchers.names.includes(name.replace(/\.exe$/, ''))
+      process.path &&
+      session.matchers.dirs.some((dir) => (process.path as string).startsWith(`${dir}\\`))
     ) {
       return true
     }
+    if (session.matchers.names.includes(process.name)) return true
   }
   return false
 }
@@ -333,13 +453,13 @@ async function poll(): Promise<void> {
   if (polling || sessions.size === 0) return
   polling = true
   try {
-    const paths = await listProcessPaths()
+    const processes = await listProcesses()
     const now = Date.now()
     let changed = false
 
     for (const session of [...sessions.values()]) {
       const saved = record(session.key)
-      if (isRunning(session, paths)) {
+      if (isRunning(session, processes)) {
         const delta = (now - session.lastTick) / 1000
         if (delta > 0) {
           saved.tracked += delta
