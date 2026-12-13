@@ -244,40 +244,11 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             <span>
               Show what I'm playing on Discord
               <span className="hint">
-                Needs the Discord desktop app and an application id below. The card appears
-                while a game is running and clears when you stop.
+                Works with the Discord desktop app — nothing to set up. The card switches to the
+                game you launch, then back to Harbor when you quit.
               </span>
             </span>
           </label>
-          <div className="field">
-            <label htmlFor="discord-client-id">Discord application ID</label>
-            <input
-              id="discord-client-id"
-              className="input"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="e.g. 1234567890123456789"
-              value={form.discordClientId}
-              onChange={(event) => setForm({ ...form, discordClientId: event.target.value })}
-            />
-            <span className="hint">
-              Create an application named “Harbor” and copy its Application ID — no art assets
-              needed, the box art and logo come from URLs.{' '}
-              <button
-                className="link-btn"
-                type="button"
-                onClick={() =>
-                  void window.api.browser.openExternal(
-                    'https://discord.com/developers/applications'
-                  )
-                }
-              >
-                Open the Discord developer portal
-              </button>
-            </span>
-          </div>
         </div>
 
         <div className="card">

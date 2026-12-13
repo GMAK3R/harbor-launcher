@@ -19,6 +19,13 @@ const OP_PING = 3
 const OP_PONG = 4
 
 const HARBOR_ICON = 'https://raw.githubusercontent.com/GMAK3R/harbor-launcher/main/build/icon.png'
+/**
+ * Discord application used for the card. It is a public application named
+ * "Harbor" (from Discord's detectable-app list), so the header reads
+ * "Playing Harbor" with no setup. Point `discordClientId` in settings.json at
+ * your own application id to use a different name.
+ */
+const DEFAULT_CLIENT_ID = '1440134045173416128'
 const RECONNECT_MS = 15000
 const CONNECT_TIMEOUT_MS = 2000
 /** Discord closes with this code when the application id is not valid. */
@@ -102,7 +109,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
 export function idleActivity(): DiscordActivity {
   return {
     type: 0,
-    details: 'Harbor launcher',
+    details: 'Harbor Launcher',
     state: 'Browsing the library',
     assets: {
       large_image: HARBOR_ICON,
@@ -143,7 +150,7 @@ export class DiscordPresence {
   }
 
   configure(enabled: boolean, clientId: string): void {
-    const id = clientId.trim()
+    const id = clientId.trim() || DEFAULT_CLIENT_ID
     const idChanged = id !== this.clientId
     this.enabled = enabled
     this.clientId = id
