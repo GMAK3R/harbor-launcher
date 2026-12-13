@@ -95,6 +95,23 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
   }
 }
 
+/**
+ * What the profile shows while Harbor is open but nothing is running: the
+ * launcher as the large image, so a finished game switches straight back to it.
+ */
+export function idleActivity(): DiscordActivity {
+  return {
+    type: 0,
+    details: 'Harbor launcher',
+    state: 'Browsing the library',
+    assets: {
+      large_image: HARBOR_ICON,
+      large_text: 'Harbor'
+    },
+    instance: false
+  }
+}
+
 function defaultPipePaths(): string[] {
   if (process.platform === 'win32') {
     return Array.from({ length: 10 }, (_, index) => `\\\\?\\pipe\\discord-ipc-${index}`)
@@ -326,10 +343,13 @@ export function configureDiscordPresence(enabled: boolean, clientId: string): vo
   presence.configure(enabled, clientId)
 }
 
-/** Shows (or clears) the "Playing" card for the active game. */
+/**
+ * Mirrors what is being played. A running game takes over the card; quitting
+ * it drops back to the idle Harbor card instead of leaving a blank profile.
+ */
 export function setDiscordGame(game: PlaytimeGame | null, startedAt?: number): void {
   if (!presence) return
-  presence.setActivity(game ? activityFor(game, startedAt) : null)
+  presence.setActivity(game ? activityFor(game, startedAt) : idleActivity())
 }
 
 /** Drops the presence and connection when the app quits. */
