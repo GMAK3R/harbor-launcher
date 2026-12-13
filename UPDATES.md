@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.57.2 — 2026-12-13
+
+- The card reads Playing Harbor again. The RPC connection now handshakes through Minecraft's public Discord application instead of the app that belongs to the Steam game called Harbor, and the activity's own name override sets the title to Harbor - so the Steam store page no longer comes along with the card. Everything else is unchanged: box art, Playing: <game>, Harbor launcher, the timer, the custom image field and the idle Harbor card.
+
 ## v0.57.1 — 2026-12-13
 
 - The Discord card's title now reads Spacewar instead of the registered application's name. Discord lets an activity override its display name, which solves the card advertising the Steam game called Harbor: the built-in app is a real game, so its name and store page were showing up. The card itself is unchanged - box art, Playing: <game>, Harbor launcher and the timer - and the custom image field still applies. The application-id field stays out of Settings, as asked.
