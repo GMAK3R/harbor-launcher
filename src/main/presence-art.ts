@@ -1,6 +1,7 @@
 import { net } from 'electron'
 import fs from 'fs'
 import { join } from 'path'
+import { fitSquare, steamCapsule, steamHeader } from './art-url'
 import { lookupLaunchBoxArt } from './launchbox'
 import { playtimeKey, type PlaytimeGame } from './playtime'
 import { dataDir } from './store'
@@ -28,8 +29,11 @@ interface ArtEntry {
   at: number
 }
 
+/** Bumped when the URL shape changes, so old entries are re-resolved. */
+const CACHE_VERSION = 2
+
 interface ArtFile {
-  version: 1
+  version: number
   games: Record<string, ArtEntry>
 }
 
@@ -44,11 +48,15 @@ function readCache(): ArtFile {
   try {
     const raw = JSON.parse(fs.readFileSync(cachePath(), 'utf8')) as Partial<ArtFile>
     cache =
-      raw && typeof raw === 'object' && raw.games && typeof raw.games === 'object'
-        ? { version: 1, games: raw.games }
-        : { version: 1, games: {} }
+      raw &&
+      typeof raw === 'object' &&
+      raw.version === CACHE_VERSION &&
+      raw.games &&
+      typeof raw.games === 'object'
+        ? { version: CACHE_VERSION, games: raw.games }
+        : { version: CACHE_VERSION, games: {} }
   } catch {
-    cache = { version: 1, games: {} }
+    cache = { version: CACHE_VERSION, games: {} }
   }
   return cache
 }
@@ -74,13 +82,6 @@ function normalizeName(value: string): string {
     .trim()
 }
 
-function capsuleUrl(appId: string): string {
-  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`
-}
-
-function headerUrl(appId: string): string {
-  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
-}
 
 /** Cheap "does this URL resolve" check so Discord never gets a broken image. */
 async function reachable(url: string): Promise<boolean> {
@@ -99,9 +100,9 @@ async function reachable(url: string): Promise<boolean> {
 /** Art the entry already knows about: cached store covers and Steam ids. */
 function directArt(game: PlaytimeGame): string | undefined {
   if (game.imageUrl && /^https?:\/\//i.test(game.imageUrl)) return game.imageUrl
-  if (game.source === 'steam' && game.storeId) return capsuleUrl(game.storeId)
+  if (game.source === 'steam' && game.storeId) return steamCapsule(game.storeId)
   const fromStoreUrl = game.storeUrl ? /\/app\/(\d+)/i.exec(game.storeUrl) : null
-  if (fromStoreUrl) return capsuleUrl(fromStoreUrl[1])
+  if (fromStoreUrl) return steamCapsule(fromStoreUrl[1])
   return undefined
 }
 
@@ -139,9 +140,9 @@ async function steamSearchArt(name: string): Promise<string | undefined> {
 
     const appId = String(loose.id)
     // Prefer the portrait capsule; some older apps only have the header.
-    if (await reachable(capsuleUrl(appId))) return capsuleUrl(appId)
-    if (await reachable(headerUrl(appId))) return headerUrl(appId)
-    return capsuleUrl(appId)
+    if (await reachable(steamCapsule(appId))) return steamCapsule(appId)
+    if (await reachable(steamHeader(appId))) return steamHeader(appId)
+    return steamCapsule(appId)
   } catch {
     return undefined
   } finally {
@@ -161,11 +162,20 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
     if (Date.now() - cached.at < MISS_TTL_MS) return undefined
   }
 
-  const url =
+  const found =
     directArt(game) ??
     (await steamSearchArt(game.name ?? '')) ??
     lookupLaunchBoxArt(game.name ?? '') ??
     undefined
+
+  // Discord shows a square crop, so fit portrait art onto a square canvas.
+  // If the fitting service is unreachable, the raw image is still better than
+  // nothing.
+  let url = found
+  if (found) {
+    const fitted = fitSquare(found)
+    url = fitted === found || (await reachable(fitted)) ? fitted : found
+  }
 
   readCache().games[key] = { url: url ?? '', at: Date.now() }
   writeCache()

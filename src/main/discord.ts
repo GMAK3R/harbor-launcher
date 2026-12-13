@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto'
 import { connect, type Socket } from 'net'
 import { join } from 'path'
+import { fitSquare, HARBOR_ICON, steamCapsule } from './art-url'
 import type { PlaytimeGame } from './playtime'
 
 /**
@@ -18,7 +19,6 @@ const OP_CLOSE = 2
 const OP_PING = 3
 const OP_PONG = 4
 
-const HARBOR_ICON = 'https://raw.githubusercontent.com/GMAK3R/harbor-launcher/main/build/icon.png'
 /**
  * Discord application used for the card. It is a public application named
  * "Harbor" (from Discord's detectable-app list), so the header reads
@@ -76,20 +76,16 @@ export function decodeFrames(buffer: Buffer): {
   return { frames, rest: buffer.subarray(offset) }
 }
 
-function steamCapsule(appId: string): string {
-  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`
-}
-
-/** Public box art for a game, falling back to Harbor's own logo. */
+/** Public box art for a game, fitted to Discord's square slot. */
 export function artUrlFor(game: PlaytimeGame): string {
-  if (game.imageUrl && /^https?:\/\//i.test(game.imageUrl)) return game.imageUrl
+  if (game.imageUrl && /^https?:\/\//i.test(game.imageUrl)) return fitSquare(game.imageUrl)
   if (game.source === 'steam' && game.storeId) {
-    return steamCapsule(game.storeId)
+    return fitSquare(steamCapsule(game.storeId))
   }
   // Hand-added entries often still carry a store link, which is enough to show
   // the right cover on the very first frame instead of the Harbor logo.
   const stored = game.storeUrl ? /\/app\/(\d+)/i.exec(game.storeUrl) : null
-  if (stored) return steamCapsule(stored[1])
+  if (stored) return fitSquare(steamCapsule(stored[1]))
   return HARBOR_ICON
 }
 
