@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.47.0 — 2026-12-13
+
+- Playtime now tracks games that Windows hides from the process list. Anything started elevated — most repacks, and plenty of store games — has no readable executable path, so sessions are also matched by executable name: the shortcut's own exe, the sibling executables beside it (single-player, multiplayer, zombies), and the exe names found inside a store game's install folder. Black Ops 2 and similar hand-added games are counted from launch now. Apps unlocked through LuaTools, SteamTools, BetterSteamTools and their forks are also detected: Harbor reads the Lua scripts in Steam's config/stplug-in (plus config/lua, config/stUI and steamapps), takes the title from the script header or the public store API, and lists them as owned Steam games with box art, so they can be installed, launched, and tracked like anything else. Empty playtime rows are pruned as well.
+
 ## v0.46.0 — 2026-12-13
 
 - Playtime now comes from each launcher's own records wherever the client keeps them locally, so hours played before Harbor existed and sessions started outside Harbor still count. Steam was already covered; GOG Galaxy's GameTimes and LastPlayedDates tables are now read from a snapshot of galaxy-2.0.db (never touching the live file), and Prism, PolyMC, and MultiMC instances contribute the totalTimePlayed counter from their instance.cfg. The detail sheet and card hover name the source beside the number — Played 71 h · Steam, · GOG Galaxy, · Prism, or · tracked by Harbor — and the launcher's number and Harbor's own are merged by the larger of the two so nothing is counted twice. Epic, Xbox, EA, Ubisoft, and Battle.net keep playtime server-side with no local copy, so those titles still use Harbor's tracking.
