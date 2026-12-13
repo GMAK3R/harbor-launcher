@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.51.0 — 2026-12-13
+
+- Exe games now get real box art on the Discord card. A hand-added executable has no public cover, so when its session starts Harbor looks the title up in Steam's public store search, checks the capsule actually exists, and falls back to the LaunchBox Games Database; the match is cached in discord-art.json so each game resolves once. The card upgrades a moment after launch, keeps Harbor's logo as the small badge, and unknown titles simply keep the Harbor logo as the large image. Store games are unchanged — their own art URL is used straight away.
+
 ## v0.50.0 — 2026-12-13
 
 - Discord Rich Presence now works out of the box: the toggle defaults to on and the application-id field is gone. Harbor sets its card through a public Discord application named Harbor, so the header reads Playing Harbor with no setup, using the built-in id baked into the launcher. The card still switches to the game you launch (box art large, Harbor small) and back to Harbor when you quit, and a game started outside Harbor flips it too. Anyone who wants a different header name can set discordClientId in settings.json, and the toggle in Settings turns the whole thing off.
