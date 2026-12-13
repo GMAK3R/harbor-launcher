@@ -26,6 +26,8 @@ const OP_PONG = 4
  * your own application id to use a different name.
  */
 const DEFAULT_CLIENT_ID = '1440134045173416128'
+/** Title shown on the card, instead of the registered app's name. */
+const DISPLAY_NAME = 'Spacewar'
 const RECONNECT_MS = 15000
 const CONNECT_TIMEOUT_MS = 2000
 /** Discord closes with this code when the application id is not valid. */
@@ -33,6 +35,8 @@ const INVALID_CLIENT_ID = 4000
 
 export interface DiscordActivity {
   type?: number
+  /** Overrides the "Playing …" title line (the registered app name is used otherwise). */
+  name?: string
   details?: string
   state?: string
   timestamps?: { start?: number }
@@ -97,6 +101,9 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
   const name = (game.name ?? 'A game').trim().slice(0, 120) || 'A game'
   return {
     type: 0,
+    // The registered app is the Steam game "Harbor", so the title line is
+    // overridden to the classic Steam test app instead of advertising it.
+    name: DISPLAY_NAME,
     details: `Playing: ${name}`.slice(0, 128),
     state: 'Harbor launcher',
     timestamps: startedAt ? { start: Math.floor(startedAt / 1000) } : undefined,
@@ -117,6 +124,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
 export function idleActivity(): DiscordActivity {
   return {
     type: 0,
+    name: DISPLAY_NAME,
     details: 'Harbor Launcher',
     state: 'Browsing the library',
     assets: {
