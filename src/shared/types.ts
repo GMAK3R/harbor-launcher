@@ -432,6 +432,8 @@ export interface HarborApi {
   discord: {
     /** Picks a local image or GIF and returns a hosted URL for it. */
     chooseCustomArt: () => Promise<string | null>
+    /** Tells the idle Rich Presence card which sidebar page is open. */
+    setBrowsing: (tab: string) => Promise<void>
   }
   fdm: {
     info: () => Promise<FdmInfo>

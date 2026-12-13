@@ -39,7 +39,8 @@ import { listDetectedLaunchers } from './launchers'
 import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './launchbox'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
-import { configureDiscordPresence } from './discord'
+import { configureDiscordPresence, setBrowsingLocation, setDiscordGame } from './discord'
+import { hasActivePlaySession } from './playtime'
 import { chooseCustomArt } from './custom-art'
 import { setCustomArt } from './art-url'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
@@ -220,6 +221,19 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('discord:chooseCustomArt', (event) =>
     chooseCustomArt(BrowserWindow.fromWebContents(event.sender))
   )
+  let browsingTimer: NodeJS.Timeout | null = null
+  ipcMain.handle('discord:setBrowsing', (_event, tab: string) => {
+    setBrowsingLocation(tab)
+    // Only the idle card follows the sidebar; a running game keeps the card.
+    if (hasActivePlaySession()) return
+    // Discord rate-limits activity updates, so quick tab hopping is coalesced.
+    if (browsingTimer) clearTimeout(browsingTimer)
+    browsingTimer = setTimeout(() => {
+      browsingTimer = null
+      if (!hasActivePlaySession()) setDiscordGame(null)
+    }, 600)
+    browsingTimer.unref?.()
+  })
   ipcMain.handle('fdm:info', () => getFdmInfo())
   ipcMain.handle('fdm:chooseExecutable', (event) =>
     chooseFdmExecutable(BrowserWindow.fromWebContents(event.sender))

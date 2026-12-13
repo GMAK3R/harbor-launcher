@@ -83,7 +83,8 @@ const api: HarborApi = {
     openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
   },
   discord: {
-    chooseCustomArt: () => ipcRenderer.invoke('discord:chooseCustomArt')
+    chooseCustomArt: () => ipcRenderer.invoke('discord:chooseCustomArt'),
+    setBrowsing: (tab: string) => ipcRenderer.invoke('discord:setBrowsing', tab)
   },
   fdm: {
     info: () => ipcRenderer.invoke('fdm:info'),

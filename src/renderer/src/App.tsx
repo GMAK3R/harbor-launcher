@@ -42,6 +42,11 @@ export default function App() {
     return window.api.app.onNotify(notify)
   }, [notify])
 
+  // The idle Discord card follows the sidebar page you are on.
+  useEffect(() => {
+    void window.api.discord.setBrowsing(tab)
+  }, [tab])
+
   const applyTheme = useCallback((next: ThemeState) => {
     setTheme(next)
     setSettings((previous) => {

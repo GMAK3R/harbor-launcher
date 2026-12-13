@@ -641,6 +641,11 @@ export function startPlaySession(game: PlaytimeGame): void {
   startSession(game)
 }
 
+/** True while any game is being tracked, used to leave its card alone. */
+export function hasActivePlaySession(): boolean {
+  return sessions.size > 0
+}
+
 /**
  * Subscribes to "what is being played right now". The listener is called when
  * a session opens or closes, with the most recently started game (or null).

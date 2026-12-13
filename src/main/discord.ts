@@ -28,6 +28,22 @@ const OP_PONG = 4
 const DEFAULT_CLIENT_ID = '1402418491272986635'
 /** Title shown on the card, instead of the registered app's name. */
 const DISPLAY_NAME = 'Harbor'
+
+/** Second line of the idle card, kept in step with the sidebar. */
+const BROWSING: Record<string, string> = {
+  sites: 'Browsing sites',
+  library: 'Browsing the library',
+  themes: 'Picking a theme',
+  downloads: 'Checking downloads',
+  settings: 'In settings'
+}
+
+let browsing = BROWSING.library
+
+/** Called when the user switches sidebar pages, so the idle card follows. */
+export function setBrowsingLocation(tab: string): void {
+  browsing = BROWSING[tab] ?? BROWSING.library
+}
 const RECONNECT_MS = 15000
 const CONNECT_TIMEOUT_MS = 2000
 /** Discord closes with this code when the application id is not valid. */
@@ -125,7 +141,7 @@ export function idleActivity(): DiscordActivity {
     type: 0,
     name: DISPLAY_NAME,
     details: 'Harbor Launcher',
-    state: 'Browsing the library',
+    state: browsing,
     assets: {
       large_image: HARBOR_ICON,
       large_text: 'Harbor'
