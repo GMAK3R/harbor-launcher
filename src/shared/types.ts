@@ -64,12 +64,6 @@ export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'oth
 
 export type LibrarySort = 'default' | 'az' | 'za' | 'played-desc' | 'played-asc'
 
-/**
- * How game art is placed on Discord's square card image: keep the whole cover,
- * fill the card, or let Harbor choose per image.
- */
-export type DiscordArtFit = 'auto' | 'contain' | 'cover' | 'stretch'
-
 export interface Game {
   id: string
   name: string
@@ -277,8 +271,8 @@ export interface Settings {
   librarySort: LibrarySort
   /** Share "Playing …" on Discord through Rich Presence. */
   discordRichPresence: boolean
-  /** Fit, fill, stretch, or auto-pick how the cover sits on the card. */
-  discordArtFit: DiscordArtFit
+  /** Optional https image or GIF shown instead of the automatic cover art. */
+  discordCustomArt: string
   /** Discord application (client) id used for Rich Presence. */
   discordClientId: string
   sidebarWidth: number

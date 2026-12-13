@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { connect, type Socket } from 'net'
 import { join } from 'path'
-import { fitSquare, HARBOR_ICON, steamCapsule } from './art-url'
+import { customArtUrl, fitSquare, HARBOR_ICON, steamCapsule } from './art-url'
 import type { PlaytimeGame } from './playtime'
 
 /**
@@ -78,6 +78,10 @@ export function decodeFrames(buffer: Buffer): {
 
 /** Public box art for a game, fitted to Discord's square slot. */
 export function artUrlFor(game: PlaytimeGame): string {
+  // A user-supplied image or GIF takes over the card untouched, so animation
+  // survives (the fit proxy would re-encode it as a still JPEG).
+  const custom = customArtUrl()
+  if (custom) return custom
   if (game.imageUrl && /^https?:\/\//i.test(game.imageUrl)) return fitSquare(game.imageUrl)
   if (game.source === 'steam' && game.storeId) {
     return fitSquare(steamCapsule(game.storeId))

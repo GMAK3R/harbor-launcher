@@ -40,7 +40,7 @@ import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './laun
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { configureDiscordPresence } from './discord'
-import { setArtFit } from './art-url'
+import { setCustomArt } from './art-url'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
   getThemeState,
@@ -212,7 +212,7 @@ export function registerIpcHandlers(): void {
     saveSettings(settings)
     setBrowserDarkSites(settings.darkSites)
     setAdBlockingEnabled(settings.blockAds)
-    setArtFit(settings.discordArtFit)
+    setCustomArt(settings.discordCustomArt)
     configureDiscordPresence(settings.discordRichPresence, settings.discordClientId)
     return getSettings()
   })

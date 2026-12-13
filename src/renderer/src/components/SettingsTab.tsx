@@ -250,29 +250,22 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             </span>
           </label>
           <div className="field">
-            <label htmlFor="discord-art-fit">Game art on the card</label>
-            <select
-              id="discord-art-fit"
+            <label htmlFor="discord-custom-art">Custom card image (optional)</label>
+            <input
+              id="discord-custom-art"
               className="input"
-              value={form.discordArtFit}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  discordArtFit: event.target.value as 'auto' | 'contain' | 'cover'
-                })
-              }
-            >
-              <option value="auto">Auto — best fit for each cover</option>
-              <option value="contain">Fit the whole cover (dark bars)</option>
-              <option value="cover">Fill the card (slight crop)</option>
-              <option value="stretch">Stretch the edges to fill (no crop)</option>
-            </select>
+              type="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://example.com/art.gif"
+              value={form.discordCustomArt}
+              onChange={(event) => setForm({ ...form, discordCustomArt: event.target.value })}
+            />
             <span className="hint">
-              Discord's card is square. Auto trims the cover's own empty borders, centres what is
-              left and pads it with a colour sampled from the cover's edges. Fill crops to fill
-              the card. Stretch keeps the cover intact and pulls its outer edges out to the card
-              borders — the composed image is uploaded once per game to catbox.moe so Discord can
-              load it.
+              A direct https image or GIF shown as the large card image instead of the game's box
+              art. GIFs animate — Discord supports them for external images. Leave it empty for
+              automatic art, which trims each cover's empty borders and pads it with the cover's
+              own edge colour.
             </span>
           </div>
         </div>

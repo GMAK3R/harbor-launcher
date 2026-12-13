@@ -18,7 +18,7 @@ import {
   setDiscordGame
 } from './discord'
 import { resolvePresenceArt } from './presence-art'
-import { setArtFit } from './art-url'
+import { setCustomArt } from './art-url'
 import { getSettings, readGames } from './store'
 import { setupDownloadRouting } from './downloads'
 import { startMediaServer } from './media'
@@ -75,7 +75,7 @@ app.whenReady().then(async () => {
   startPlaytimeWatcher()
   // Mirror whatever is being played into Discord Rich Presence.
   const playtimeSettings = getSettings()
-  setArtFit(playtimeSettings.discordArtFit)
+  setCustomArt(playtimeSettings.discordCustomArt)
   configureDiscordPresence(
     playtimeSettings.discordRichPresence,
     playtimeSettings.discordClientId
