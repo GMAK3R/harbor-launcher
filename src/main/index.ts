@@ -5,8 +5,14 @@ import { primeDiscordTheme } from './themes'
 import { autoScanGameStores } from './store-scan'
 import { closeBrowser, restoreBrowserSession, saveBrowserSession } from './browser'
 import { setupAdBlocker } from './adblock'
-import { flushPlaySessions, registerAmbientGames, startPlaytimeWatcher } from './playtime'
-import { readGames } from './store'
+import {
+  flushPlaySessions,
+  onPlayActivityChange,
+  registerAmbientGames,
+  startPlaytimeWatcher
+} from './playtime'
+import { configureDiscordPresence, disposeDiscordPresence, setDiscordGame } from './discord'
+import { getSettings, readGames } from './store'
 import { setupDownloadRouting } from './downloads'
 import { startMediaServer } from './media'
 
@@ -60,6 +66,13 @@ app.whenReady().then(async () => {
   // desktop shortcut still get their time counted.
   registerAmbientGames(readGames())
   startPlaytimeWatcher()
+  // Mirror whatever is being played into Discord Rich Presence.
+  const playtimeSettings = getSettings()
+  configureDiscordPresence(
+    playtimeSettings.discordRichPresence,
+    playtimeSettings.discordClientId
+  )
+  onPlayActivityChange((active) => setDiscordGame(active?.game ?? null, active?.startedAt))
   const win = createWindow()
   // Bring back the tabs from the last session, without showing the browser.
   void restoreBrowserSession(win)
@@ -98,8 +111,12 @@ app.whenReady().then(async () => {
   })
 })
 
-// Fold the time still on the clock into the playtime file before the app goes.
-app.on('before-quit', () => flushPlaySessions())
+// Fold the time still on the clock into the playtime file before the app goes,
+// and take the Discord card down.
+app.on('before-quit', () => {
+  disposeDiscordPresence()
+  flushPlaySessions()
+})
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

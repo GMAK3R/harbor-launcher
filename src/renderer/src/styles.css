@@ -2617,6 +2617,11 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
+/* A labelled field that follows a toggle needs its own breathing room. */
+.checkbox-row + .field {
+  margin-top: 14px;
+}
+
 .theme-check {
   margin-top: 18px;
   align-items: flex-start;

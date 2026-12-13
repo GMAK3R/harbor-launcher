@@ -269,6 +269,10 @@ export interface Settings {
   libraryQuery: string
   /** Library card order: launcher order, name A–Z or name Z–A. */
   librarySort: LibrarySort
+  /** Share "Playing …" on Discord through Rich Presence. */
+  discordRichPresence: boolean
+  /** Discord application (client) id used for Rich Presence. */
+  discordClientId: string
   sidebarWidth: number
   /** Order of the sidebar destinations, changed by dragging them. */
   sidebarOrder: string[]

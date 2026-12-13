@@ -159,10 +159,15 @@ export interface PlaytimeGame {
   exePath?: string
   installPath?: string
   installed?: boolean
+  /** Shown in the Discord presence. */
+  name?: string
+  /** Public art URL, when the entry has one. */
+  imageUrl?: string
 }
 
 interface PlaySession {
   key: string
+  game: PlaytimeGame
   matchers: Matchers
   /** Last moment already credited to the game. */
   lastTick: number
@@ -187,6 +192,9 @@ export interface PlaytimeInfo {
 }
 
 const sessions = new Map<string, PlaySession>()
+/** Called whenever the game being played changes, for Discord Rich Presence. */
+let activityListener: ((active: { game: PlaytimeGame; startedAt: number } | null) => void) | null =
+  null
 const pendingAmbient = new Map<string, number>()
 const ambientEntries: AmbientEntry[] = []
 let cache: PlaytimeFile | null = null
@@ -544,6 +552,7 @@ async function poll(): Promise<void> {
         if (session.misses >= MISS_LIMIT) {
           sessions.delete(session.key)
           broadcast()
+          emitActivity()
         }
         continue
       }
@@ -552,6 +561,7 @@ async function poll(): Promise<void> {
       // keep the launch time so "last played" stays honest.
       if (now - session.startedAt > START_GRACE_MS) {
         sessions.delete(session.key)
+        emitActivity()
       }
     }
 
@@ -597,6 +607,7 @@ function startSession(
 
   sessions.set(key, {
     key,
+    game,
     matchers: options.matchers ?? matchersFor(game),
     lastTick: startedAt,
     startedAt,
@@ -606,11 +617,32 @@ function startSession(
 
   persistSoon()
   schedulePoll()
+  emitActivity()
 }
 
 /** Starts counting time for a game Harbor just launched. */
 export function startPlaySession(game: PlaytimeGame): void {
   startSession(game)
+}
+
+/**
+ * Subscribes to "what is being played right now". The listener is called when
+ * a session opens or closes, with the most recently started game (or null).
+ */
+export function onPlayActivityChange(
+  listener: (active: { game: PlaytimeGame; startedAt: number } | null) => void
+): void {
+  activityListener = listener
+  emitActivity()
+}
+
+function emitActivity(): void {
+  if (!activityListener) return
+  let latest: PlaySession | null = null
+  for (const session of sessions.values()) {
+    if (!latest || session.startedAt >= latest.startedAt) latest = session
+  }
+  activityListener(latest ? { game: latest.game, startedAt: latest.startedAt } : null)
 }
 
 /** Credits any time still in flight and writes the file before the app quits. */
@@ -624,6 +656,7 @@ export function flushPlaySessions(): void {
     saved.lastPlayed = now
   }
   sessions.clear()
+  emitActivity()
   if (pollTimer) {
     clearTimeout(pollTimer)
     pollTimer = null

@@ -228,6 +228,59 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
         </div>
 
         <div className="card">
+          <h2>Discord Rich Presence</h2>
+          <p className="card-sub">
+            Show the game you are playing — with its box art — on your Discord profile, with
+            Harbor's logo as the small badge.
+          </p>
+          <label className="checkbox-row theme-check">
+            <input
+              type="checkbox"
+              checked={form.discordRichPresence}
+              onChange={(event) =>
+                setForm({ ...form, discordRichPresence: event.target.checked })
+              }
+            />
+            <span>
+              Show what I'm playing on Discord
+              <span className="hint">
+                Needs the Discord desktop app and an application id below. The card appears
+                while a game is running and clears when you stop.
+              </span>
+            </span>
+          </label>
+          <div className="field">
+            <label htmlFor="discord-client-id">Discord application ID</label>
+            <input
+              id="discord-client-id"
+              className="input"
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="e.g. 1234567890123456789"
+              value={form.discordClientId}
+              onChange={(event) => setForm({ ...form, discordClientId: event.target.value })}
+            />
+            <span className="hint">
+              Create an application named “Harbor” and copy its Application ID — no art assets
+              needed, the box art and logo come from URLs.{' '}
+              <button
+                className="link-btn"
+                type="button"
+                onClick={() =>
+                  void window.api.browser.openExternal(
+                    'https://discord.com/developers/applications'
+                  )
+                }
+              >
+                Open the Discord developer portal
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <div className="card">
           <h2>Appearance</h2>
           <p className="card-sub">Site icons match Discord profile circles at the default size.</p>
           <div className="size-preview-row">

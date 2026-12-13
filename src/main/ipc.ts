@@ -39,6 +39,7 @@ import { listDetectedLaunchers } from './launchers'
 import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './launchbox'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
+import { configureDiscordPresence } from './discord'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
   getThemeState,
@@ -210,6 +211,7 @@ export function registerIpcHandlers(): void {
     saveSettings(settings)
     setBrowserDarkSites(settings.darkSites)
     setAdBlockingEnabled(settings.blockAds)
+    configureDiscordPresence(settings.discordRichPresence, settings.discordClientId)
     return getSettings()
   })
   ipcMain.handle('fdm:info', () => getFdmInfo())
