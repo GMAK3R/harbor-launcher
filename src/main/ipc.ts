@@ -174,6 +174,11 @@ export function registerIpcHandlers(): void {
     }
     saveSettings({ ...settings, sidebarOrder: cleaned })
   })
+  ipcMain.handle('settings:setLibrarySort', (_event, sort: string) => {
+    const settings = getSettings()
+    const next = sort === 'az' || sort === 'za' ? sort : 'default'
+    saveSettings({ ...settings, librarySort: next })
+  })
   ipcMain.handle('settings:setLibraryCardSize', (_event, size: number) => {
     const settings = getSettings()
     const next = Math.max(

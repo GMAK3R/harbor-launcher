@@ -5,6 +5,7 @@ import type {
   GameKind,
   GameUpdate,
   LibraryFilter,
+  LibrarySort,
   HarborApi,
   QbConnectionSettings,
   Rect,
@@ -69,6 +70,8 @@ const api: HarborApi = {
       ipcRenderer.invoke('settings:setLibraryCardSize', size),
     setLibraryView: (view: { filter: LibraryFilter; query: string }) =>
       ipcRenderer.invoke('settings:setLibraryView', view),
+    setLibrarySort: (sort: LibrarySort) =>
+      ipcRenderer.invoke('settings:setLibrarySort', sort),
     dataFolder: () => ipcRenderer.invoke('settings:dataFolder'),
     openDataFolder: () => ipcRenderer.invoke('settings:openDataFolder')
   },

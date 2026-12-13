@@ -8,6 +8,7 @@ import {
   type ReactElement
 } from 'react'
 import {
+  ArrowDownAZ,
   Download,
   ExternalLink,
   Eye,
@@ -27,7 +28,7 @@ import {
   Trash2,
   Waves
 } from 'lucide-react'
-import type { Game, GameKind, LibraryFilter } from '@shared/types'
+import type { Game, GameKind, LibraryFilter, LibrarySort } from '@shared/types'
 import steamLogo from '../assets/launchers/steam.svg'
 import epicLogo from '../assets/launchers/epic.svg'
 import xboxLogo from '../assets/launchers/xbox.svg'
@@ -57,7 +58,9 @@ interface Props {
   onCardSizeChange?: (size: number) => void
   initialFilter?: StoreFilter
   initialQuery?: string
+  initialSort?: LibrarySort
   onViewChange?: (filter: StoreFilter, query: string) => void
+  onSortChange?: (sort: LibrarySort) => void
 }
 
 const INSTALLABLE_PAGE_SIZE = 60
@@ -200,7 +203,9 @@ export default function LibraryTab({
   onCardSizeChange,
   initialFilter = 'all',
   initialQuery = '',
-  onViewChange
+  initialSort = 'default',
+  onViewChange,
+  onSortChange
 }: Props) {
   const [games, setGames] = useState<Game[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -211,6 +216,7 @@ export default function LibraryTab({
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [kindFilter, setKindFilter] = useState<'all' | GameKind>('all')
   const [kindTarget, setKindTarget] = useState<Game | null>(null)
+  const [sortMode, setSortMode] = useState<LibrarySort>(initialSort)
   const [scanning, setScanning] = useState(false)
   const [toolbarStuck, setToolbarStuck] = useState(false)
   const [showAllInstallable, setShowAllInstallable] = useState(false)
@@ -321,6 +327,12 @@ export default function LibraryTab({
       }
     }
   }, [onViewChange])
+
+  const changeSort = (sort: LibrarySort): void => {
+    setSortMode(sort)
+    if (onSortChange) onSortChange(sort)
+    else void window.api.settings.setLibrarySort(sort)
+  }
 
   const changeFilter = (filter: StoreFilter): void => {
     setStoreFilter(filter)
@@ -692,7 +704,15 @@ export default function LibraryTab({
   const normalizedQuery = normalizeSearch(query)
   const matchesQuery = (game: Game): boolean =>
     !normalizedQuery || normalizeSearch(game.name).includes(normalizedQuery)
-  const hiddenGames = games.filter((game) => game.hidden && matchesQuery(game))
+  const sortGames = (list: Game[]): Game[] => {
+    if (sortMode === 'default') return list
+    const sorted = [...list].sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
+    )
+    return sortMode === 'za' ? sorted.reverse() : sorted
+  }
+
+  const hiddenGames = sortGames(games.filter((game) => game.hidden && matchesQuery(game)))
 
   const matchesFilter = (game: Game): boolean => {
     if (game.hidden) return false
@@ -746,18 +766,26 @@ export default function LibraryTab({
 
   const installed = isHiddenView
     ? []
-    : games.filter(
-        (game) =>
-          game.installed !== false && matchesFilter(game) && matchesQuery(game) && matchesKind(game)
+    : sortGames(
+        games.filter(
+          (game) =>
+            game.installed !== false &&
+            matchesFilter(game) &&
+            matchesQuery(game) &&
+            matchesKind(game)
+        )
       )
   const installable = isHiddenView || isInstalledView
     ? []
-    : games
-        .filter(
+    : sortGames(
+        games.filter(
           (game) =>
-            game.installed === false && matchesFilter(game) && matchesQuery(game) && matchesKind(game)
+            game.installed === false &&
+            matchesFilter(game) &&
+            matchesQuery(game) &&
+            matchesKind(game)
         )
-        .sort((a, b) => a.name.localeCompare(b.name))
+      )
   const visibleInstallable = showAllInstallable
     ? installable
     : installable.slice(0, INSTALLABLE_PAGE_SIZE)
@@ -923,6 +951,18 @@ export default function LibraryTab({
               <LibrarySearch value={query} onChange={changeQuery} />
             </div>
             <div className="library-toolbar-right">
+              <label className="library-sort" title="Sort games">
+                <ArrowDownAZ size={14} />
+                <select
+                  value={sortMode}
+                  onChange={(event) => changeSort(event.target.value as LibrarySort)}
+                  aria-label="Sort games"
+                >
+                  <option value="default">Launcher order</option>
+                  <option value="az">Name A–Z</option>
+                  <option value="za">Name Z–A</option>
+                </select>
+              </label>
               <label className="library-size" title="Box art size">
                 <LayoutGrid size={14} />
                 <input

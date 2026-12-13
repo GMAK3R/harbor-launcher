@@ -1470,6 +1470,28 @@ input:focus-visible {
   flex-shrink: 0;
 }
 
+.library-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.library-sort select {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg-input);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.library-sort select:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
 .library-size {
   display: flex;
   align-items: center;

@@ -62,6 +62,8 @@ export interface LaunchBoxInfo {
 
 export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'other'
 
+export type LibrarySort = 'default' | 'az' | 'za'
+
 export interface Game {
   id: string
   name: string
@@ -259,6 +261,8 @@ export interface Settings {
   libraryFilter: LibraryFilter
   /** Last Library search query. */
   libraryQuery: string
+  /** Library card order: launcher order, name A–Z or name Z–A. */
+  librarySort: LibrarySort
   sidebarWidth: number
   /** Order of the sidebar destinations, changed by dragging them. */
   sidebarOrder: string[]
@@ -406,6 +410,8 @@ export interface HarborApi {
     setLibraryCardSize: (size: number) => Promise<void>
     /** Persists only the Library filter/search state. */
     setLibraryView: (view: { filter: LibraryFilter; query: string }) => Promise<void>
+    /** Persists only the Library card order. */
+    setLibrarySort: (sort: LibrarySort) => Promise<void>
     dataFolder: () => Promise<string>
     openDataFolder: () => Promise<void>
   }

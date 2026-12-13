@@ -87,6 +87,7 @@ export const DEFAULT_SETTINGS: Settings = {
   libraryCardSize: 120,
   libraryFilter: 'all',
   libraryQuery: '',
+  librarySort: 'default',
   sidebarWidth: 228,
   sidebarOrder: ['sites', 'library', 'themes', 'downloads', 'settings'],
   theme: DEFAULT_THEME

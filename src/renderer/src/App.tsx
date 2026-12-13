@@ -5,7 +5,13 @@ import LibraryTab from './components/LibraryTab'
 import ThemesTab from './components/ThemesTab'
 import DownloadsTab from './components/DownloadsTab'
 import SettingsTab from './components/SettingsTab'
-import type { LibraryFilter, QbSnapshot, Settings, ThemeState } from '@shared/types'
+import type {
+  LibraryFilter,
+  LibrarySort,
+  QbSnapshot,
+  Settings,
+  ThemeState
+} from '@shared/types'
 import { discordPaletteStyle, hexToRgba, lightenHex, readableInk } from './lib/colors'
 
 export default function App() {
@@ -79,6 +85,13 @@ export default function App() {
         : previous
     )
     void window.api.settings.setLibraryView({ filter, query })
+  }, [])
+
+  const handleLibrarySortChange = useCallback((sort: LibrarySort) => {
+    setSettings((previous) =>
+      previous && previous.librarySort !== sort ? { ...previous, librarySort: sort } : previous
+    )
+    void window.api.settings.setLibrarySort(sort)
   }, [])
 
   const handleCardSizeChange = useCallback((size: number) => {
@@ -187,7 +200,9 @@ export default function App() {
             onCardSizeChange={handleCardSizeChange}
             initialFilter={settings?.libraryFilter ?? 'all'}
             initialQuery={settings?.libraryQuery ?? ''}
+            initialSort={settings?.librarySort ?? 'default'}
             onViewChange={handleLibraryViewChange}
+            onSortChange={handleLibrarySortChange}
           />
         )}
         {tab === 'themes' && <ThemesTab theme={theme} notify={notify} />}
