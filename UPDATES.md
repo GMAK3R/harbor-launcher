@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.57.0 — 2026-12-13
+
+- The custom Discord card image can now come from a local file. A Browse... button next to the URL field opens a picker for PNG, JPG, GIF, WebP and AVIF; the chosen file is uploaded once to a keyless public host and its URL is written into the field, so it is saved with settings and can be edited or cleared like any pasted URL. Animated GIFs still animate, the size limit is 16 MB, and direct image URLs keep working exactly as before.
+
 ## v0.56.0 — 2026-12-13
 
 - The Discord card now always uses the automatic art — trim the cover's empty borders, centre it and pad it with the cover's own edge colour — so the Fit/Fill/Stretch choices are gone. In their place, Settings → Discord Rich Presence has a Custom card image field: paste a direct https image or GIF URL and it becomes the large image for every game instead of the box art. The URL is passed through untouched (no resize proxy), so animated GIFs keep animating, and leaving the field empty restores automatic art. Invalid or non-https values are ignored.
