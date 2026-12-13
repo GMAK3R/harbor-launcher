@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.49.1 — 2026-12-13
+
+- Discord presence now has an idle state. While Harbor is open with nothing running, the card shows Harbor itself — the launcher logo as the large image, 'Harbor launcher' with 'Browsing the library' underneath. Starting a game swaps it for the game's box art with Harbor as the small badge, and quitting the game switches the card straight back to Harbor instead of leaving the profile blank. If two games overlap, ending the newest one falls back to the other until that closes too.
+
 ## v0.49.0 — 2026-12-13
 
 - Discord Rich Presence: while a game is running, Harbor puts it on your Discord profile — the game's box art as the large image, Harbor's logo as the small badge, 'Playing: <game>' with 'Harbor launcher' underneath, and a live session timer that clears when you stop. It rides the same session tracking as playtime, so titles started from Steam, Epic, or a desktop shortcut show up too. Images are external URLs, so no Discord art assets are needed: create an application in the Discord developer portal, paste its Application ID into Settings, and flip the toggle. The connection is a small built-in IPC client — no new dependency — that reconnects when Discord restarts and stops retrying if Discord rejects the id.
