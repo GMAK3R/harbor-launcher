@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.58.2 — 2026-12-13
+
+- Custom image uploads no longer depend on a single service. Catbox was returning 502 Bad Gateway, which surfaced as 'The image could not be uploaded'; the uploader now tries three keyless hosts in order and keeps the first URL that comes back, so PNG, JPG, GIF, WebP and AVIF files upload even when the primary host is down. If every host is unreachable the message now says so and points at pasting a direct URL.
+
 ## v0.58.1 — 2026-12-13
 
 - The idle card's browsing line now uses the exact wording requested: Browsing Sites, Browsing Library, Selecting Theme, In Settings and Managing Downloads, mapped to the five sidebar pages. Title, logo and the Harbor Launcher line are unchanged, a running game still owns the card, and unknown pages fall back to Browsing Library.
