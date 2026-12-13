@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.54.1 — 2026-12-13
+
+- Auto now trims each cover's own empty borders before fitting it to the card. Plenty of box art carries a plain band above the title — Black Ops II wastes 14% of its height on one — and the image service can detect and remove it, so the artwork itself ends up noticeably larger while every pixel of the cover stays visible. The trimmed art is then centred and padded with the colour sampled from its edges, so there are still no grey bars. Covers without dead space, like MiSide, come through unchanged.
+
 ## v0.54.0 — 2026-12-13
 
 - Auto now shows the full box art with padding taken from the cover itself. Harbor samples the left and right edges of the art and fills the square with that colour, so a dark poster blends into a dark card and a colourful one carries its own colour to the edges — no more grey bars around the picture. The cover is still centred and uncropped, so the title and everything else stay visible; Fill still crops for the bigger look. The edge colour is measured once alongside the image size and cached, so it costs no extra requests.
