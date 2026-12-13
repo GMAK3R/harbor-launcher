@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.56.0 — 2026-12-13
+
+- The Discord card now always uses the automatic art — trim the cover's empty borders, centre it and pad it with the cover's own edge colour — so the Fit/Fill/Stretch choices are gone. In their place, Settings → Discord Rich Presence has a Custom card image field: paste a direct https image or GIF URL and it becomes the large image for every game instead of the box art. The URL is passed through untouched (no resize proxy), so animated GIFs keep animating, and leaving the field empty restores automatic art. Invalid or non-https values are ignored.
+
 ## v0.55.0 — 2026-12-13
 
 - New Stretch option for the Discord card art: the cover keeps its own proportions in the middle and its outer pixel columns are repeated out to the card borders, so the whole box art fills the square with no crop and no bars. Harbor composes the 600x600 square locally once per game, uploads it to catbox.moe (a keyless public host) so Discord can load it, and caches the URL — switching back to another mode stops using and uploading it. It is an opt-in fourth choice next to Auto, Fit and Fill, and any upload failure falls back to the padded fit.
