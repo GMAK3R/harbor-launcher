@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.55.0 — 2026-12-13
+
+- New Stretch option for the Discord card art: the cover keeps its own proportions in the middle and its outer pixel columns are repeated out to the card borders, so the whole box art fills the square with no crop and no bars. Harbor composes the 600x600 square locally once per game, uploads it to catbox.moe (a keyless public host) so Discord can load it, and caches the URL — switching back to another mode stops using and uploading it. It is an opt-in fourth choice next to Auto, Fit and Fill, and any upload failure falls back to the padded fit.
+
 ## v0.54.1 — 2026-12-13
 
 - Auto now trims each cover's own empty borders before fitting it to the card. Plenty of box art carries a plain band above the title — Black Ops II wastes 14% of its height on one — and the image service can detect and remove it, so the artwork itself ends up noticeably larger while every pixel of the cover stays visible. The trimmed art is then centred and padded with the colour sampled from its edges, so there are still no grey bars. Covers without dead space, like MiSide, come through unchanged.
