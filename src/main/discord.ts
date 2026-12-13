@@ -76,12 +76,20 @@ export function decodeFrames(buffer: Buffer): {
   return { frames, rest: buffer.subarray(offset) }
 }
 
+function steamCapsule(appId: string): string {
+  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_600x900.jpg`
+}
+
 /** Public box art for a game, falling back to Harbor's own logo. */
 export function artUrlFor(game: PlaytimeGame): string {
   if (game.imageUrl && /^https?:\/\//i.test(game.imageUrl)) return game.imageUrl
   if (game.source === 'steam' && game.storeId) {
-    return `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.storeId}/library_600x900.jpg`
+    return steamCapsule(game.storeId)
   }
+  // Hand-added entries often still carry a store link, which is enough to show
+  // the right cover on the very first frame instead of the Harbor logo.
+  const stored = game.storeUrl ? /\/app\/(\d+)/i.exec(game.storeUrl) : null
+  if (stored) return steamCapsule(stored[1])
   return HARBOR_ICON
 }
 

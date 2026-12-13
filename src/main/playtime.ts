@@ -165,11 +165,15 @@ export interface PlaytimeGame {
   imageUrl?: string
   /** Store page, used to recover a Steam app id for the card art. */
   storeUrl?: string
+  /** Content type: tools, servers and soundtracks never count as "playing". */
+  kind?: 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'other'
 }
 
 interface PlaySession {
   key: string
   game: PlaytimeGame
+  /** A game Harbor launched outranks one the background watcher found. */
+  origin: 'launch' | 'ambient'
   matchers: Matchers
   /** Last moment already credited to the game. */
   lastTick: number
@@ -515,6 +519,11 @@ export function registerAmbientGames(games: PlaytimeGame[]): void {
   for (const game of games) {
     if (game.installed === false) continue
     if (!game.exePath && !game.installPath) continue
+    // Live-wallpaper apps, dedicated servers and soundtracks sit in the
+    // background all day; only a real launch should count them as playing.
+    if (game.kind === 'tool' || game.kind === 'server' || game.kind === 'soundtrack') {
+      continue
+    }
     const key = playtimeKey(game)
     const signature = `${game.exePath ?? ''}|${game.installPath ?? ''}`
     const existing = previous.get(key)
@@ -582,7 +591,11 @@ async function poll(): Promise<void> {
       }
       if (now - firstSeen < AMBIENT_CONFIRM_MS) continue
       pendingAmbient.delete(key)
-      startSession(entry.game, { since: firstSeen, matchers: entry.matchers })
+      startSession(entry.game, {
+        since: firstSeen,
+        matchers: entry.matchers,
+        origin: 'ambient'
+      })
       changed = true
     }
     for (const key of [...pendingAmbient.keys()]) {
@@ -597,7 +610,7 @@ async function poll(): Promise<void> {
 
 function startSession(
   game: PlaytimeGame,
-  options: { since?: number; matchers?: Matchers } = {}
+  options: { since?: number; matchers?: Matchers; origin?: 'launch' | 'ambient' } = {}
 ): void {
   const key = playtimeKey(game)
   if (sessions.has(key)) return
@@ -610,6 +623,7 @@ function startSession(
   sessions.set(key, {
     key,
     game,
+    origin: options.origin ?? 'launch',
     matchers: options.matchers ?? matchersFor(game),
     lastTick: startedAt,
     startedAt,
@@ -640,11 +654,23 @@ export function onPlayActivityChange(
 
 function emitActivity(): void {
   if (!activityListener) return
-  let latest: PlaySession | null = null
+  // A game you launched from Harbor always wins over one the background
+  // watcher noticed, so an always-open tool can't steal the card.
+  let best: PlaySession | null = null
   for (const session of sessions.values()) {
-    if (!latest || session.startedAt >= latest.startedAt) latest = session
+    if (!best) {
+      best = session
+      continue
+    }
+    const bestIsLaunch = best.origin === 'launch'
+    const nextIsLaunch = session.origin === 'launch'
+    if (nextIsLaunch !== bestIsLaunch) {
+      if (nextIsLaunch) best = session
+      continue
+    }
+    if (session.startedAt >= best.startedAt) best = session
   }
-  activityListener(latest ? { game: latest.game, startedAt: latest.startedAt } : null)
+  activityListener(best ? { game: best.game, startedAt: best.startedAt } : null)
 }
 
 /** Credits any time still in flight and writes the file before the app quits. */
