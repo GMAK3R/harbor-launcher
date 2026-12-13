@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.54.0 — 2026-12-13
+
+- Auto now shows the full box art with padding taken from the cover itself. Harbor samples the left and right edges of the art and fills the square with that colour, so a dark poster blends into a dark card and a colourful one carries its own colour to the edges — no more grey bars around the picture. The cover is still centred and uncropped, so the title and everything else stay visible; Fill still crops for the bigger look. The edge colour is measured once alongside the image size and cached, so it costs no extra requests.
+
 ## v0.53.2 — 2026-12-13
 
 - Card art is centred and scaled to fit again, so the whole cover shows with even padding and nothing is cut. Auto now simply centres every cover that isn't already square — no crop, no zoom — while Fill still crops to fill the card if you prefer the bigger look. Fit does the same as Auto for every cover. The measured image size is cached, so this change applies without another download.
