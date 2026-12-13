@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.46.0 — 2026-12-13
+
+- Playtime now comes from each launcher's own records wherever the client keeps them locally, so hours played before Harbor existed and sessions started outside Harbor still count. Steam was already covered; GOG Galaxy's GameTimes and LastPlayedDates tables are now read from a snapshot of galaxy-2.0.db (never touching the live file), and Prism, PolyMC, and MultiMC instances contribute the totalTimePlayed counter from their instance.cfg. The detail sheet and card hover name the source beside the number — Played 71 h · Steam, · GOG Galaxy, · Prism, or · tracked by Harbor — and the launcher's number and Harbor's own are merged by the larger of the two so nothing is counted twice. Epic, Xbox, EA, Ubisoft, and Battle.net keep playtime server-side with no local copy, so those titles still use Harbor's tracking.
+
 ## v0.45.0 — 2026-12-13
 
 - The Library now tracks how long you have played each game. Time is counted while a game launched from Harbor is running and written to disk as it accrues, so it covers Steam, Epic, Xbox, GOG, Minecraft and hand-added executables alike; hover a cover for the total, or open the detail sheet for the total plus when you last played. Steam titles also import Steam's own playtime and last-played date (Web API when a key is set, otherwise the client's localconfig file) and the larger of the two wins, so nothing is double-counted and hours from before Harbor still show. The sort control gained Most played and Least played orders for the installed grid, the Ready to install shelf, and Hidden.
