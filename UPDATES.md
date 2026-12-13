@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.53.2 — 2026-12-13
+
+- Card art is centred and scaled to fit again, so the whole cover shows with even padding and nothing is cut. Auto now simply centres every cover that isn't already square — no crop, no zoom — while Fill still crops to fill the card if you prefer the bigger look. Fit does the same as Auto for every cover. The measured image size is cached, so this change applies without another download.
+
 ## v0.53.1 — 2026-12-13
 
 - Card art is now cropped from the top instead of wherever a centre or attention crop lands, so a tall cover keeps its title and logo intact instead of looking pushed down. Auto keeps measuring each cover: square art is untouched, wide art is padded, and tall art fills the card anchored at the top; the manual Fill option uses the same anchor, and Fit still shows every pixel. Existing covers keep their measured ratio in the cache, so the new crop applies without another download.
