@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.51.1 — 2026-12-13
+
+- The Discord card no longer flips to Wallpaper Engine a few seconds after you start a game. Wallpaper Engine is classified as a tool, and the background watcher now ignores tools, dedicated servers and soundtracks entirely — they only count when you actually launch them — so an always-open live wallpaper can neither steal the card nor pad its own playtime. On top of that, a game launched from Harbor always outranks one the watcher found, so the profile switches back to Harbor when your game closes. The first frame of the card now also shows the real cover: a hand-added entry with a store link resolves its Steam capsule immediately instead of flashing the Harbor logo.
+
 ## v0.51.0 — 2026-12-13
 
 - Exe games now get real box art on the Discord card. A hand-added executable has no public cover, so when its session starts Harbor looks the title up in Steam's public store search, checks the capsule actually exists, and falls back to the LaunchBox Games Database; the match is cached in discord-art.json so each game resolves once. The card upgrades a moment after launch, keeps Harbor's logo as the small badge, and unknown titles simply keep the Harbor logo as the large image. Store games are unchanged — their own art URL is used straight away.
