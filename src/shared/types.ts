@@ -64,6 +64,9 @@ export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'oth
 
 export type LibrarySort = 'default' | 'az' | 'za' | 'played-desc' | 'played-asc'
 
+/** How game art is placed on Discord's square card image. */
+export type DiscordArtFit = 'contain' | 'cover'
+
 export interface Game {
   id: string
   name: string
@@ -271,6 +274,8 @@ export interface Settings {
   librarySort: LibrarySort
   /** Share "Playing …" on Discord through Rich Presence. */
   discordRichPresence: boolean
+  /** Fit the whole cover on the card, or fill the card and crop it. */
+  discordArtFit: DiscordArtFit
   /** Discord application (client) id used for Rich Presence. */
   discordClientId: string
   sidebarWidth: number

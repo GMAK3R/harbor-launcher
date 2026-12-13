@@ -249,6 +249,24 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               </span>
             </span>
           </label>
+          <div className="field">
+            <label htmlFor="discord-art-fit">Game art on the card</label>
+            <select
+              id="discord-art-fit"
+              className="input"
+              value={form.discordArtFit}
+              onChange={(event) =>
+                setForm({ ...form, discordArtFit: event.target.value as 'contain' | 'cover' })
+              }
+            >
+              <option value="contain">Fit the whole cover (dark bars)</option>
+              <option value="cover">Fill the card (slight crop)</option>
+            </select>
+            <span className="hint">
+              Discord's card is square. Fit keeps every pixel of the box art visible; Fill makes
+              the art bigger by cropping toward the most detailed part.
+            </span>
+          </div>
         </div>
 
         <div className="card">

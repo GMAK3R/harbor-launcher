@@ -30,7 +30,7 @@ interface ArtEntry {
 }
 
 /** Bumped when the URL shape changes, so old entries are re-resolved. */
-const CACHE_VERSION = 2
+const CACHE_VERSION = 3
 
 interface ArtFile {
   version: number
@@ -158,7 +158,8 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
   const key = playtimeKey(game)
   const cached = readCache().games[key]
   if (cached) {
-    if (cached.url) return cached.url
+    // Raw URLs are cached, so switching between fit and fill needs no lookup.
+    if (cached.url) return fitSquare(cached.url)
     if (Date.now() - cached.at < MISS_TTL_MS) return undefined
   }
 
@@ -177,7 +178,8 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
     url = fitted === found || (await reachable(fitted)) ? fitted : found
   }
 
-  readCache().games[key] = { url: url ?? '', at: Date.now() }
+  // Keep the source URL so a different fit mode can reuse it.
+  readCache().games[key] = { url: found ?? '', at: Date.now() }
   writeCache()
   return url
 }
