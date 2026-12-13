@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.59.0 — 2026-12-13
+
+- Two Discord art controls. A new Custom launcher image field replaces the Harbor logo on the idle card (leave it empty for the logo, and GIFs animate), and the existing custom card image is now opt-in per game: right-click any installed game and pick Discord card: box art, or Discord card: custom image. Games default to their own box art, the choice is stored on the game and survives rescans, and the two highlight which one is active.
+
 ## v0.58.2 — 2026-12-13
 
 - Custom image uploads no longer depend on a single service. Catbox was returning 502 Bad Gateway, which surfaced as 'The image could not be uploaded'; the uploader now tries three keyless hosts in order and keeps the first URL that comes back, so PNG, JPG, GIF, WebP and AVIF files upload even when the primary host is down. If every host is unreachable the message now says so and points at pasting a direct URL.
