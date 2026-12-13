@@ -11,7 +11,13 @@ import {
   registerAmbientGames,
   startPlaytimeWatcher
 } from './playtime'
-import { configureDiscordPresence, disposeDiscordPresence, setDiscordGame } from './discord'
+import {
+  artUrlFor,
+  configureDiscordPresence,
+  disposeDiscordPresence,
+  setDiscordGame
+} from './discord'
+import { resolvePresenceArt } from './presence-art'
 import { getSettings, readGames } from './store'
 import { setupDownloadRouting } from './downloads'
 import { startMediaServer } from './media'
@@ -72,7 +78,23 @@ app.whenReady().then(async () => {
     playtimeSettings.discordRichPresence,
     playtimeSettings.discordClientId
   )
-  onPlayActivityChange((active) => setDiscordGame(active?.game ?? null, active?.startedAt))
+  // Show the card immediately, then upgrade it with looked-up box art when the
+  // entry is a hand-added executable that has no public image of its own.
+  let presenceToken = 0
+  onPlayActivityChange((active) => {
+    const token = ++presenceToken
+    if (!active) {
+      setDiscordGame(null)
+      return
+    }
+    setDiscordGame(active.game, active.startedAt)
+    void resolvePresenceArt(active.game).then((art) => {
+      if (!art || token !== presenceToken) return
+      // Nothing to upgrade when the card already shows this image.
+      if (artUrlFor(active.game) === art) return
+      setDiscordGame({ ...active.game, imageUrl: art }, active.startedAt)
+    })
+  })
   const win = createWindow()
   // Bring back the tabs from the last session, without showing the browser.
   void restoreBrowserSession(win)

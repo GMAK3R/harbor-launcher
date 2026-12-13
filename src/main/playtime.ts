@@ -163,6 +163,8 @@ export interface PlaytimeGame {
   name?: string
   /** Public art URL, when the entry has one. */
   imageUrl?: string
+  /** Store page, used to recover a Steam app id for the card art. */
+  storeUrl?: string
 }
 
 interface PlaySession {
