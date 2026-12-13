@@ -6,15 +6,26 @@ import { basename, dirname, extname, join } from 'path'
 /**
  * Playtime tracking.
  *
- * Harbor watches the processes a game starts and counts the seconds it spends
- * running; Steam's own counter is imported on top for Steam titles, because
- * Steam already records every launch (including the ones Harbor starts).
- * The two are merged with `max()` rather than added, so a Steam game played
- * through Harbor can't be counted twice.
+ * Two ways a session starts:
+ *  - Harbor launched the game, so counting begins at the click.
+ *  - The game was started somewhere else (Steam, Epic, a desktop shortcut).
+ *    While Harbor runs it watches the installed library and starts a session
+ *    once a game's process has been visible for a few seconds, crediting the
+ *    time from the moment it was first seen.
+ *
+ * Processes are matched by install folder *and* by executable name, because
+ * Windows hides the path of anything running elevated — which is how most
+ * repacks and many store games launch. Steam's own counter is imported on top
+ * for Steam titles; the two are merged with `max()` rather than added, so the
+ * same session can't be counted twice.
  */
 
 /** How often the process list is checked while a game is running. */
 const POLL_MS = 5000
+/** How often the library is scanned when nothing is running. */
+const IDLE_POLL_MS = 20000
+/** How long an outside-launched game must run before a session starts. */
+const AMBIENT_CONFIRM_MS = 15000
 /** Empty polls in a row before a session ends (15 s of grace). */
 const MISS_LIMIT = 3
 /** A launch that never shows a process stops being watched after this long. */
@@ -51,7 +62,7 @@ const LAUNCHER_PROCESSES = new Set([
 /**
  * Executable names that say nothing about which game is running. They are
  * skipped when a game is matched by process name, so a stray `launcher.exe`
- * elsewhere on the PC can't keep someone else's session alive.
+ * or a lingering crash reporter can't keep someone else's session alive.
  */
 const GENERIC_PROCESS_NAMES = new Set([
   'game',
@@ -72,7 +83,9 @@ const GENERIC_PROCESS_NAMES = new Set([
   'unitycrashhandler64',
   'unitycrashhandler32',
   'crashhandler',
+  'crashreport',
   'crashreportclient',
+  'installermessage',
   'crashpad_handler',
   'dxsetup',
   'vcredist_x64',
@@ -84,7 +97,12 @@ const GENERIC_PROCESS_NAMES = new Set([
   'pythonw',
   'msiexec',
   'steamerrorreporter',
-  'epicwebhelper'
+  'epicwebhelper',
+  'easyanticheat',
+  'easyanticheat_eos',
+  'beservice',
+  'battleye',
+  'start_protected_game'
 ])
 
 /** Folders that are too broad to prove anything about which game is running. */
@@ -133,6 +151,16 @@ interface RunningProcess {
   path: string | null
 }
 
+/** The fields playtime needs from a library entry. */
+export interface PlaytimeGame {
+  id: string
+  source?: string
+  storeId?: string
+  exePath?: string
+  installPath?: string
+  installed?: boolean
+}
+
 interface PlaySession {
   key: string
   matchers: Matchers
@@ -141,6 +169,13 @@ interface PlaySession {
   startedAt: number
   seen: boolean
   misses: number
+}
+
+interface AmbientEntry {
+  game: PlaytimeGame
+  matchers: Matchers
+  /** What the matchers were built from, so unchanged games aren't re-scanned. */
+  signature: string
 }
 
 export interface PlaytimeInfo {
@@ -152,10 +187,13 @@ export interface PlaytimeInfo {
 }
 
 const sessions = new Map<string, PlaySession>()
+const pendingAmbient = new Map<string, number>()
+const ambientEntries: AmbientEntry[] = []
 let cache: PlaytimeFile | null = null
 let pollTimer: NodeJS.Timeout | null = null
 let writeTimer: NodeJS.Timeout | null = null
 let polling = false
+let watching = false
 
 function statsFile(): string {
   const dir = join(app.getPath('userData'), 'data')
@@ -296,10 +334,7 @@ function normalizePath(value: string): string {
   return value.replace(/\u0000/g, '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase()
 }
 
-function matchersFor(game: {
-  exePath?: string
-  installPath?: string
-}): Matchers {
+function matchersFor(game: PlaytimeGame): Matchers {
   const dirs = new Set<string>()
   const names = new Set<string>()
   const profile = process.env.USERPROFILE ? normalizePath(process.env.USERPROFILE) : null
@@ -342,32 +377,35 @@ function matchersFor(game: {
 
 /**
  * Executable names in a game folder, two levels deep and capped, so a big
- * install can't stall a launch.
+ * install can't stall a launch. Shallow folders are visited first, which is
+ * where a game's own executable almost always lives.
  */
 function exeNamesIn(root: string): string[] {
   const names = new Set<string>()
   let visited = 0
 
   const walk = (dir: string, depth: number): void => {
-    if (names.size >= 40 || visited >= 600) return
+    if (names.size >= 40 || visited >= 800) return
     let entries: fs.Dirent[]
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true })
     } catch {
       return
     }
+    // Files before folders: the executable is usually at the top of the tree.
     for (const entry of entries) {
-      if (names.size >= 40 || visited >= 600) return
+      if (names.size >= 40 || visited >= 800) return
+      if (!entry.isFile()) continue
       visited += 1
-      if (entry.isFile()) {
-        if (!entry.name.toLowerCase().endsWith('.exe')) continue
-        const name = entry.name.slice(0, -4)
-        if (name.length >= 3 && !GENERIC_PROCESS_NAMES.has(name.toLowerCase())) {
-          names.add(name.toLowerCase())
-        }
-        continue
+      if (!entry.name.toLowerCase().endsWith('.exe')) continue
+      const name = entry.name.slice(0, -4)
+      if (name.length >= 3 && !GENERIC_PROCESS_NAMES.has(name.toLowerCase())) {
+        names.add(name.toLowerCase())
       }
-      if (entry.isDirectory() && depth < 2) walk(join(dir, entry.name), depth + 1)
+    }
+    if (depth >= 2) return
+    for (const entry of entries) {
+      if (entry.isDirectory()) walk(join(dir, entry.name), depth + 1)
     }
   }
 
@@ -415,16 +453,16 @@ function listProcesses(): Promise<RunningProcess[]> {
   })
 }
 
-function isRunning(session: PlaySession, processes: RunningProcess[]): boolean {
+function matchesGame(matchers: Matchers, processes: RunningProcess[]): boolean {
   for (const process of processes) {
     if (LAUNCHER_PROCESSES.has(process.name)) continue
     if (
       process.path &&
-      session.matchers.dirs.some((dir) => (process.path as string).startsWith(`${dir}\\`))
+      matchers.dirs.some((dir) => (process.path as string).startsWith(`${dir}\\`))
     ) {
       return true
     }
-    if (session.matchers.names.includes(process.name)) return true
+    if (matchers.names.includes(process.name)) return true
   }
   return false
 }
@@ -435,22 +473,51 @@ function broadcast(): void {
   }
 }
 
-function stopPolling(): void {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-
-function ensurePolling(): void {
-  if (pollTimer) return
-  pollTimer = setInterval(() => void poll(), POLL_MS)
+function schedulePoll(): void {
+  if (!watching) return
+  if (pollTimer) clearTimeout(pollTimer)
+  // While something is running, watch it closely; otherwise look for games
+  // started outside Harbor every few seconds.
+  const delay = sessions.size > 0 ? POLL_MS : IDLE_POLL_MS
+  pollTimer = setTimeout(() => {
+    void poll().finally(schedulePoll)
+  }, delay)
   // Timers must not keep the app alive on their own.
   pollTimer.unref?.()
 }
 
+/** Starts the background watcher (idempotent). */
+export function startPlaytimeWatcher(): void {
+  if (watching) return
+  watching = true
+  schedulePoll()
+}
+
+/**
+ * Hands the current library to the watcher. Called whenever the game list is
+ * read, so newly installed or scanned titles are picked up without a restart.
+ * Entries whose paths didn't change keep their cached matchers.
+ */
+export function registerAmbientGames(games: PlaytimeGame[]): void {
+  const previous = new Map(ambientEntries.map((entry) => [playtimeKey(entry.game), entry]))
+  ambientEntries.length = 0
+
+  for (const game of games) {
+    if (game.installed === false) continue
+    if (!game.exePath && !game.installPath) continue
+    const key = playtimeKey(game)
+    const signature = `${game.exePath ?? ''}|${game.installPath ?? ''}`
+    const existing = previous.get(key)
+    ambientEntries.push(
+      existing && existing.signature === signature
+        ? existing
+        : { game, matchers: matchersFor(game), signature }
+    )
+  }
+}
+
 async function poll(): Promise<void> {
-  if (polling || sessions.size === 0) return
+  if (polling) return
   polling = true
   try {
     const processes = await listProcesses()
@@ -459,7 +526,7 @@ async function poll(): Promise<void> {
 
     for (const session of [...sessions.values()]) {
       const saved = record(session.key)
-      if (isRunning(session, processes)) {
+      if (matchesGame(session.matchers, processes)) {
         const delta = (now - session.lastTick) / 1000
         if (delta > 0) {
           saved.tracked += delta
@@ -476,7 +543,6 @@ async function poll(): Promise<void> {
         session.misses += 1
         if (session.misses >= MISS_LIMIT) {
           sessions.delete(session.key)
-          changed = true
           broadcast()
         }
         continue
@@ -489,49 +555,61 @@ async function poll(): Promise<void> {
       }
     }
 
+    // Games started outside Harbor: a match has to survive one poll before it
+    // counts, so a short-lived helper process can't open a session.
+    const matched = new Set<string>()
+    for (const entry of ambientEntries) {
+      const key = playtimeKey(entry.game)
+      if (sessions.has(key)) continue
+      if (!matchesGame(entry.matchers, processes)) continue
+      matched.add(key)
+      const firstSeen = pendingAmbient.get(key)
+      if (firstSeen === undefined) {
+        pendingAmbient.set(key, now)
+        continue
+      }
+      if (now - firstSeen < AMBIENT_CONFIRM_MS) continue
+      pendingAmbient.delete(key)
+      startSession(entry.game, { since: firstSeen, matchers: entry.matchers })
+      changed = true
+    }
+    for (const key of [...pendingAmbient.keys()]) {
+      if (!matched.has(key)) pendingAmbient.delete(key)
+    }
+
     if (changed) persistSoon()
   } finally {
     polling = false
-    if (sessions.size === 0) stopPolling()
   }
 }
 
-function startSession(game: {
-  id: string
-  source?: string
-  storeId?: string
-  exePath?: string
-  installPath?: string
-}): void {
+function startSession(
+  game: PlaytimeGame,
+  options: { since?: number; matchers?: Matchers } = {}
+): void {
   const key = playtimeKey(game)
+  if (sessions.has(key)) return
   const now = Date.now()
+  const startedAt = options.since && options.since <= now ? options.since : now
   const saved = record(key)
   saved.lastPlayed = now
   saved.sessions = (saved.sessions ?? 0) + 1
 
   sessions.set(key, {
     key,
-    matchers: matchersFor(game),
-    lastTick: now,
-    startedAt: now,
+    matchers: options.matchers ?? matchersFor(game),
+    lastTick: startedAt,
+    startedAt,
     seen: false,
     misses: 0
   })
 
   persistSoon()
-  ensurePolling()
-  // Check right away so a game that is already running is credited immediately.
-  void poll()
+  schedulePoll()
 }
 
 /** Starts counting time for a game Harbor just launched. */
-export function startPlaySession(game: {
-  id: string
-  source?: string
-  storeId?: string
-  exePath?: string
-  installPath?: string
-}): void {
+export function startPlaySession(game: PlaytimeGame): void {
   startSession(game)
 }
 
@@ -546,11 +624,13 @@ export function flushPlaySessions(): void {
     saved.lastPlayed = now
   }
   sessions.clear()
-  stopPolling()
+  if (pollTimer) {
+    clearTimeout(pollTimer)
+    pollTimer = null
+  }
   if (writeTimer) {
     clearTimeout(writeTimer)
     writeTimer = null
   }
   persistNow()
 }
-

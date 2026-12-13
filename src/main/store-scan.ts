@@ -25,7 +25,7 @@ import {
   writeGames,
   type StoredGame
 } from './store'
-import { setClientPlaytime } from './playtime'
+import { registerAmbientGames, setClientPlaytime } from './playtime'
 import { importLauncherPlaytime } from './client-playtime'
 
 /**
@@ -1481,6 +1481,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
   // has been downloaded.
   await fillMissingBoxArtQuiet()
   const finalGames = readGames()
+  registerAmbientGames(finalGames)
 
   // Steam's counter is authoritative for Steam titles (it also counts launches
   // started outside Harbor). API values win over the client's local file.

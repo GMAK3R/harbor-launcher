@@ -5,7 +5,8 @@ import { primeDiscordTheme } from './themes'
 import { autoScanGameStores } from './store-scan'
 import { closeBrowser, restoreBrowserSession, saveBrowserSession } from './browser'
 import { setupAdBlocker } from './adblock'
-import { flushPlaySessions } from './playtime'
+import { flushPlaySessions, registerAmbientGames, startPlaytimeWatcher } from './playtime'
+import { readGames } from './store'
 import { setupDownloadRouting } from './downloads'
 import { startMediaServer } from './media'
 
@@ -55,6 +56,10 @@ app.whenReady().then(async () => {
     console.error('Harbor media server could not start:', error)
   )
   registerIpcHandlers()
+  // Watch the installed library so games started from Steam, Epic, or a
+  // desktop shortcut still get their time counted.
+  registerAmbientGames(readGames())
+  startPlaytimeWatcher()
   const win = createWindow()
   // Bring back the tabs from the last session, without showing the browser.
   void restoreBrowserSession(win)

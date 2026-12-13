@@ -25,7 +25,7 @@ import { resolveEpicArtUrl, steamCapsuleUrls } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
 import { fetchXboxProduct } from './xbox'
-import { startPlaySession } from './playtime'
+import { registerAmbientGames, startPlaySession } from './playtime'
 import type { Game, GameKind, GamePreview, GameUpdate } from '../shared/types'
 
 function findGame(id: string): StoredGame {
@@ -35,7 +35,11 @@ function findGame(id: string): StoredGame {
 }
 
 export function listGames(): Game[] {
-  return readGames().map(toGame)
+  const stored = readGames()
+  // Keep the background watcher in step with the library, so games started
+  // outside Harbor are recognised without a restart.
+  registerAmbientGames(stored)
+  return stored.map(toGame)
 }
 
 /** Preview media and description for the Library's detail sheet. */
