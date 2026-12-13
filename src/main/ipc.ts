@@ -40,6 +40,7 @@ import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './laun
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { configureDiscordPresence } from './discord'
+import { chooseCustomArt } from './custom-art'
 import { setCustomArt } from './art-url'
 import { getFdmInfo, chooseFdmExecutable, addFdmDownloads, openFdm } from './fdm'
 import {
@@ -216,6 +217,9 @@ export function registerIpcHandlers(): void {
     configureDiscordPresence(settings.discordRichPresence, settings.discordClientId)
     return getSettings()
   })
+  ipcMain.handle('discord:chooseCustomArt', (event) =>
+    chooseCustomArt(BrowserWindow.fromWebContents(event.sender))
+  )
   ipcMain.handle('fdm:info', () => getFdmInfo())
   ipcMain.handle('fdm:chooseExecutable', (event) =>
     chooseFdmExecutable(BrowserWindow.fromWebContents(event.sender))

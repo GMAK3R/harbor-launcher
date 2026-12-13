@@ -35,6 +35,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [coverBusy, setCoverBusy] = useState(false)
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [uploadingArt, setUploadingArt] = useState(false)
 
   useEffect(() => {
     setForm(settings)
@@ -60,6 +61,22 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       if (chosen) setForm({ ...form, fdmPath: chosen })
     } catch (error) {
       notify(getErrorMessage(error))
+    }
+  }
+
+  const chooseCustomArt = async (): Promise<void> => {
+    if (!form || uploadingArt) return
+    setUploadingArt(true)
+    try {
+      const url = await window.api.discord.chooseCustomArt()
+      if (url) {
+        setForm({ ...form, discordCustomArt: url })
+        notify('Custom card image uploaded — save to apply it.')
+      }
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setUploadingArt(false)
     }
   }
 
@@ -251,21 +268,30 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
           </label>
           <div className="field">
             <label htmlFor="discord-custom-art">Custom card image (optional)</label>
-            <input
-              id="discord-custom-art"
-              className="input"
-              type="url"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="https://example.com/art.gif"
-              value={form.discordCustomArt}
-              onChange={(event) => setForm({ ...form, discordCustomArt: event.target.value })}
-            />
+            <div className="custom-art-row">
+              <input
+                id="discord-custom-art"
+                className="input"
+                type="url"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://example.com/art.png"
+                value={form.discordCustomArt}
+                onChange={(event) => setForm({ ...form, discordCustomArt: event.target.value })}
+              />
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={chooseCustomArt}
+                disabled={uploadingArt}
+              >
+                {uploadingArt ? 'Uploading…' : 'Browse…'}
+              </button>
+            </div>
             <span className="hint">
-              A direct https image or GIF shown as the large card image instead of the game's box
-              art. GIFs animate — Discord supports them for external images. Leave it empty for
-              automatic art, which trims each cover's empty borders and pads it with the cover's
-              own edge colour.
+              A direct PNG, JPG, GIF, WebP, or AVIF URL, or pick a file with Browse — the file is
+              uploaded once to a public host so Discord can load it, and the URL is saved here.
+              Animated GIFs keep animating. Leave it empty for automatic box art.
             </span>
           </div>
         </div>

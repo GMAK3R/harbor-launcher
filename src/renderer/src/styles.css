@@ -2622,6 +2622,18 @@ input[type='range'] {
   margin-top: 14px;
 }
 
+/* Custom card image: URL box with a picker beside it. */
+.custom-art-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.custom-art-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
 .theme-check {
   margin-top: 18px;
   align-items: flex-start;

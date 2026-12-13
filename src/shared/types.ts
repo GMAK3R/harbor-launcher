@@ -429,6 +429,10 @@ export interface HarborApi {
     dataFolder: () => Promise<string>
     openDataFolder: () => Promise<void>
   }
+  discord: {
+    /** Picks a local image or GIF and returns a hosted URL for it. */
+    chooseCustomArt: () => Promise<string | null>
+  }
   fdm: {
     info: () => Promise<FdmInfo>
     chooseExecutable: () => Promise<string | null>
