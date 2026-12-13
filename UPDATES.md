@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.51.2 — 2026-12-13
+
+- Game art on the Discord card is now fitted to a square instead of being centre-cropped. Discord renders the large image as a square thumbnail, which zoomed into a portrait cover and cut off the top and bottom; Harbor now passes the art through an image proxy that fits the whole cover onto a 600x600 canvas padded with the launcher's dark background, so the full box art is visible. The first frame uses the fitted URL too, store covers and searched art both go through it, the Harbour logo badge and the idle icon are untouched, and the resolver falls back to the raw image if the fitting service can't be reached. Cached art from the previous shape is re-resolved once.
+
 ## v0.51.1 — 2026-12-13
 
 - The Discord card no longer flips to Wallpaper Engine a few seconds after you start a game. Wallpaper Engine is classified as a tool, and the background watcher now ignores tools, dedicated servers and soundtracks entirely — they only count when you actually launch them — so an always-open live wallpaper can neither steal the card nor pad its own playtime. On top of that, a game launched from Harbor always outranks one the watcher found, so the profile switches back to Harbor when your game closes. The first frame of the card now also shows the real cover: a hand-added entry with a store link resolves its Steam capsule immediately instead of flashing the Harbor logo.
