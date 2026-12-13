@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.44.0 — 2026-12-13
+
+- The Library can now be sorted by name. A sort control beside the box-art slider offers Launcher order, Name A–Z, and Name Z–A for the installed grid, the Ready to install shelf, and the Hidden filter, including when you open a single launcher. Names are compared the way a person reads them — case and accents ignored, numbers in natural order — and the choice is saved with your settings, so it survives switching tabs and restarting the launcher.
+
 ## v0.43.0 — 2026-12-12
 
 - Content types now work on any PC and can be corrected by hand. Names that are structurally a demo, playtest, open beta, dedicated server, soundtrack or tool win over the store type (Valve lists betas as ordinary games, which is why open betas and servers were all showing as Games), the store catalogue fills in the rest in the background, and a new right-click Content type... dialog lets you set an entry's type manually - that choice survives rescans, and Automatic restores detection. Wallpaper Engine and other tools import as Tools instead of being filtered out.
