@@ -39,7 +39,7 @@ export function rememberAspect(url: string, ratio: number): void {
 /**
  * The fit that keeps the most art on a square card:
  *  - near-square art needs no change at all,
- *  - tall covers crop well (the subject fills the frame),
+ *  - tall covers are cropped from the top, where the title and logo sit,
  *  - wide art would lose too much, so it gets padded instead.
  */
 export function autoFitFor(ratio: number | undefined): 'source' | 'contain' | 'cover' {
@@ -69,6 +69,8 @@ export function fitSquare(url: string): string {
   const mode = artFit === 'auto' ? autoFitFor(ratio) : artFit
   if (mode === 'source') return url
 
-  const fit = mode === 'cover' ? 'fit=cover&a=attention' : `fit=contain&bg=${PAD_COLOUR}`
+  // Anchor tall art at the top: box art keeps its title there, and a centre
+  // crop cuts it off (which reads as the image sitting too low).
+  const fit = mode === 'cover' ? 'fit=cover&a=top' : `fit=contain&bg=${PAD_COLOUR}`
   return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=600&h=600&${fit}&output=jpg&q=90`
 }

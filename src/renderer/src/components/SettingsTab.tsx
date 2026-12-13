@@ -267,9 +267,9 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               <option value="cover">Fill the card (slight crop)</option>
             </select>
             <span className="hint">
-              Discord's card is square. Auto measures each cover: tall art is cropped toward the
-              subject, wide art is padded, and square art is left untouched. Fit keeps every
-              pixel visible; Fill always fills the card.
+              Discord's card is square. Auto measures each cover: tall art is cropped from the top
+              so the title stays intact, wide art is padded, and square art is left untouched.
+              Fit keeps every pixel visible; Fill always fills the card.
             </span>
           </div>
         </div>
