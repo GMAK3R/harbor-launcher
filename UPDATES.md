@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.58.1 — 2026-12-13
+
+- The idle card's browsing line now uses the exact wording requested: Browsing Sites, Browsing Library, Selecting Theme, In Settings and Managing Downloads, mapped to the five sidebar pages. Title, logo and the Harbor Launcher line are unchanged, a running game still owns the card, and unknown pages fall back to Browsing Library.
+
 ## v0.58.0 — 2026-12-13
 
 - The idle Discord card now follows the sidebar in real time: switching to Sites, Library, Themes, Downloads or Settings updates the second line to Browsing sites, Browsing the library, Picking a theme, Checking downloads or In settings, while the title stays Harbor and the logo stays the large image. A running game keeps the card to itself, the updates are coalesced for Discord's rate limit, and the idle card returns to whichever page you are on when the game closes.
