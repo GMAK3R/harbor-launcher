@@ -316,6 +316,7 @@ export function toGame(stored: StoredGame): Game {
     imageUrl: stored.imageUrl,
     hidden: stored.hidden,
     playtime: playtime.total > 0 ? playtime.total : undefined,
+    playtimeSource: playtime.source,
     lastPlayedAt: playtime.lastPlayedAt
   }
 }

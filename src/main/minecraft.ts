@@ -1,7 +1,7 @@
-import { execFile } from 'child_process'
 import { existsSync, readFileSync, readdirSync, statSync } from 'fs'
 import { isAbsolute, join, normalize } from 'path'
 import type { LauncherGame, LauncherProviderResult } from './launcher-types'
+import { querySqlite } from './sqlite'
 
 /**
  * Common Minecraft launchers.
@@ -18,39 +18,6 @@ const LOCAL = process.env.LOCALAPPDATA ?? ''
 const HOME = process.env.USERPROFILE ?? ''
 const PF = process.env['ProgramFiles'] ?? 'C:\\Program Files'
 const PF86 = process.env['ProgramFiles(x86)'] ?? 'C:\\Program Files (x86)'
-
-function runPowerShell(script: string, extraEnv: Record<string, string>): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile(
-      'powershell.exe',
-      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      {
-        windowsHide: true,
-        timeout: 15000,
-        maxBuffer: 4 * 1024 * 1024,
-        env: { ...process.env, ...extraEnv }
-      },
-      (error, stdout) => resolve(error ? null : String(stdout))
-    )
-  })
-}
-
-async function psJson<T>(script: string, extraEnv: Record<string, string>): Promise<T | null> {
-  const output = await runPowerShell(script, extraEnv)
-  if (!output) return null
-  const text = output.trim()
-  if (!text) return null
-  try {
-    return JSON.parse(text) as T
-  } catch {
-    return null
-  }
-}
-
-function asArray<T>(value: T | T[] | null | undefined): T[] {
-  if (!value) return []
-  return Array.isArray(value) ? value : [value]
-}
 
 function isDir(path?: string | null): path is string {
   if (!path) return false
@@ -303,113 +270,11 @@ function scanAtLauncher(): LauncherProviderResult | null {
 /* Modrinth App                                                        */
 /* ------------------------------------------------------------------ */
 
-interface ModrinthDbRow {
-  path?: string
-  name?: string
-  iconPath?: string
-}
-
 interface ModrinthInstanceMeta {
   name?: string
   iconPath?: string
 }
 
-// Modrinth keeps instance names and icon paths in its SQLite app.db. Windows
-// ships winsqlite3.dll, so this needs no extra dependency and never writes.
-const MODRINTH_DB_SCRIPT = String.raw`
-$ErrorActionPreference = 'Stop'
-Add-Type -TypeDefinition @'
-using System;
-using System.Collections.Generic;
-using System.Runtime.InteropServices;
-using System.Text;
-
-public static class HarborSqlite
-{
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int sqlite3_open_v2(
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string filename,
-        out IntPtr db,
-        int flags,
-        IntPtr vfs);
-
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int sqlite3_prepare_v2(
-        IntPtr db,
-        [MarshalAs(UnmanagedType.LPUTF8Str)] string sql,
-        int nBytes,
-        out IntPtr stmt,
-        IntPtr tail);
-
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int sqlite3_step(IntPtr stmt);
-
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr sqlite3_column_text(IntPtr stmt, int column);
-
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int sqlite3_column_count(IntPtr stmt);
-
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int sqlite3_finalize(IntPtr stmt);
-
-    [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int sqlite3_close(IntPtr db);
-
-    private static string Utf8(IntPtr pointer)
-    {
-        if (pointer == IntPtr.Zero) return null;
-        int length = 0;
-        while (Marshal.ReadByte(pointer, length) != 0) length++;
-        byte[] bytes = new byte[length];
-        Marshal.Copy(pointer, bytes, 0, length);
-        return Encoding.UTF8.GetString(bytes);
-    }
-
-    public static string[][] Query(string path, string sql)
-    {
-        IntPtr db;
-        int rc = sqlite3_open_v2(path, out db, 1, IntPtr.Zero);
-        if (rc != 0)
-        {
-            if (db != IntPtr.Zero) sqlite3_close(db);
-            throw new Exception("open failed: " + rc);
-        }
-
-        IntPtr stmt;
-        rc = sqlite3_prepare_v2(db, sql, -1, out stmt, IntPtr.Zero);
-        if (rc != 0)
-        {
-            sqlite3_close(db);
-            throw new Exception("prepare failed: " + rc);
-        }
-
-        int columns = sqlite3_column_count(stmt);
-        var rows = new List<string[]>();
-        while (sqlite3_step(stmt) == 100)
-        {
-            var row = new string[columns];
-            for (int i = 0; i < columns; i++) row[i] = Utf8(sqlite3_column_text(stmt, i));
-            rows.Add(row);
-        }
-
-        sqlite3_finalize(stmt);
-        sqlite3_close(db);
-        return rows.ToArray();
-    }
-}
-'@
-$rows = [HarborSqlite]::Query($env:HARBOR_MODRINTH_DB, 'SELECT path, name, icon_path FROM instances')
-$out = @()
-foreach ($row in $rows) {
-    $out += [pscustomobject]@{
-        path = $row[0]
-        name = $row[1]
-        iconPath = $row[2]
-    }
-}
-ConvertTo-Json -InputObject @($out) -Compress -Depth 4
-`
 
 async function readModrinthInstances(): Promise<Map<string, ModrinthInstanceMeta>> {
   const instances = new Map<string, ModrinthInstanceMeta>()
@@ -417,12 +282,13 @@ async function readModrinthInstances(): Promise<Map<string, ModrinthInstanceMeta
   const db = join(ROAMING, 'ModrinthApp', 'app.db')
   if (!existsSync(db)) return instances
 
-  const parsed = await psJson<ModrinthDbRow[] | ModrinthDbRow>(MODRINTH_DB_SCRIPT, {
-    HARBOR_MODRINTH_DB: db
-  })
-  for (const row of asArray(parsed)) {
-    if (!row.path) continue
-    instances.set(row.path.toLowerCase(), { name: row.name, iconPath: row.iconPath })
+  const rows = await querySqlite(db, 'SELECT path, name, icon_path FROM instances')
+  for (const [path, name, iconPath] of rows) {
+    if (!path) continue
+    instances.set(path.toLowerCase(), {
+      name: name ?? undefined,
+      iconPath: iconPath ?? undefined
+    })
   }
   return instances
 }

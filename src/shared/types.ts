@@ -99,8 +99,10 @@ export interface Game {
   imageUrl?: string
   /** Hidden from the normal library view; shown under the Hidden filter. */
   hidden?: boolean
-  /** Total seconds played, merging Harbor's tracking with Steam's counter. */
+  /** Total seconds played, merging Harbor's tracking with the client's counter. */
   playtime?: number
+  /** Launcher that supplied the playtime, when it is the source of the total. */
+  playtimeSource?: string
   /** Epoch ms of the last time the game was seen running. */
   lastPlayedAt?: number
   addedAt: number

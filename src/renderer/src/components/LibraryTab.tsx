@@ -49,7 +49,7 @@ import GameTypeDialog from './GameTypeDialog'
 import StoreGameDialog from './StoreGameDialog'
 import LibrarySearch from './LibrarySearch'
 import GamePreviewDialog from './GamePreviewDialog'
-import { formatPlaytime } from '../lib/playtime'
+import { formatPlaytime, playtimeLabel } from '../lib/playtime'
 
 interface Props {
   notify: (message: string) => void
@@ -906,18 +906,14 @@ export default function LibraryTab({
             <>
               <span className="game-hover-review">Click to preview</span>
               {game.playtime ? (
-                <span className="game-hover-playtime">
-                  Played {formatPlaytime(game.playtime)}
-                </span>
+                <span className="game-hover-playtime">{playtimeLabel(game)}</span>
               ) : null}
             </>
           ) : (
             <>
               {game.review && <span className="game-hover-review">{game.review}</span>}
               {game.playtime ? (
-                <span className="game-hover-playtime">
-                  Played {formatPlaytime(game.playtime)}
-                </span>
+                <span className="game-hover-playtime">{playtimeLabel(game)}</span>
               ) : null}
             </>
           )}

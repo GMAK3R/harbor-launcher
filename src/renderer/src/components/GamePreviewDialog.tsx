@@ -104,7 +104,9 @@ export default function GamePreviewDialog({
             {(!installable || game.playtime) && (
               <span className="preview-playtime">
                 {game.playtime
-                  ? `Played ${formatPlaytime(game.playtime)}`
+                  ? `Played ${formatPlaytime(game.playtime)} · ${
+                      game.playtimeSource ?? 'tracked by Harbor'
+                    }`
                   : 'Not played yet'}
                 {lastPlayed ? ` · last played ${lastPlayed}` : ''}
               </span>

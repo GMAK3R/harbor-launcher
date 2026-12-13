@@ -60,8 +60,10 @@ const SYSTEM_DIRS = new Set([
 interface PlaytimeRecord {
   /** Seconds Harbor has watched this game run. */
   tracked: number
-  /** Seconds Steam reports for the app behind this game. */
-  steam?: number
+  /** Seconds the game's own launcher reports for it. */
+  client?: number
+  /** Which launcher that number came from, e.g. "Steam" or "GOG Galaxy". */
+  clientLabel?: string
   /** Epoch ms of the last time the game was seen running. */
   lastPlayed?: number
   /** How many launches Harbor has watched. */
@@ -91,9 +93,11 @@ interface PlaySession {
 }
 
 export interface PlaytimeInfo {
-  /** Total seconds played, Harbor's own time merged with Steam's counter. */
+  /** Total seconds played, Harbor's own time merged with the client's counter. */
   total: number
   lastPlayedAt?: number
+  /** Launcher that supplied the number when it beats Harbor's own count. */
+  source?: string
 }
 
 const sessions = new Map<string, PlaySession>()
@@ -122,6 +126,17 @@ function stats(): PlaytimeFile {
         : emptyFile()
   } catch {
     cache = emptyFile()
+  }
+
+  // v0.45 wrote Steam's counter to `steam`; the field is now shared by every
+  // launcher that reports playtime, so fold the old value in.
+  for (const saved of Object.values(cache.games)) {
+    const legacy = saved as PlaytimeRecord & { steam?: number }
+    if (typeof legacy.steam === 'number' && !(legacy.client ?? 0)) {
+      legacy.client = legacy.steam
+      legacy.clientLabel = 'Steam'
+    }
+    delete legacy.steam
   }
   return cache
 }
@@ -176,22 +191,35 @@ export function playtimeInfo(game: {
   const saved = stats().games[playtimeKey(game)]
   if (!saved) return { total: 0 }
   const tracked = Math.round(saved.tracked)
-  const steam = Math.round(saved.steam ?? 0)
+  const client = Math.round(saved.client ?? 0)
+  const total = Math.max(tracked, client)
   return {
-    total: Math.max(tracked, steam),
-    lastPlayedAt: saved.lastPlayed
+    total,
+    lastPlayedAt: saved.lastPlayed,
+    // Only credit the launcher when its number is the one on screen.
+    source: client > 0 && client >= total ? saved.clientLabel ?? undefined : undefined
   }
 }
 
-/** Steam counts Harbor's `steam://` launches too, so this is the real total. */
-export function setSteamPlaytime(appId: string, seconds: number, lastPlayedAt?: number): void {
-  if (!appId) return
-  const saved = record(`steam:${appId}`)
+/**
+ * Records the playtime a game's own launcher reports. The counter only ever
+ * grows, and it is merged with Harbor's tracking by `max()` rather than
+ * summed, so the same session can't be counted twice.
+ */
+export function setClientPlaytime(
+  key: string,
+  seconds: number,
+  label: string,
+  lastPlayedAt?: number
+): void {
+  if (!key) return
+  const saved = record(key)
   let changed = false
   if (Number.isFinite(seconds) && seconds > 0) {
     const next = Math.round(seconds)
-    if (next > (saved.steam ?? 0)) {
-      saved.steam = next
+    if (next > (saved.client ?? 0)) {
+      saved.client = next
+      saved.clientLabel = label
       changed = true
     }
   }

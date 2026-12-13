@@ -25,7 +25,8 @@ import {
   writeGames,
   type StoredGame
 } from './store'
-import { setSteamPlaytime } from './playtime'
+import { setClientPlaytime } from './playtime'
+import { importLauncherPlaytime } from './client-playtime'
 
 /**
  * Imports the games a user owns through Steam or Epic, split into installed and
@@ -891,7 +892,8 @@ function applySteamPlaytime(played: Map<string, SteamPlayed>, games: StoredGame[
   )
   for (const [appId, entry] of played) {
     if (!libraryIds.has(appId)) continue
-    setSteamPlaytime(appId, entry.minutes * 60, entry.lastPlayed)
+    // Steam counts Harbor's `steam://` launches too, so this is the real total.
+    setClientPlaytime(`steam:${appId}`, entry.minutes * 60, 'Steam', entry.lastPlayed)
   }
 }
 
@@ -1367,6 +1369,8 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     })
   }
   applySteamPlaytime(steamPlayed, finalGames)
+  // GOG Galaxy and the MultiMC family report their own playtime locally too.
+  await importLauncherPlaytime(finalGames)
 
   const result: StoreScanSummary = {
     steam: steam.apps.length,

@@ -8,6 +8,13 @@ export function formatPlaytime(seconds: number): string {
   return `${Math.round(hours).toLocaleString()} h`
 }
 
+/** "Played 42 h · Steam" for a card hover, or null when there is no time yet. */
+export function playtimeLabel(game: { playtime?: number; playtimeSource?: string }): string | null {
+  if (!game.playtime) return null
+  const total = `Played ${formatPlaytime(game.playtime)}`
+  return game.playtimeSource ? `${total} · ${game.playtimeSource}` : total
+}
+
 /** Coarse "last played" label, or null when the game has never been launched. */
 export function formatLastPlayed(timestamp?: number): string | null {
   if (!timestamp) return null
