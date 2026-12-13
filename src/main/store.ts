@@ -90,7 +90,7 @@ export const DEFAULT_SETTINGS: Settings = {
   libraryQuery: '',
   librarySort: 'default',
   discordRichPresence: true,
-  discordArtFit: 'contain',
+  discordArtFit: 'auto',
   discordClientId: '',
   sidebarWidth: 228,
   sidebarOrder: ['sites', 'library', 'themes', 'downloads', 'settings'],

@@ -256,15 +256,20 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               className="input"
               value={form.discordArtFit}
               onChange={(event) =>
-                setForm({ ...form, discordArtFit: event.target.value as 'contain' | 'cover' })
+                setForm({
+                  ...form,
+                  discordArtFit: event.target.value as 'auto' | 'contain' | 'cover'
+                })
               }
             >
+              <option value="auto">Auto — best fit for each cover</option>
               <option value="contain">Fit the whole cover (dark bars)</option>
               <option value="cover">Fill the card (slight crop)</option>
             </select>
             <span className="hint">
-              Discord's card is square. Fit keeps every pixel of the box art visible; Fill makes
-              the art bigger by cropping toward the most detailed part.
+              Discord's card is square. Auto measures each cover: tall art is cropped toward the
+              subject, wide art is padded, and square art is left untouched. Fit keeps every
+              pixel visible; Fill always fills the card.
             </span>
           </div>
         </div>

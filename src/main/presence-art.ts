@@ -1,7 +1,7 @@
 import { net } from 'electron'
 import fs from 'fs'
 import { join } from 'path'
-import { fitSquare, steamCapsule, steamHeader } from './art-url'
+import { fitSquare, rememberAspect, steamCapsule, steamHeader } from './art-url'
 import { lookupLaunchBoxArt } from './launchbox'
 import { playtimeKey, type PlaytimeGame } from './playtime'
 import { dataDir } from './store'
@@ -24,13 +24,15 @@ const MISS_TTL_MS = 6 * 60 * 60 * 1000
 const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
 
 interface ArtEntry {
-  /** Resolved image URL, or empty when nothing matched. */
+  /** Resolved source image URL, or empty when nothing matched. */
   url: string
+  /** Width / height of that image, so auto-fitting needs no re-download. */
+  ratio?: number
   at: number
 }
 
-/** Bumped when the URL shape changes, so old entries are re-resolved. */
-const CACHE_VERSION = 3
+/** Bumped when the cache shape changes, so old entries are re-resolved. */
+const CACHE_VERSION = 4
 
 interface ArtFile {
   version: number
@@ -82,6 +84,74 @@ function normalizeName(value: string): string {
     .trim()
 }
 
+
+/** Image dimensions from the file header (PNG, JPEG, WebP). */
+function dimensionsOf(buffer: Buffer): number | undefined {
+  // PNG: IHDR holds width and height as big-endian 32-bit values.
+  if (
+    buffer.length > 24 &&
+    buffer.readUInt32BE(0) === 0x89504e47 &&
+    buffer.toString('ascii', 12, 16) === 'IHDR'
+  ) {
+    const width = buffer.readUInt32BE(16)
+    const height = buffer.readUInt32BE(20)
+    return height > 0 ? width / height : undefined
+  }
+  // WebP: VP8X stores 24-bit (width-1) and (height-1).
+  if (
+    buffer.length > 30 &&
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP' &&
+    buffer.toString('ascii', 12, 16) === 'VP8X'
+  ) {
+    const width = 1 + (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16))
+    const height = 1 + (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16))
+    return height > 0 ? width / height : undefined
+  }
+  // JPEG: walk the markers to the first start-of-frame segment.
+  if (buffer.length > 4 && buffer[0] === 0xff && buffer[1] === 0xd8) {
+    let offset = 2
+    while (offset + 9 < buffer.length) {
+      if (buffer[offset] !== 0xff) {
+        offset += 1
+        continue
+      }
+      const marker = buffer[offset + 1]
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+        offset += 2
+        continue
+      }
+      const length = buffer.readUInt16BE(offset + 2)
+      if (length < 2) break
+      if (marker >= 0xc0 && marker <= 0xc3) {
+        const height = buffer.readUInt16BE(offset + 5)
+        const width = buffer.readUInt16BE(offset + 7)
+        return height > 0 ? width / height : undefined
+      }
+      offset += 2 + length
+    }
+  }
+  return undefined
+}
+
+const MAX_ART_BYTES = 8 * 1024 * 1024
+
+/** Downloads a cover once to learn its shape, which drives auto-fitting. */
+async function measureRatio(url: string): Promise<number | undefined> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 12000)
+  try {
+    const response = await net.fetch(url, { signal: controller.signal })
+    if (!response.ok) return undefined
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.length === 0 || buffer.length > MAX_ART_BYTES) return undefined
+    return dimensionsOf(buffer)
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 /** Cheap "does this URL resolve" check so Discord never gets a broken image. */
 async function reachable(url: string): Promise<boolean> {
@@ -158,8 +228,11 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
   const key = playtimeKey(game)
   const cached = readCache().games[key]
   if (cached) {
-    // Raw URLs are cached, so switching between fit and fill needs no lookup.
-    if (cached.url) return fitSquare(cached.url)
+    // Raw URLs are cached, so switching modes needs no lookup or download.
+    if (cached.url) {
+      if (cached.ratio) rememberAspect(cached.url, cached.ratio)
+      return fitSquare(cached.url)
+    }
     if (Date.now() - cached.at < MISS_TTL_MS) return undefined
   }
 
@@ -169,17 +242,19 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
     lookupLaunchBoxArt(game.name ?? '') ??
     undefined
 
-  // Discord shows a square crop, so fit portrait art onto a square canvas.
-  // If the fitting service is unreachable, the raw image is still better than
-  // nothing.
+  // Measure the cover once: auto-fitting uses its shape to decide whether to
+  // pad it, crop it, or leave it alone. The raw image is still better than
+  // nothing if the fitting service can't be reached.
+  let ratio: number | undefined
   let url = found
   if (found) {
+    ratio = await measureRatio(found)
+    if (ratio) rememberAspect(found, ratio)
     const fitted = fitSquare(found)
     url = fitted === found || (await reachable(fitted)) ? fitted : found
   }
 
-  // Keep the source URL so a different fit mode can reuse it.
-  readCache().games[key] = { url: found ?? '', at: Date.now() }
+  readCache().games[key] = { url: found ?? '', ratio, at: Date.now() }
   writeCache()
   return url
 }
