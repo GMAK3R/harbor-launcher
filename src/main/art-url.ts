@@ -18,9 +18,11 @@ const PROXY_HOST = 'wsrv.nl'
 interface ArtShape {
   width: number
   height: number
+  /** Edge colour of the cover, used to pad it without a visible border. */
+  bg?: string
 }
 
-/** Pixel size of art already measured this session. */
+/** Shape of art already measured this session. */
 const shapes = new Map<string, ArtShape>()
 
 let artFit: DiscordArtFit = 'auto'
@@ -35,8 +37,13 @@ export function fitMode(): DiscordArtFit {
 }
 
 /** Remembered when the resolver measures an image, so the first frame is right. */
-export function rememberAspect(url: string, width: number, height: number): void {
-  if (width > 0 && height > 0) shapes.set(url, { width, height })
+export function rememberAspect(
+  url: string,
+  width: number,
+  height: number,
+  bg?: string
+): void {
+  if (width > 0 && height > 0) shapes.set(url, { width, height, bg })
 }
 
 /**
@@ -79,5 +86,7 @@ export function fitSquare(url: string): string {
   if (mode === 'cover') return proxy(url, 'fit=cover&a=top')
 
   // Fit (and Auto for non-square art): centred, whole cover, scaled to fit.
-  return proxy(url, `fit=contain&bg=${PAD_COLOUR}`)
+  // Padding uses the cover's own edge colour when known, so the art looks like
+  // it fills the card instead of sitting between two flat bars.
+  return proxy(url, `fit=contain&bg=${shape?.bg ?? PAD_COLOUR}`)
 }

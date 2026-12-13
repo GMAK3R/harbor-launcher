@@ -1,4 +1,4 @@
-import { net } from 'electron'
+import { nativeImage, net } from 'electron'
 import fs from 'fs'
 import { join } from 'path'
 import { fitSquare, rememberAspect, steamCapsule, steamHeader } from './art-url'
@@ -29,11 +29,13 @@ interface ArtEntry {
   /** Pixel size, so auto-fitting needs no re-download. */
   width?: number
   height?: number
+  /** Edge colour of the cover, used as padding on the card. */
+  bg?: string
   at: number
 }
 
 /** Bumped when the cache shape changes, so old entries are re-resolved. */
-const CACHE_VERSION = 5
+const CACHE_VERSION = 6
 
 interface ArtFile {
   version: number
@@ -137,8 +139,52 @@ function dimensionsOf(buffer: Buffer): { width: number; height: number } | undef
 
 const MAX_ART_BYTES = 8 * 1024 * 1024
 
+interface ArtSize {
+  width: number
+  height: number
+  /** Average colour of the cover's left and right edges, as hex without `#`. */
+  bg?: string
+}
+
+/**
+ * Samples the cover's side edges. Padding the square with that colour makes
+ * the letterboxing disappear, so the whole box art reads as the card.
+ */
+function edgeColour(buffer: Buffer): string | undefined {
+  try {
+    const image = nativeImage.createFromBuffer(buffer)
+    const { width, height } = image.getSize()
+    if (!width || !height) return undefined
+    const bitmap = image.toBitmap()
+    if (bitmap.length < width * height * 4) return undefined
+
+    let red = 0
+    let green = 0
+    let blue = 0
+    let count = 0
+    for (const x of [Math.floor(width * 0.01), Math.floor(width * 0.99)]) {
+      for (let step = 0; step < 24; step += 1) {
+        const y = Math.floor(((step + 0.5) * height) / 24)
+        const offset = (y * width + Math.min(x, width - 1)) * 4
+        blue += bitmap[offset]
+        green += bitmap[offset + 1]
+        red += bitmap[offset + 2]
+        count += 1
+      }
+    }
+    if (!count) return undefined
+    const hex = (value: number): string =>
+      Math.max(0, Math.min(255, Math.round(value / count)))
+        .toString(16)
+        .padStart(2, '0')
+    return `${hex(red)}${hex(green)}${hex(blue)}`
+  } catch {
+    return undefined
+  }
+}
+
 /** Downloads a cover once to learn its shape, which drives auto-fitting. */
-async function measureSize(url: string): Promise<{ width: number; height: number } | undefined> {
+async function measureSize(url: string): Promise<ArtSize | undefined> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 12000)
   try {
@@ -146,7 +192,9 @@ async function measureSize(url: string): Promise<{ width: number; height: number
     if (!response.ok) return undefined
     const buffer = Buffer.from(await response.arrayBuffer())
     if (buffer.length === 0 || buffer.length > MAX_ART_BYTES) return undefined
-    return dimensionsOf(buffer)
+    const size = dimensionsOf(buffer)
+    if (!size) return undefined
+    return { ...size, bg: edgeColour(buffer) }
   } catch {
     return undefined
   } finally {
@@ -232,7 +280,7 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
     // Raw URLs are cached, so switching modes needs no lookup or download.
     if (cached.url) {
       if (cached.width && cached.height) {
-        rememberAspect(cached.url, cached.width, cached.height)
+        rememberAspect(cached.url, cached.width, cached.height, cached.bg)
       }
       return fitSquare(cached.url)
     }
@@ -248,11 +296,11 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
   // Measure the cover once: auto-fitting uses its shape to decide whether to
   // pad it, crop it, or leave it alone. The raw image is still better than
   // nothing if the fitting service can't be reached.
-  let size: { width: number; height: number } | undefined
+  let size: ArtSize | undefined
   let url = found
   if (found) {
     size = await measureSize(found)
-    if (size) rememberAspect(found, size.width, size.height)
+    if (size) rememberAspect(found, size.width, size.height, size.bg)
     const fitted = fitSquare(found)
     url = fitted === found || (await reachable(fitted)) ? fitted : found
   }
@@ -261,6 +309,7 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
     url: found ?? '',
     width: size?.width,
     height: size?.height,
+    bg: size?.bg,
     at: Date.now()
   }
   writeCache()
