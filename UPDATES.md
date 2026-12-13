@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.48.0 — 2026-12-13
+
+- Playtime no longer depends on how a game was started. While Harbor is open it watches the installed library in the background, so launching from Steam, Epic, GOG, or a desktop shortcut still counts: a game's process has to stay visible for two checks before a session opens, and the time is credited from the moment it first appeared, so helper processes and quick launcher flashes never add hours. Launch sessions still start the instant you press Play. This closes the gap behind Momentum Mod and PRAGMATA showing no time, and combines with the name-based matching added in 0.47.0 so elevated games are recognised even when Windows hides their path. Process polling drops to every 20 seconds when nothing is running and tightens to 5 seconds during play.
+
 ## v0.47.0 — 2026-12-13
 
 - Playtime now tracks games that Windows hides from the process list. Anything started elevated — most repacks, and plenty of store games — has no readable executable path, so sessions are also matched by executable name: the shortcut's own exe, the sibling executables beside it (single-player, multiplayer, zombies), and the exe names found inside a store game's install folder. Black Ops 2 and similar hand-added games are counted from launch now. Apps unlocked through LuaTools, SteamTools, BetterSteamTools and their forks are also detected: Harbor reads the Lua scripts in Steam's config/stplug-in (plus config/lua, config/stUI and steamapps), takes the title from the script header or the public store API, and lists them as owned Steam games with box art, so they can be installed, launched, and tracked like anything else. Empty playtime rows are pruned as well.
