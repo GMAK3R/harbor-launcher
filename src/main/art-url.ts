@@ -85,8 +85,9 @@ export function fitSquare(url: string): string {
   // Manual Fill: fill the card, keeping the title at the top.
   if (mode === 'cover') return proxy(url, 'fit=cover&a=top')
 
-  // Fit (and Auto for non-square art): centred, whole cover, scaled to fit.
-  // Padding uses the cover's own edge colour when known, so the art looks like
-  // it fills the card instead of sitting between two flat bars.
-  return proxy(url, `fit=contain&bg=${shape?.bg ?? PAD_COLOUR}`)
+  // Fit (and Auto for non-square art): trim the cover's own empty borders (a
+  // lot of box art carries a black band above the title), then centre what is
+  // left and pad it with the cover's edge colour so the art fills the card
+  // without cropping any of it.
+  return proxy(url, `trim=10&fit=contain&bg=${shape?.bg ?? PAD_COLOUR}`)
 }
