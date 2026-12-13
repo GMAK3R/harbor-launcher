@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.49.0 — 2026-12-13
+
+- Discord Rich Presence: while a game is running, Harbor puts it on your Discord profile — the game's box art as the large image, Harbor's logo as the small badge, 'Playing: <game>' with 'Harbor launcher' underneath, and a live session timer that clears when you stop. It rides the same session tracking as playtime, so titles started from Steam, Epic, or a desktop shortcut show up too. Images are external URLs, so no Discord art assets are needed: create an application in the Discord developer portal, paste its Application ID into Settings, and flip the toggle. The connection is a small built-in IPC client — no new dependency — that reconnects when Discord restarts and stops retrying if Discord rejects the id.
+
 ## v0.48.0 — 2026-12-13
 
 - Playtime no longer depends on how a game was started. While Harbor is open it watches the installed library in the background, so launching from Steam, Epic, GOG, or a desktop shortcut still counts: a game's process has to stay visible for two checks before a session opens, and the time is credited from the moment it first appeared, so helper processes and quick launcher flashes never add hours. Launch sessions still start the instant you press Play. This closes the gap behind Momentum Mod and PRAGMATA showing no time, and combines with the name-based matching added in 0.47.0 so elevated games are recognised even when Windows hides their path. Process polling drops to every 20 seconds when nothing is running and tightens to 5 seconds during play.
