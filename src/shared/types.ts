@@ -68,7 +68,7 @@ export type LibrarySort = 'default' | 'az' | 'za' | 'played-desc' | 'played-asc'
  * How game art is placed on Discord's square card image: keep the whole cover,
  * fill the card, or let Harbor choose per image.
  */
-export type DiscordArtFit = 'auto' | 'contain' | 'cover'
+export type DiscordArtFit = 'auto' | 'contain' | 'cover' | 'stretch'
 
 export interface Game {
   id: string
@@ -277,7 +277,7 @@ export interface Settings {
   librarySort: LibrarySort
   /** Share "Playing …" on Discord through Rich Presence. */
   discordRichPresence: boolean
-  /** Fit, fill, or auto-pick how the cover sits on the card. */
+  /** Fit, fill, stretch, or auto-pick how the cover sits on the card. */
   discordArtFit: DiscordArtFit
   /** Discord application (client) id used for Rich Presence. */
   discordClientId: string

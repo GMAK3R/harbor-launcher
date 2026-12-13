@@ -265,11 +265,14 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               <option value="auto">Auto — best fit for each cover</option>
               <option value="contain">Fit the whole cover (dark bars)</option>
               <option value="cover">Fill the card (slight crop)</option>
+              <option value="stretch">Stretch the edges to fill (no crop)</option>
             </select>
             <span className="hint">
               Discord's card is square. Auto trims the cover's own empty borders, centres what is
-              left and pads it with a colour sampled from the cover's edges — the whole artwork,
-              edge to edge. Fill crops to fill the card instead.
+              left and pads it with a colour sampled from the cover's edges. Fill crops to fill
+              the card. Stretch keeps the cover intact and pulls its outer edges out to the card
+              borders — the composed image is uploaded once per game to catbox.moe so Discord can
+              load it.
             </span>
           </div>
         </div>

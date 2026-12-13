@@ -1,7 +1,14 @@
 import { nativeImage, net } from 'electron'
 import fs from 'fs'
 import { join } from 'path'
-import { fitSquare, rememberAspect, steamCapsule, steamHeader } from './art-url'
+import {
+  fitMode,
+  fitSquare,
+  rememberAspect,
+  rememberStretched,
+  steamCapsule,
+  steamHeader
+} from './art-url'
 import { lookupLaunchBoxArt } from './launchbox'
 import { playtimeKey, type PlaytimeGame } from './playtime'
 import { dataDir } from './store'
@@ -31,11 +38,13 @@ interface ArtEntry {
   height?: number
   /** Edge colour of the cover, used as padding on the card. */
   bg?: string
+  /** Uploaded square with the cover's edges stretched to the card. */
+  stretch?: string
   at: number
 }
 
 /** Bumped when the cache shape changes, so old entries are re-resolved. */
-const CACHE_VERSION = 6
+const CACHE_VERSION = 7
 
 interface ArtFile {
   version: number
@@ -138,6 +147,102 @@ function dimensionsOf(buffer: Buffer): { width: number; height: number } | undef
 }
 
 const MAX_ART_BYTES = 8 * 1024 * 1024
+const CARD_SIZE = 600
+
+/**
+ * Builds the square card image for "stretch" mode: the cover keeps its aspect
+ * in the middle, while its leftmost and rightmost pixel columns are repeated
+ * outward to the card edges. It looks a little janky up close, but the whole
+ * box art fills the card without cropping.
+ */
+function composeStretched(buffer: Buffer): Buffer | undefined {
+  try {
+    const image = nativeImage.createFromBuffer(buffer)
+    const { width, height } = image.getSize()
+    if (!width || !height) return undefined
+
+    const scaled = image.resize({ height: CARD_SIZE, quality: 'best' })
+    const size = scaled.getSize()
+    if (!size.width || !size.height) return undefined
+    if (size.width >= CARD_SIZE) return scaled.toJPEG(90)
+
+    const bitmap = scaled.toBitmap()
+    if (bitmap.length < size.width * size.height * 4) return undefined
+
+    const offset = Math.floor((CARD_SIZE - size.width) / 2)
+    const out = Buffer.alloc(CARD_SIZE * CARD_SIZE * 4)
+    for (let y = 0; y < size.height; y += 1) {
+      const rowStart = y * size.width * 4
+      const rowEnd = rowStart + size.width * 4
+      const rightStart = rowEnd - 4
+      const outRow = y * CARD_SIZE * 4
+      // Repeat the outer columns toward the edges.
+      for (let x = 0; x < offset; x += 1) {
+        bitmap.copy(out, outRow + x * 4, rowStart, rowStart + 4)
+      }
+      bitmap.copy(out, outRow + offset * 4, rowStart, rowEnd)
+      for (let x = offset + size.width; x < CARD_SIZE; x += 1) {
+        bitmap.copy(out, outRow + x * 4, rightStart, rowEnd)
+      }
+    }
+
+    return nativeImage
+      .createFromBitmap(out, { width: CARD_SIZE, height: CARD_SIZE })
+      .toJPEG(90)
+  } catch {
+    return undefined
+  }
+}
+
+/** Uploads the composed square to a keyless file host; returns its URL. */
+async function uploadArt(jpeg: Buffer): Promise<string | undefined> {
+  const boundary = `----harbor${Date.now().toString(16)}`
+  const head = Buffer.from(
+    `--${boundary}\r\n` +
+      'Content-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n' +
+      `--${boundary}\r\n` +
+      'Content-Disposition: form-data; name="fileToUpload"; filename="harbor-card.jpg"\r\n' +
+      'Content-Type: image/jpeg\r\n\r\n',
+    'utf8'
+  )
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8')
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 20000)
+  try {
+    const response = await net.fetch('https://catbox.moe/user/api.php', {
+      method: 'POST',
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body: Buffer.concat([head, jpeg, tail]),
+      signal: controller.signal
+    })
+    if (!response.ok) return undefined
+    const text = (await response.text()).trim()
+    return /^https:\/\/\S+$/.test(text) ? text : undefined
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Downloads a cover, stretches its edges and uploads the square once. */
+async function stretchArt(url: string): Promise<string | undefined> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 20000)
+  try {
+    const response = await net.fetch(url, { signal: controller.signal })
+    if (!response.ok) return undefined
+    const buffer = Buffer.from(await response.arrayBuffer())
+    if (buffer.length === 0 || buffer.length > MAX_ART_BYTES) return undefined
+    const composed = composeStretched(buffer)
+    if (!composed) return undefined
+    return await uploadArt(composed)
+  } catch {
+    return undefined
+  } finally {
+    clearTimeout(timer)
+  }
+}
 
 interface ArtSize {
   width: number
@@ -282,6 +387,16 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
       if (cached.width && cached.height) {
         rememberAspect(cached.url, cached.width, cached.height, cached.bg)
       }
+      if (cached.stretch) rememberStretched(cached.url, cached.stretch)
+      // Switching to stretch after a game was already resolved: compose it now.
+      if (fitMode() === 'stretch' && !cached.stretch) {
+        const composed = await stretchArt(cached.url)
+        if (composed) {
+          cached.stretch = composed
+          rememberStretched(cached.url, composed)
+          writeCache()
+        }
+      }
       return fitSquare(cached.url)
     }
     if (Date.now() - cached.at < MISS_TTL_MS) return undefined
@@ -305,11 +420,22 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
     url = fitted === found || (await reachable(fitted)) ? fitted : found
   }
 
+  // Stretch mode needs a composed square; build and host it once per game.
+  let stretch: string | undefined
+  if (found && fitMode() === 'stretch') {
+    stretch = await stretchArt(found)
+    if (stretch) {
+      rememberStretched(found, stretch)
+      url = stretch
+    }
+  }
+
   readCache().games[key] = {
     url: found ?? '',
     width: size?.width,
     height: size?.height,
     bg: size?.bg,
+    stretch,
     at: Date.now()
   }
   writeCache()

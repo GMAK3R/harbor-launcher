@@ -24,12 +24,14 @@ interface ArtShape {
 
 /** Shape of art already measured this session. */
 const shapes = new Map<string, ArtShape>()
+/** Composed "stretch the edges to fill" images, keyed by source art URL. */
+const stretched = new Map<string, string>()
 
 let artFit: DiscordArtFit = 'auto'
 
 /** Chosen in Settings; applies to the next presence update. */
 export function setArtFit(fit: DiscordArtFit): void {
-  artFit = fit === 'contain' || fit === 'cover' ? fit : 'auto'
+  artFit = fit === 'contain' || fit === 'cover' || fit === 'stretch' ? fit : 'auto'
 }
 
 export function fitMode(): DiscordArtFit {
@@ -44,6 +46,15 @@ export function rememberAspect(
   bg?: string
 ): void {
   if (width > 0 && height > 0) shapes.set(url, { width, height, bg })
+}
+
+/** Registers the uploaded, edge-stretched square for a cover. */
+export function rememberStretched(url: string, composedUrl: string): void {
+  if (composedUrl) stretched.set(url, composedUrl)
+}
+
+export function stretchedUrl(url: string): string | undefined {
+  return stretched.get(url)
 }
 
 /**
@@ -81,6 +92,13 @@ export function fitSquare(url: string): string {
   const mode = artFit === 'auto' ? autoFitFor(ratio) : artFit
 
   if (mode === 'source') return url
+
+  // Stretch: the composed square (edges pulled out) once it exists, otherwise
+  // the padded fit until the upload finishes.
+  if (mode === 'stretch') {
+    const composed = stretched.get(url)
+    if (composed) return composed
+  }
 
   // Manual Fill: fill the card, keeping the title at the top.
   if (mode === 'cover') return proxy(url, 'fit=cover&a=top')
