@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.58.0 — 2026-12-13
+
+- The idle Discord card now follows the sidebar in real time: switching to Sites, Library, Themes, Downloads or Settings updates the second line to Browsing sites, Browsing the library, Picking a theme, Checking downloads or In settings, while the title stays Harbor and the logo stays the large image. A running game keeps the card to itself, the updates are coalesced for Discord's rate limit, and the idle card returns to whichever page you are on when the game closes.
+
 ## v0.57.2 — 2026-12-13
 
 - The card reads Playing Harbor again. The RPC connection now handshakes through Minecraft's public Discord application instead of the app that belongs to the Steam game called Harbor, and the activity's own name override sets the title to Harbor - so the Steam store page no longer comes along with the card. Everything else is unchanged: box art, Playing: <game>, Harbor launcher, the timer, the custom image field and the idle Harbor card.
