@@ -1,11 +1,9 @@
 /**
  * Art URLs used on the Discord card.
  *
- * Discord renders Rich Presence images as a square thumbnail. A portrait cover
- * is therefore either centre-cropped (cut off, and zoomed) or padded. Harbor
- * can keep the whole cover, fill the card, or decide per image: wide art is
- * padded, tall art is smart-cropped, and already-square art is passed through
- * untouched.
+ * Discord renders Rich Presence images as a square thumbnail. Harbor can keep
+ * the whole cover, fill the card, or — the default — centre the cover and
+ * scale it to fit, so nothing is cropped and the art sits calmly in the card.
  */
 
 import type { DiscordArtFit } from '../shared/types'
@@ -13,12 +11,17 @@ import type { DiscordArtFit } from '../shared/types'
 export const HARBOR_ICON =
   'https://raw.githubusercontent.com/GMAK3R/harbor-launcher/main/build/icon.png'
 
-/** Harbor's app background, used to pad portrait art. */
+/** Harbor's app background, used behind padded art. */
 const PAD_COLOUR = '0b0f14'
 const PROXY_HOST = 'wsrv.nl'
 
-/** Aspect ratios (width / height) of art already measured this session. */
-const aspects = new Map<string, number>()
+interface ArtShape {
+  width: number
+  height: number
+}
+
+/** Pixel size of art already measured this session. */
+const shapes = new Map<string, ArtShape>()
 
 let artFit: DiscordArtFit = 'auto'
 
@@ -32,20 +35,18 @@ export function fitMode(): DiscordArtFit {
 }
 
 /** Remembered when the resolver measures an image, so the first frame is right. */
-export function rememberAspect(url: string, ratio: number): void {
-  if (Number.isFinite(ratio) && ratio > 0) aspects.set(url, ratio)
+export function rememberAspect(url: string, width: number, height: number): void {
+  if (width > 0 && height > 0) shapes.set(url, { width, height })
 }
 
 /**
- * The fit that keeps the most art on a square card:
+ * What Auto does with a cover:
  *  - near-square art needs no change at all,
- *  - tall covers are cropped from the top, where the title and logo sit,
- *  - wide art would lose too much, so it gets padded instead.
+ *  - everything else is centred and scaled down to fit, never cropped.
  */
-export function autoFitFor(ratio: number | undefined): 'source' | 'contain' | 'cover' {
+export function autoFitFor(ratio: number | undefined): 'source' | 'contain' {
   if (ratio === undefined) return 'contain'
-  if (ratio >= 0.9 && ratio <= 1.12) return 'source'
-  return ratio < 0.9 ? 'cover' : 'contain'
+  return ratio >= 0.88 && ratio <= 1.14 ? 'source' : 'contain'
 }
 
 export function steamCapsule(appId: string): string {
@@ -56,21 +57,27 @@ export function steamHeader(appId: string): string {
   return `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
 }
 
+function proxy(url: string, extra: string): string {
+  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=600&h=600&${extra}&output=jpg&q=90`
+}
+
 /**
- * Puts an image on a 600×600 canvas according to the chosen mode. In `auto`
- * the measured aspect ratio decides; unknown ratios fall back to padding,
- * which never loses part of the cover.
+ * Places an image on the 600×600 card according to the chosen mode. Unknown
+ * sizes fall back to padding, which never loses part of the cover.
  */
 export function fitSquare(url: string): string {
   if (!/^https?:\/\//i.test(url)) return url
   if (url.includes(PROXY_HOST)) return url
 
-  const ratio = aspects.get(url)
+  const shape = shapes.get(url)
+  const ratio = shape ? shape.width / shape.height : undefined
   const mode = artFit === 'auto' ? autoFitFor(ratio) : artFit
+
   if (mode === 'source') return url
 
-  // Anchor tall art at the top: box art keeps its title there, and a centre
-  // crop cuts it off (which reads as the image sitting too low).
-  const fit = mode === 'cover' ? 'fit=cover&a=top' : `fit=contain&bg=${PAD_COLOUR}`
-  return `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=600&h=600&${fit}&output=jpg&q=90`
+  // Manual Fill: fill the card, keeping the title at the top.
+  if (mode === 'cover') return proxy(url, 'fit=cover&a=top')
+
+  // Fit (and Auto for non-square art): centred, whole cover, scaled to fit.
+  return proxy(url, `fit=contain&bg=${PAD_COLOUR}`)
 }

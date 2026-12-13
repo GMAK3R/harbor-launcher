@@ -26,13 +26,14 @@ const MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000
 interface ArtEntry {
   /** Resolved source image URL, or empty when nothing matched. */
   url: string
-  /** Width / height of that image, so auto-fitting needs no re-download. */
-  ratio?: number
+  /** Pixel size, so auto-fitting needs no re-download. */
+  width?: number
+  height?: number
   at: number
 }
 
 /** Bumped when the cache shape changes, so old entries are re-resolved. */
-const CACHE_VERSION = 4
+const CACHE_VERSION = 5
 
 interface ArtFile {
   version: number
@@ -86,7 +87,7 @@ function normalizeName(value: string): string {
 
 
 /** Image dimensions from the file header (PNG, JPEG, WebP). */
-function dimensionsOf(buffer: Buffer): number | undefined {
+function dimensionsOf(buffer: Buffer): { width: number; height: number } | undefined {
   // PNG: IHDR holds width and height as big-endian 32-bit values.
   if (
     buffer.length > 24 &&
@@ -95,7 +96,7 @@ function dimensionsOf(buffer: Buffer): number | undefined {
   ) {
     const width = buffer.readUInt32BE(16)
     const height = buffer.readUInt32BE(20)
-    return height > 0 ? width / height : undefined
+    return width > 0 && height > 0 ? { width, height } : undefined
   }
   // WebP: VP8X stores 24-bit (width-1) and (height-1).
   if (
@@ -106,7 +107,7 @@ function dimensionsOf(buffer: Buffer): number | undefined {
   ) {
     const width = 1 + (buffer[24] | (buffer[25] << 8) | (buffer[26] << 16))
     const height = 1 + (buffer[27] | (buffer[28] << 8) | (buffer[29] << 16))
-    return height > 0 ? width / height : undefined
+    return width > 0 && height > 0 ? { width, height } : undefined
   }
   // JPEG: walk the markers to the first start-of-frame segment.
   if (buffer.length > 4 && buffer[0] === 0xff && buffer[1] === 0xd8) {
@@ -126,7 +127,7 @@ function dimensionsOf(buffer: Buffer): number | undefined {
       if (marker >= 0xc0 && marker <= 0xc3) {
         const height = buffer.readUInt16BE(offset + 5)
         const width = buffer.readUInt16BE(offset + 7)
-        return height > 0 ? width / height : undefined
+        return width > 0 && height > 0 ? { width, height } : undefined
       }
       offset += 2 + length
     }
@@ -137,7 +138,7 @@ function dimensionsOf(buffer: Buffer): number | undefined {
 const MAX_ART_BYTES = 8 * 1024 * 1024
 
 /** Downloads a cover once to learn its shape, which drives auto-fitting. */
-async function measureRatio(url: string): Promise<number | undefined> {
+async function measureSize(url: string): Promise<{ width: number; height: number } | undefined> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 12000)
   try {
@@ -230,7 +231,9 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
   if (cached) {
     // Raw URLs are cached, so switching modes needs no lookup or download.
     if (cached.url) {
-      if (cached.ratio) rememberAspect(cached.url, cached.ratio)
+      if (cached.width && cached.height) {
+        rememberAspect(cached.url, cached.width, cached.height)
+      }
       return fitSquare(cached.url)
     }
     if (Date.now() - cached.at < MISS_TTL_MS) return undefined
@@ -245,16 +248,21 @@ export async function resolvePresenceArt(game: PlaytimeGame): Promise<string | u
   // Measure the cover once: auto-fitting uses its shape to decide whether to
   // pad it, crop it, or leave it alone. The raw image is still better than
   // nothing if the fitting service can't be reached.
-  let ratio: number | undefined
+  let size: { width: number; height: number } | undefined
   let url = found
   if (found) {
-    ratio = await measureRatio(found)
-    if (ratio) rememberAspect(found, ratio)
+    size = await measureSize(found)
+    if (size) rememberAspect(found, size.width, size.height)
     const fitted = fitSquare(found)
     url = fitted === found || (await reachable(fitted)) ? fitted : found
   }
 
-  readCache().games[key] = { url: found ?? '', ratio, at: Date.now() }
+  readCache().games[key] = {
+    url: found ?? '',
+    width: size?.width,
+    height: size?.height,
+    at: Date.now()
+  }
   writeCache()
   return url
 }
