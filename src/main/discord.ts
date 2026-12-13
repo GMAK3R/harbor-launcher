@@ -20,14 +20,14 @@ const OP_PING = 3
 const OP_PONG = 4
 
 /**
- * Discord application used for the card. It is a public application named
- * "Harbor" (from Discord's detectable-app list), so the header reads
- * "Playing Harbor" with no setup. Point `discordClientId` in settings.json at
- * your own application id to use a different name.
+ * Discord application used for the card. Minecraft's public app is used as a
+ * host so the card isn't tied to the Steam game also called Harbor; the
+ * activity's own name (below) is what people actually see. Point
+ * `discordClientId` in settings.json at another application to change it.
  */
-const DEFAULT_CLIENT_ID = '1440134045173416128'
+const DEFAULT_CLIENT_ID = '1402418491272986635'
 /** Title shown on the card, instead of the registered app's name. */
-const DISPLAY_NAME = 'Spacewar'
+const DISPLAY_NAME = 'Harbor'
 const RECONNECT_MS = 15000
 const CONNECT_TIMEOUT_MS = 2000
 /** Discord closes with this code when the application id is not valid. */
@@ -101,8 +101,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
   const name = (game.name ?? 'A game').trim().slice(0, 120) || 'A game'
   return {
     type: 0,
-    // The registered app is the Steam game "Harbor", so the title line is
-    // overridden to the classic Steam test app instead of advertising it.
+    // The hosting app is just a transport; the card should say Harbor.
     name: DISPLAY_NAME,
     details: `Playing: ${name}`.slice(0, 128),
     state: 'Harbor launcher',
