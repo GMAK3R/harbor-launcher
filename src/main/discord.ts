@@ -31,11 +31,11 @@ const DISPLAY_NAME = 'Harbor'
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
-  sites: 'Browsing sites',
-  library: 'Browsing the library',
-  themes: 'Picking a theme',
-  downloads: 'Checking downloads',
-  settings: 'In settings'
+  sites: 'Browsing Sites',
+  library: 'Browsing Library',
+  themes: 'Selecting Theme',
+  downloads: 'Managing Downloads',
+  settings: 'In Settings'
 }
 
 let browsing = BROWSING.library
