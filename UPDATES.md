@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.52.0 — 2026-12-13
+
+- The Discord card's game art can now be fitted or filled. Discord renders it in a square, so a portrait cover either keeps its whole frame with dark bars or fills the square and crops a little — Settings > Discord Rich Presence > Game art on the card picks between 'Fit the whole cover' and 'Fill the card', defaulting to Fit. Switching applies on the next presence update, and resolved art is cached as its source URL so changing modes needs no new lookup. Verified both modes return 600x600 images: Fit keeps the full cover with the launcher's background padding, Fill crops toward the most detailed area of the art.
+
 ## v0.51.2 — 2026-12-13
 
 - Game art on the Discord card is now fitted to a square instead of being centre-cropped. Discord renders the large image as a square thumbnail, which zoomed into a portrait cover and cut off the top and bottom; Harbor now passes the art through an image proxy that fits the whole cover onto a 600x600 canvas padded with the launcher's dark background, so the full box art is visible. The first frame uses the fitted URL too, store covers and searched art both go through it, the Harbour logo badge and the idle icon are untouched, and the resolver falls back to the raw image if the fitting service can't be reached. Cached art from the previous shape is re-resolved once.
