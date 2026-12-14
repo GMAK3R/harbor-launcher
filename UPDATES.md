@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.61.0 — 2026-12-14
+
+- Hand-added Exe cards in the Library can be dragged onto each other to move them. Dropping a card puts it where the target was, the order is saved in the library (manualOrder), survives restarts and applies wherever Exe cards appear — All, Installed and the Exe tile — while the Library is in Launcher order. Name and playtime sorting still take over when selected, new Exe entries land at the end of the custom order, and cards show a grab cursor plus a highlight over the drop target.
+
 ## v0.60.0 — 2026-12-14
 
 - Xbox library folders whose Windows package never registered — a paused, interrupted or broken Xbox app install — no longer disappear. They are detected from their manifest, matched to their Store product for the poster and description, and listed as ready to install, so opening the card and choosing Install hands off to the Store to repair or finish the download. These repair entries bypass the cross-store name dedupe, so an Xbox copy stays visible even when the same game is also owned elsewhere; once the install completes, the normal installed entry takes over the same store id.
