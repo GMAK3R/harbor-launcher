@@ -215,6 +215,44 @@ interface ParsedManifest {
   logo?: string
 }
 
+interface InstalledPackage {
+  name: string
+  family?: string
+  /** Package folder (usually a junction into the game's library). */
+  location?: string
+}
+
+/** Every installed app package, for games that aren't under an XboxGames root. */
+async function installedPackages(): Promise<InstalledPackage[]> {
+  const output = await runPowerShell(
+    'Get-AppxPackage -ErrorAction SilentlyContinue | Where-Object { -not $_.IsFramework } | ' +
+      'Select-Object Name,PackageFamilyName,InstallLocation | ConvertTo-Json -Compress',
+    30000
+  )
+  if (!output) return []
+  try {
+    type PackageRow = {
+      Name?: string
+      PackageFamilyName?: string
+      InstallLocation?: string
+    }
+    const parsed = JSON.parse(output) as PackageRow[] | PackageRow
+    const rows: PackageRow[] = Array.isArray(parsed) ? parsed : [parsed]
+    const packages: InstalledPackage[] = []
+    for (const entry of rows) {
+      if (!entry?.Name) continue
+      packages.push({
+        name: entry.Name,
+        family: entry.PackageFamilyName || undefined,
+        location: entry.InstallLocation || undefined
+      })
+    }
+    return packages
+  } catch {
+    return []
+  }
+}
+
 function parseManifest(config: string, manifest: string): ParsedManifest {
   const configIdentity = /<Identity\b[^>]*>/i.exec(config)?.[0]
   const manifestIdentity = /<Identity\b[^>]*>/i.exec(manifest)?.[0]
@@ -342,6 +380,50 @@ export async function scanXbox(
         coverPath
       })
     }
+  }
+
+  // Games registered as packages but living outside an XboxGames folder (for
+  // example installed from the Microsoft Store app) are still games. Read
+  // their package folder the same way, skipping anything already found.
+  for (const pkg of await installedPackages()) {
+    if (!pkg.family || !pkg.location) continue
+
+    // Every Store app ships an AppxManifest, so only the GDK game marker is a
+    // reliable signal that a package is a game.
+    const configFile = join(pkg.location, 'MicrosoftGame.config')
+    if (!existsSync(configFile)) continue
+    const manifestFile = join(pkg.location, 'AppxManifest.xml')
+
+    const parsed = parseManifest(
+      readTextFile(configFile),
+      existsSync(manifestFile) ? readTextFile(manifestFile) : ''
+    )
+    const appId = parsed.appId ?? 'App'
+    const launchTarget = `${pkg.family}!${appId}`
+    if (seen.has(launchTarget)) continue
+
+    const name =
+      parsed.name && parsed.name.trim()
+        ? parsed.name
+        : pkg.name.replace(/[._-]+/g, ' ').replace(/\s+/g, ' ').trim()
+    if (!name || /\blauncher$/i.test(name)) continue
+
+    let coverPath: string | undefined
+    if (parsed.logo) {
+      const candidate = join(pkg.location, parsed.logo)
+      if (existsSync(candidate)) coverPath = candidate
+    }
+
+    seen.add(launchTarget)
+    apps.push({
+      identityName: parsed.identityName ?? pkg.name,
+      appId,
+      launchTarget,
+      name,
+      installPath: pkg.location,
+      storeId: parsed.storeId,
+      coverPath
+    })
   }
 
   apps.sort((a, b) => a.name.localeCompare(b.name))
