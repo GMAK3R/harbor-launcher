@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.59.1 — 2026-12-14
+
+- Xbox detection now also reads installed game packages directly, not only the folders inside an XboxGames library. A game registered with Windows but living outside that folder (for example installed from the Microsoft Store app) is picked up from its package, matched to its manifest for the name, app id, store id and logo, and deduplicated against the folder scan. Only packages carrying MicrosoftGame.config count as games, so Store utilities, Claude, AMD software and system apps stay out of the library.
+
 ## v0.59.0 — 2026-12-13
 
 - Two Discord art controls. A new Custom launcher image field replaces the Harbor logo on the idle card (leave it empty for the logo, and GIFs animate), and the existing custom card image is now opt-in per game: right-click any installed game and pick Discord card: box art, or Discord card: custom image. Games default to their own box art, the choice is stored on the game and survives rescans, and the two highlight which one is active.
