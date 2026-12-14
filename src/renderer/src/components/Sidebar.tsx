@@ -66,7 +66,10 @@ export default function Sidebar({
   const [collapsed, setCollapsed] = useState(width < COLLAPSE_THRESHOLD)
   const lastExpandedWidth = useRef(width >= COLLAPSE_THRESHOLD ? width : 228)
   const [dragId, setDragId] = useState<Tab | null>(null)
-  const [dropTarget, setDropTarget] = useState<{ id: Tab; after: boolean } | null>(null)
+  // Where the dragged item would land, measured against the list without it.
+  const [insertAt, setInsertAt] = useState<number | null>(null)
+  const dragIdRef = useRef<Tab | null>(null)
+  const navRef = useRef<HTMLElement | null>(null)
   const dragEndedAt = useRef(0)
 
   const orderedItems = useMemo(() => {
@@ -82,19 +85,43 @@ export default function Sidebar({
     return result
   }, [order])
 
-  // Drag an item above or below another to change the sidebar order.
-  const moveItem = (source: Tab, target: Tab, after: boolean): void => {
-    if (source === target) return
+  // Drag an item anywhere over the rail to move it: the nav itself is the drop
+  // zone, so releasing in a gap or under the last item still lands somewhere.
+  const navItemsWithoutDrag = (): HTMLElement[] => {
+    const nodes = [...(navRef.current?.querySelectorAll<HTMLElement>('.nav-item') ?? [])]
+    return nodes.filter((node) => node.dataset.tab !== dragIdRef.current)
+  }
+
+  const insertIndexAt = (clientY: number): number => {
+    let index = 0
+    for (const node of navItemsWithoutDrag()) {
+      const rect = node.getBoundingClientRect()
+      if (clientY > rect.top + rect.height / 2) index += 1
+    }
+    return index
+  }
+
+  const clearDrag = (): void => {
+    dragIdRef.current = null
+    setDragId(null)
+    setInsertAt(null)
+  }
+
+  const moveItem = (source: Tab, index: number): void => {
     const ids = orderedItems.map((item) => item.id as string)
     const from = ids.indexOf(source)
     if (from === -1) return
     ids.splice(from, 1)
-    let to = ids.indexOf(target)
-    if (to === -1) to = ids.length
-    else if (after) to += 1
+    const to = Math.max(0, Math.min(ids.length, index))
     ids.splice(to, 0, source)
+    if (ids.join('|') === orderedItems.map((item) => item.id).join('|')) return
     onOrderChange(ids)
   }
+
+  const visibleItems = useMemo(
+    () => orderedItems.filter((item) => item.id !== dragId),
+    [orderedItems, dragId]
+  )
 
   useEffect(() => {
     document.documentElement.style.setProperty('--sidebar-width', `${width}px`)
@@ -168,50 +195,61 @@ export default function Sidebar({
         <span className="brand-name">Harbor</span>
       </div>
 
-      <nav className="nav">
+      <nav
+        className={`nav ${dragId ? 'nav-dragging' : ''}`}
+        ref={navRef}
+        onDragEnter={(event) => {
+          if (!dragIdRef.current) return
+          event.preventDefault()
+        }}
+        onDragOver={(event) => {
+          if (!dragIdRef.current) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          setInsertAt(insertIndexAt(event.clientY))
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+          setInsertAt(null)
+        }}
+        onDrop={(event) => {
+          const source = dragIdRef.current
+          if (!source) return
+          event.preventDefault()
+          const index = insertIndexAt(event.clientY)
+          dragEndedAt.current = Date.now()
+          clearDrag()
+          moveItem(source, index)
+        }}
+      >
         {orderedItems.map((item) => {
           const Icon = item.icon
+          const visibleIndex = visibleItems.findIndex((entry) => entry.id === item.id)
+          const showBefore =
+            insertAt !== null && dragId !== item.id && insertAt === visibleIndex
+          const showAfter =
+            insertAt !== null &&
+            dragId !== item.id &&
+            insertAt === visibleItems.length &&
+            visibleIndex === visibleItems.length - 1
           return (
             <button
               key={item.id}
+              data-tab={item.id}
               className={`nav-item ${tab === item.id ? 'active' : ''} ${
                 dragId === item.id ? 'dragging' : ''
-              } ${
-                dropTarget?.id === item.id
-                  ? dropTarget.after
-                    ? 'drop-after'
-                    : 'drop-before'
-                  : ''
-              }`}
+              } ${showBefore ? 'drop-before' : showAfter ? 'drop-after' : ''}`}
               draggable
               onDragStart={(event) => {
+                dragIdRef.current = item.id
                 setDragId(item.id)
+                setInsertAt(null)
                 event.dataTransfer.effectAllowed = 'move'
                 event.dataTransfer.setData('text/plain', item.id)
               }}
-              onDragOver={(event) => {
-                if (!dragId || dragId === item.id) return
-                event.preventDefault()
-                const rect = event.currentTarget.getBoundingClientRect()
-                const after = event.clientY > rect.top + rect.height / 2
-                setDropTarget({ id: item.id, after })
-              }}
-              onDragLeave={() => {
-                setDropTarget((current) => (current?.id === item.id ? null : current))
-              }}
-              onDrop={(event) => {
-                event.preventDefault()
-                const rect = event.currentTarget.getBoundingClientRect()
-                const after = event.clientY > rect.top + rect.height / 2
-                if (dragId) moveItem(dragId, item.id, after)
-                dragEndedAt.current = Date.now()
-                setDragId(null)
-                setDropTarget(null)
-              }}
               onDragEnd={() => {
                 dragEndedAt.current = Date.now()
-                setDragId(null)
-                setDropTarget(null)
+                clearDrag()
               }}
               onClick={() => {
                 // Finishing a drag should not also switch tabs.

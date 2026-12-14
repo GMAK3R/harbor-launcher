@@ -266,6 +266,14 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  /* Fill the rail so the empty space under the items is still a drop zone. */
+  flex: 1;
+  min-height: 0;
+}
+
+.nav-dragging,
+.nav-dragging .nav-item {
+  cursor: grabbing;
 }
 
 .nav-item {

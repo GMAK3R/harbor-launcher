@@ -111,7 +111,10 @@ export default function SitesTab({
   foldersRef.current = folders
   const [browserState, setBrowserState] = useState<BrowserState | null>(null)
   const [dragTabId, setDragTabId] = useState<string | null>(null)
-  const [dropTarget, setDropTarget] = useState<{ id: string; after: boolean } | null>(null)
+  // Insertion slot for a dragged tab, measured against the strip without it.
+  const [tabInsertAt, setTabInsertAt] = useState<number | null>(null)
+  const dragTabIdRef = useRef<string | null>(null)
+  const tabStripRef = useRef<HTMLDivElement | null>(null)
   const dragEndedAt = useRef(0)
   const [address, setAddress] = useState('')
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -331,20 +334,36 @@ export default function SitesTab({
     }
   }
 
-  // Drag a tab onto another to change the order; the main process stores the
-  // new order and saves it for the next launch.
-  const moveTab = (dragId: string, targetId: string, after: boolean): void => {
+  // Drag a tab anywhere along the strip to change the order; the main process
+  // stores the new order and saves it for the next launch.
+  const moveTab = (dragId: string, index: number): void => {
     const state = browserState
-    if (!state || dragId === targetId) return
+    if (!state) return
     const ids = state.tabs.map((tab) => tab.id)
     const from = ids.indexOf(dragId)
     if (from === -1) return
     ids.splice(from, 1)
-    let to = ids.indexOf(targetId)
-    if (to === -1) to = ids.length
-    else if (after) to += 1
+    const to = Math.max(0, Math.min(ids.length, index))
     ids.splice(to, 0, dragId)
+    if (ids.join('|') === state.tabs.map((tab) => tab.id).join('|')) return
     void window.api.browser.reorderTabs(ids)
+  }
+
+  const tabInsertIndexAt = (clientX: number): number => {
+    const nodes = [...(tabStripRef.current?.querySelectorAll<HTMLElement>('.browser-tab') ?? [])]
+    let index = 0
+    for (const node of nodes) {
+      if (node.dataset.tab === dragTabIdRef.current) continue
+      const rect = node.getBoundingClientRect()
+      if (clientX > rect.left + rect.width / 2) index += 1
+    }
+    return index
+  }
+
+  const clearTabDrag = (): void => {
+    dragTabIdRef.current = null
+    setDragTabId(null)
+    setTabInsertAt(null)
   }
 
   // Re-opens the tab strip without touching the tabs themselves.
@@ -750,52 +769,68 @@ export default function SitesTab({
         <div className="browser-shell">
           {browserState && browserState.tabs.length > 0 && (
             <div className="browser-tabs-row">
-            <div className="browser-tabs" role="tablist" aria-label="Open sites">
+            <div
+              className={`browser-tabs ${dragTabId ? 'nav-dragging' : ''}`}
+              role="tablist"
+              aria-label="Open sites"
+              ref={tabStripRef}
+              onDragEnter={(event) => {
+                if (!dragTabIdRef.current) return
+                event.preventDefault()
+              }}
+              onDragOver={(event) => {
+                if (!dragTabIdRef.current) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setTabInsertAt(tabInsertIndexAt(event.clientX))
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
+                setTabInsertAt(null)
+              }}
+              onDrop={(event) => {
+                const source = dragTabIdRef.current
+                if (!source) return
+                event.preventDefault()
+                const index = tabInsertIndexAt(event.clientX)
+                dragEndedAt.current = Date.now()
+                clearTabDrag()
+                moveTab(source, index)
+              }}
+            >
               {browserState.tabs.map((tab) => {
                 const site = sites.find((entry) => entry.id === tab.siteId) ?? null
                 const isActive = tab.id === browserState.activeTabId
                 const label = tab.title || site?.name || tab.url || 'Tab'
+                const visibleTabs = browserState.tabs.filter(
+                  (entry) => entry.id !== dragTabId
+                )
+                const visibleIndex = visibleTabs.findIndex((entry) => entry.id === tab.id)
+                const showBefore =
+                  tabInsertAt !== null && dragTabId !== tab.id && tabInsertAt === visibleIndex
+                const showAfter =
+                  tabInsertAt !== null &&
+                  dragTabId !== tab.id &&
+                  tabInsertAt === visibleTabs.length &&
+                  visibleIndex === visibleTabs.length - 1
                 return (
                   <div
                     key={tab.id}
+                    data-tab={tab.id}
                     className={`browser-tab ${isActive ? 'active' : ''} ${
                       dragTabId === tab.id ? 'dragging' : ''
-                    } ${
-                      dropTarget?.id === tab.id
-                        ? dropTarget.after
-                          ? 'drop-after'
-                          : 'drop-before'
-                        : ''
-                    }`}
+                    } ${showBefore ? 'drop-before' : showAfter ? 'drop-after' : ''}`}
                     draggable
                     onDragStart={(event) => {
+                      dragTabIdRef.current = tab.id
                       setDragTabId(tab.id)
+                      setTabInsertAt(null)
                       event.dataTransfer.effectAllowed = 'move'
                       event.dataTransfer.setData('text/plain', tab.id)
                     }}
-                    onDragOver={(event) => {
-                      if (!dragTabId || dragTabId === tab.id) return
-                      event.preventDefault()
-                      const rect = event.currentTarget.getBoundingClientRect()
-                      const after = event.clientX > rect.left + rect.width / 2
-                      setDropTarget({ id: tab.id, after })
-                    }}
-                    onDragLeave={() => {
-                      setDropTarget((current) => (current?.id === tab.id ? null : current))
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault()
-                      const rect = event.currentTarget.getBoundingClientRect()
-                      const after = event.clientX > rect.left + rect.width / 2
-                      if (dragTabId) moveTab(dragTabId, tab.id, after)
-                      dragEndedAt.current = Date.now()
-                      setDragTabId(null)
-                      setDropTarget(null)
-                    }}
                     onDragEnd={() => {
                       dragEndedAt.current = Date.now()
-                      setDragTabId(null)
-                      setDropTarget(null)
+                      clearTabDrag()
                     }}
                   >
                     <button
