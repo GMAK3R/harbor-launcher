@@ -758,6 +758,12 @@ interface ScannedGame {
   imageUrl?: string
   coverPath?: string
   coverUrl?: string
+  /**
+   * A local install that Windows never finished registering. These bypass the
+   * cross-store name dedupe so the broken copy stays visible in its store's
+   * library and can be repaired.
+   */
+  repair?: boolean
 }
 
 interface SteamScanResult {
@@ -1176,6 +1182,30 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     imageUrl: game.posterUrl
   }))
 
+  // Paused or broken Xbox installs: show them as installable so they can be
+  // repaired, instead of leaving the game invisible.
+  const knownXboxIds = new Set([
+    ...xboxGames.map((game) => game.storeId),
+    ...xboxOwnedGames.map((game) => game.storeId)
+  ])
+  const xboxPartialGames: ScannedGame[] = []
+  for (const entry of xbox.partial) {
+    if (!entry.storeId || knownXboxIds.has(entry.storeId)) continue
+    // The store product still exists, so reuse its poster and blurb.
+    const product = await fetchXboxProduct(entry.storeId).catch(() => null)
+    xboxPartialGames.push({
+      source: 'xbox' as const,
+      storeId: entry.storeId,
+      name: entry.name,
+      storeLabel: 'Xbox',
+      storeUrl: `https://apps.microsoft.com/detail/${entry.storeId}`,
+      description: product?.description,
+      imageUrl: product?.posterUrl,
+      installed: false,
+      repair: true
+    })
+  }
+
   const other = await scanOtherLaunchers()
   errors.push(...other.errors)
   const launcherGames: ScannedGame[] = other.games.map((game) => ({
@@ -1208,7 +1238,12 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
     : { apps: [], played: new Map<string, SteamPlayed>() }
   if (steamOwned.error) errors.push(steamOwned.error)
 
-  const ownedGames = [...steamOwned.apps, ...epic.owned, ...xboxOwnedGames]
+  const ownedGames = [
+    ...steamOwned.apps,
+    ...epic.owned,
+    ...xboxOwnedGames,
+    ...xboxPartialGames
+  ]
 
   // Apps added through LuaTools / SteamTools: Steam lists them as if owned, so
   // Harbor does too, and their playtime then arrives like any other Steam app.
@@ -1448,7 +1483,7 @@ export async function scanGameStores(): Promise<StoreScanSummary> {
       }
       continue
     }
-    if (existingNames.has(normalizedName(scanned.name))) continue
+    if (!scanned.repair && existingNames.has(normalizedName(scanned.name))) continue
 
     games.push({
       id: randomUUID(),

@@ -54,8 +54,22 @@ export interface XboxProduct {
   images: string[]
 }
 
+export interface XboxPartial {
+  name: string
+  /** Store product id, when the manifest declares one. */
+  storeId?: string
+  /** Library folder the partial install left behind. */
+  installPath: string
+}
+
 export interface XboxScanResult {
   apps: XboxApp[]
+  /**
+   * Library folders whose package isn't registered with Windows — a paused or
+   * incomplete download. They are surfaced as installable so the game can be
+   * repaired instead of disappearing from the library.
+   */
+  partial: XboxPartial[]
   error?: string
 }
 
@@ -301,17 +315,18 @@ function parseManifest(config: string, manifest: string): ParsedManifest {
 export async function scanXbox(
   options: { roots?: string[]; families?: Map<string, string> } = {}
 ): Promise<XboxScanResult> {
-  if (process.platform !== 'win32') return { apps: [] }
+  if (process.platform !== 'win32') return { apps: [], partial: [] }
 
   const roots = options.roots ?? xboxLibraryRoots()
-  if (roots.length === 0) return { apps: [] }
+  if (roots.length === 0) return { apps: [], partial: [] }
 
   const families = options.families ?? (await packageFamilies())
   if (families.size === 0) {
-    return { apps: [], error: 'Xbox app packages could not be read on this PC.' }
+    return { apps: [], partial: [], error: 'Xbox app packages could not be read on this PC.' }
   }
 
   const apps: XboxApp[] = []
+  const partial: XboxPartial[] = []
   const seen = new Set<string>()
 
   for (const root of roots) {
@@ -348,7 +363,17 @@ export async function scanXbox(
       const matchedName = [parsed.identityName, parsed.manifestIdentityName]
         .filter((value): value is string => Boolean(value))
         .find((value) => families.has(value.toLowerCase()))
-      if (!matchedName) continue
+      if (!matchedName) {
+        // Windows has no package for this folder: a paused, partial, or broken
+        // install. Keep the game visible so it can be repaired from the store.
+        const partialName =
+          parsed.name?.trim() ||
+          entry.name.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim()
+        if (partialName && !/\blauncher$/i.test(partialName)) {
+          partial.push({ name: partialName, storeId: parsed.storeId, installPath: content })
+        }
+        continue
+      }
       const family = families.get(matchedName.toLowerCase())
       if (!family) continue
 
@@ -427,7 +452,8 @@ export async function scanXbox(
   }
 
   apps.sort((a, b) => a.name.localeCompare(b.name))
-  return { apps }
+  partial.sort((a, b) => a.name.localeCompare(b.name))
+  return { apps, partial }
 }
 
 /* ------------------------------------------------------------------ */
