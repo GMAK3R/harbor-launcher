@@ -60,6 +60,7 @@ const api: HarborApi = {
     openStore: (id: string) => ipcRenderer.invoke('games:openStore', id),
     remove: (id: string) => ipcRenderer.invoke('games:remove', id),
     showInFolder: (id: string) => ipcRenderer.invoke('games:showInFolder', id),
+    reorderManual: (ids: string[]) => ipcRenderer.invoke('games:reorderManual', ids),
     onChanged: (callback: () => void) => {
       const listener = (): void => callback()
       ipcRenderer.on('games:changed', listener)

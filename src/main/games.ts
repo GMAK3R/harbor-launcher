@@ -120,15 +120,60 @@ export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
   const name = basename(exePath).replace(/\.[^.]+$/, '')
   const iconFile = await extractIcon(exePath)
 
+  const games = readGames()
   const stored: StoredGame = {
     id: randomUUID(),
     name,
     exePath,
     iconFile,
+    // New hand-added entries land at the end of the custom order.
+    manualOrder: nextManualOrder(games),
     addedAt: Date.now()
   }
-  writeGames([...readGames(), stored])
+  writeGames([...games, stored])
   return toGame(stored)
+}
+
+function isManualEntry(game: StoredGame): boolean {
+  return !game.source || game.source === 'manual'
+}
+
+function nextManualOrder(games: StoredGame[]): number {
+  let highest = -1
+  for (const game of games) {
+    if (isManualEntry(game) && typeof game.manualOrder === 'number') {
+      highest = Math.max(highest, game.manualOrder)
+    }
+  }
+  return highest + 1
+}
+
+/**
+ * Applies a drag order to the hand-added (Exe) entries. Games that never had a
+ * position are seeded from their current order first, so a drag never shuffles
+ * unrelated cards.
+ */
+export function reorderManualGames(ids: string[]): Game[] {
+  const games = readGames()
+  const manual = games.filter(isManualEntry)
+  const byId = new Map(manual.map((game) => [game.id, game]))
+
+  // Seed any entry missing an order, keeping the order they already display in.
+  let next = nextManualOrder(games)
+  for (const game of manual) {
+    if (typeof game.manualOrder !== 'number') game.manualOrder = next++
+  }
+
+  let position = 0
+  for (const id of ids) {
+    const game = byId.get(id)
+    if (!game) continue
+    game.manualOrder = position
+    position += 1
+  }
+
+  writeGames(games)
+  return listGames()
 }
 
 export async function chooseGameExecutable(

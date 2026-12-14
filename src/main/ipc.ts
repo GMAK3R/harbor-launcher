@@ -31,6 +31,7 @@ import {
   resolveOwnedArt,
   openGameStore,
   removeGame,
+  reorderManualGames,
   showGameInFolder
 } from './games'
 import { searchSteam } from './stores'
@@ -160,6 +161,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:launch', (_event, id: string) => launchGame(id))
   ipcMain.handle('games:openStore', (_event, id: string) => openGameStore(id))
   ipcMain.handle('games:remove', (_event, id: string) => removeGame(id))
+  ipcMain.handle('games:reorderManual', (_event, ids: string[]) => reorderManualGames(ids))
   ipcMain.handle('games:showInFolder', (_event, id: string) => showGameInFolder(id))
 
   ipcMain.handle('settings:get', () => getSettings())

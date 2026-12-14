@@ -104,6 +104,8 @@ export interface Game {
   hidden?: boolean
   /** Discord card image: the game's own box art, or the custom image. */
   discordArt?: DiscordArtChoice
+  /** Position among hand-added entries, set by dragging in the Library. */
+  manualOrder?: number
   /** Total seconds played, merging Harbor's tracking with the client's counter. */
   playtime?: number
   /** Launcher that supplied the playtime, when it is the source of the total. */
@@ -418,6 +420,8 @@ export interface HarborApi {
     openStore: (id: string) => Promise<void>
     remove: (id: string) => Promise<Game[]>
     showInFolder: (id: string) => Promise<void>
+    /** Reorders hand-added (Exe) entries, in drag order. */
+    reorderManual: (ids: string[]) => Promise<Game[]>
     /** Fires when tracked playtime changes (a game session ended). */
     onChanged: (callback: () => void) => () => void
   }

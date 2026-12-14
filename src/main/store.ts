@@ -58,6 +58,8 @@ export interface StoredGame {
   hidden?: boolean
   /** Discord card image: the game's own box art, or the custom image. */
   discordArt?: 'auto' | 'custom'
+  /** Position among hand-added entries, set by dragging in the Library. */
+  manualOrder?: number
   addedAt: number
 }
 
@@ -322,6 +324,7 @@ export function toGame(stored: StoredGame): Game {
     imageUrl: stored.imageUrl,
     hidden: stored.hidden,
     discordArt: stored.discordArt,
+    manualOrder: stored.manualOrder,
     playtime: playtime.total > 0 ? playtime.total : undefined,
     playtimeSource: playtime.source,
     lastPlayedAt: playtime.lastPlayedAt

@@ -218,6 +218,8 @@ export default function LibraryTab({
   const [menu, setMenu] = useState<{ game: Game; x: number; y: number } | null>(null)
   const [kindFilter, setKindFilter] = useState<'all' | GameKind>('all')
   const [kindTarget, setKindTarget] = useState<Game | null>(null)
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dropId, setDropId] = useState<string | null>(null)
   const [sortMode, setSortMode] = useState<LibrarySort>(initialSort)
   const [scanning, setScanning] = useState(false)
   const [toolbarStuck, setToolbarStuck] = useState(false)
@@ -766,8 +768,22 @@ export default function LibraryTab({
   const normalizedQuery = normalizeSearch(query)
   const matchesQuery = (game: Game): boolean =>
     !normalizedQuery || normalizeSearch(game.name).includes(normalizedQuery)
+  const isManualGame = (game: Game): boolean => !game.source || game.source === 'manual'
+  /** Reorders hand-added entries in place, leaving store cards where they are. */
+  const applyManualOrder = (list: Game[]): Game[] => {
+    const manual = list.filter(isManualGame)
+    if (manual.length < 2) return list
+    const ordered = [...manual].sort(
+      (a, b) =>
+        (a.manualOrder ?? Number.MAX_SAFE_INTEGER) -
+        (b.manualOrder ?? Number.MAX_SAFE_INTEGER)
+    )
+    let cursor = 0
+    return list.map((game) => (isManualGame(game) ? ordered[cursor++] : game))
+  }
+
   const sortGames = (list: Game[]): Game[] => {
-    if (sortMode === 'default') return list
+    if (sortMode === 'default') return applyManualOrder(list)
     if (sortMode === 'played-desc' || sortMode === 'played-asc') {
       // Most played first, or least played first; unplayed games count as zero
       // and fall back to name order so the list stays predictable.
@@ -864,18 +880,73 @@ export default function LibraryTab({
 
   const openMenu = (game: Game, x: number, y: number): void => setMenu({ game, x, y })
 
+  // Dragging one Exe card onto another reorders them, saved with the library.
+  const moveManualGame = async (fromId: string, toId: string): Promise<void> => {
+    if (fromId === toId) return
+    const ordered = games
+      .filter(isManualGame)
+      .sort(
+        (a, b) =>
+          (a.manualOrder ?? Number.MAX_SAFE_INTEGER) -
+          (b.manualOrder ?? Number.MAX_SAFE_INTEGER)
+      )
+    const from = ordered.findIndex((game) => game.id === fromId)
+    const to = ordered.findIndex((game) => game.id === toId)
+    if (from < 0 || to < 0) return
+    const next = [...ordered]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    try {
+      setGames(await window.api.games.reorderManual(next.map((game) => game.id)))
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
   const renderCard = (game: Game): ReactElement => {
     const hiddenCard = game.hidden === true
     const installableCard = game.installed === false && !hiddenCard
     const cover = game.cover ?? game.imageUrl
     const artFailed = failedArt[game.id] === (cover ?? '')
+    // Exe cards can be dragged into a custom order while "Launcher order" is on.
+    const canDrag = isManualGame(game) && !installableCard && !hiddenCard && sortMode === 'default'
     return (
       <button
         type="button"
         className={`game-card ${installableCard ? 'installable' : ''} ${
           hiddenCard ? 'is-hidden' : ''
+        } ${canDrag ? 'can-drag' : ''} ${dragId === game.id ? 'dragging' : ''} ${
+          dropId === game.id ? 'drop-target' : ''
         } ${menu?.game.id === game.id ? 'menu-open' : ''}`}
         key={game.id}
+        draggable={canDrag}
+        onDragStart={(event) => {
+          if (!canDrag) return
+          setDragId(game.id)
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('text/plain', game.id)
+        }}
+        onDragEnd={() => {
+          setDragId(null)
+          setDropId(null)
+        }}
+        onDragOver={(event) => {
+          if (!dragId || dragId === game.id || !canDrag) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          setDropId(game.id)
+        }}
+        onDragLeave={() => {
+          if (dropId === game.id) setDropId(null)
+        }}
+        onDrop={(event) => {
+          if (!canDrag) return
+          event.preventDefault()
+          const from = dragId ?? event.dataTransfer.getData('text/plain')
+          setDragId(null)
+          setDropId(null)
+          if (from) void moveManualGame(from, game.id)
+        }}
         onClick={() => {
           if (hiddenCard) return
           setPreviewTarget(game)
@@ -893,7 +964,9 @@ export default function LibraryTab({
           }
         }}
         title={
-          hiddenCard
+          canDrag
+            ? `${game.name} — drag onto another Exe card to reorder`
+            : hiddenCard
             ? `Double-click to show ${game.name}`
             : installableCard
               ? `Install ${game.name}${game.store ? ` via ${game.store}` : ''}`
