@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.60.0 — 2026-12-14
+
+- Xbox library folders whose Windows package never registered — a paused, interrupted or broken Xbox app install — no longer disappear. They are detected from their manifest, matched to their Store product for the poster and description, and listed as ready to install, so opening the card and choosing Install hands off to the Store to repair or finish the download. These repair entries bypass the cross-store name dedupe, so an Xbox copy stays visible even when the same game is also owned elsewhere; once the install completes, the normal installed entry takes over the same store id.
+
 ## v0.59.1 — 2026-12-14
 
 - Xbox detection now also reads installed game packages directly, not only the folders inside an XboxGames library. A game registered with Windows but living outside that folder (for example installed from the Microsoft Store app) is picked up from its package, matched to its manifest for the name, app id, store id and logo, and deduplicated against the folder scan. Only packages carrying MicrosoftGame.config count as games, so Store utilities, Claude, AMD software and system apps stay out of the library.
