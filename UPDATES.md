@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.61.1 — 2026-12-14
+
+- Sidebar reordering no longer needs a pixel-perfect drop. The entire rail is a drop zone now — releasing in the gap between two items, above the first one or in the empty space under the last one moves the item where you aimed, with the accent line drawn at the real landing slot. Drag state lives in refs instead of React state, so a slow first frame can no longer swallow the drop, and the site tab strip accepts drops anywhere along it the same way.
+
 ## v0.61.0 — 2026-12-14
 
 - Hand-added Exe cards in the Library can be dragged onto each other to move them. Dropping a card puts it where the target was, the order is saved in the library (manualOrder), survives restarts and applies wherever Exe cards appear — All, Installed and the Exe tile — while the Library is in Launcher order. Name and playtime sorting still take over when selected, new Exe entries land at the end of the custom order, and cards show a grab cursor plus a highlight over the drop target.
