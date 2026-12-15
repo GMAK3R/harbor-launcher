@@ -40,6 +40,7 @@ import { restoreHiddenStoreGames, scanGameStores } from './store-scan'
 import { listDetectedLaunchers } from './launchers'
 import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './launchbox'
 import { clearIgdbCache, testIgdbCredentials } from './igdb'
+import { clearSteamGridDbCache, testSteamGridDbKey } from './steamgriddb'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { configureDiscordPresence, setBrowsingLocation, setDiscordGame } from './discord'
@@ -159,6 +160,8 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('games:refreshMetadata', (_event, id: string) => refreshGameMetadata(id))
   ipcMain.handle('games:clearMetadataCache', () => clearIgdbCache())
   ipcMain.handle('games:igdbStatus', () => testIgdbCredentials())
+  ipcMain.handle('games:sgdbStatus', () => testSteamGridDbKey())
+  ipcMain.handle('games:clearSgdbCache', () => clearSteamGridDbCache())
   ipcMain.handle('games:resolveOwnedArt', () => resolveOwnedArt())
   ipcMain.handle('games:launchboxInfo', () => getLaunchBoxInfo())
   ipcMain.handle('games:buildLaunchbox', () => buildLaunchBoxIndex())

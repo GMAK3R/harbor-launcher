@@ -12,6 +12,7 @@ import {
 import type {
   IgdbStatus,
   LauncherDetection,
+  SteamGridDbStatus,
   LaunchBoxInfo,
   QbConnectionSettings,
   QbTestResult,
@@ -39,6 +40,9 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [metadataBusy, setMetadataBusy] = useState(false)
   const [igdbTesting, setIgdbTesting] = useState(false)
   const [igdbStatus, setIgdbStatus] = useState<IgdbStatus | null>(null)
+  const [sgdbTesting, setSgdbTesting] = useState(false)
+  const [sgdbClearing, setSgdbClearing] = useState(false)
+  const [sgdbStatus, setSgdbStatus] = useState<SteamGridDbStatus | null>(null)
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [uploadingArt, setUploadingArt] = useState<'game' | 'launcher' | null>(null)
@@ -52,6 +56,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
     window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
     window.api.games.igdbStatus().then(setIgdbStatus).catch(() => undefined)
+    window.api.games.steamGridDbStatus().then(setSgdbStatus).catch(() => undefined)
     window.api.games.launchers().then(setLaunchers).catch(() => undefined)
   }, [])
 
@@ -133,6 +138,30 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setIgdbTesting(false)
+    }
+  }
+
+  const testSgdb = async (): Promise<void> => {
+    setSgdbTesting(true)
+    try {
+      setSgdbStatus(await window.api.games.steamGridDbStatus())
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setSgdbTesting(false)
+    }
+  }
+
+  const clearSgdb = async (): Promise<void> => {
+    setSgdbClearing(true)
+    try {
+      await window.api.games.clearSteamGridDbCache()
+      setSgdbStatus(await window.api.games.steamGridDbStatus())
+      notify('Cleared the SteamGridDB cover cache.')
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setSgdbClearing(false)
     }
   }
 
@@ -539,6 +568,64 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               {metadataBusy ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
               {metadataBusy ? 'Clearing…' : 'Clear cached metadata'}
             </button>
+          </div>
+
+          <div className="launchbox-block">
+            <h3>Box art from SteamGridDB</h3>
+            <p className="hint">
+              Community covers at 600×900 — the exact shape of a Library card — for games that
+              Steam, Epic, Xbox or a launcher have no art for, including titles that never shipped
+              on Steam. A free key is all it needs: sign in with Steam and press Generate API key.
+            </p>
+            <div className="field">
+              <label htmlFor="sgdb-key">SteamGridDB API key</label>
+              <input
+                id="sgdb-key"
+                className="input"
+                type="password"
+                autoComplete="off"
+                placeholder="Optional: paste a SteamGridDB API key"
+                value={form.steamGridDbKey}
+                onChange={(event) => setForm({ ...form, steamGridDbKey: event.target.value })}
+                spellCheck={false}
+              />
+              <span className="hint">
+                Stored locally in settings.json.{' '}
+                <button
+                  className="link-btn"
+                  type="button"
+                  onClick={() =>
+                    void window.api.browser.openExternal(
+                      'https://www.steamgriddb.com/profile/preferences/api'
+                    )
+                  }
+                >
+                  Get a SteamGridDB key
+                </button>
+              </span>
+            </div>
+            <div className="header-actions">
+              <button className="btn btn-ghost btn-small" onClick={testSgdb} disabled={sgdbTesting}>
+                {sgdbTesting ? <Loader2 className="spin" size={14} /> : <PlugZap size={14} />}
+                {sgdbTesting ? 'Checking…' : 'Test saved key'}
+              </button>
+              <button
+                className="btn btn-ghost btn-small"
+                onClick={clearSgdb}
+                disabled={sgdbClearing}
+              >
+                {sgdbClearing ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
+                {sgdbClearing ? 'Clearing…' : 'Clear cover cache'}
+              </button>
+              {sgdbStatus && (
+                <span className={`igdb-status ${sgdbStatus.connected ? 'ok' : 'warn'}`}>
+                  {sgdbStatus.error ??
+                    (sgdbStatus.connected
+                      ? `Connected · ${sgdbStatus.cached} covers cached`
+                      : 'No key saved — SteamGridDB covers are off')}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="launchbox-block">

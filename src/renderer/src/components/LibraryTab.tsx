@@ -551,9 +551,9 @@ export default function LibraryTab({
       notify(
         result.meta
           ? `Updated ${game.name} from IGDB.`
-          : result.configured
-            ? `IGDB has no match for ${game.name}.`
-            : 'IGDB could not be reached. Add Twitch keys in Settings → Game library for reliable lookups.'
+          : result.cover
+            ? `Updated box art for ${game.name} from SteamGridDB.`
+            : `No metadata or art found for ${game.name}. Add IGDB or SteamGridDB keys in Settings → Game library for better coverage.`
       )
     } catch (error) {
       notify(getErrorMessage(error))
@@ -643,7 +643,7 @@ export default function LibraryTab({
       })
     }
     items.push({
-      label: 'Refresh metadata (IGDB)',
+      label: 'Refresh metadata & art',
       icon: <RefreshCw size={15} />,
       onClick: () => void refreshMetadata(game)
     })

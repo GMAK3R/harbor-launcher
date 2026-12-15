@@ -25,7 +25,9 @@ import { resolveEpicArtUrl, steamCapsuleUrls } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
 import { fetchXboxProduct } from './xbox'
-import { igdbCoverUrl, isIgdbEligible, lookupIgdb } from './igdb'
+import { igdbCoverUrl, lookupIgdb } from './igdb'
+import { isLookupEligible } from './titles'
+import { steamGridDbCoverUrl } from './steamgriddb'
 import { registerAmbientGames, startPlaySession } from './playtime'
 import type {
   Game,
@@ -90,7 +92,7 @@ export async function getGamePreview(id: string): Promise<GamePreview> {
     storeImages = product?.images ?? []
   }
 
-  const meta = isIgdbEligible(game.store) ? await lookupIgdb(game.name) : null
+  const meta = isLookupEligible(game.store) ? await lookupIgdb(game.name) : null
 
   const images: string[] = []
   const push = (url?: string | null): void => {
@@ -114,28 +116,37 @@ export async function refreshGameMetadata(id: string): Promise<GameMetaRefresh> 
   const game = games.find((entry) => entry.id === id)
   if (!game) throw new Error('Game not found.')
 
-  const meta: GameMeta | null = isIgdbEligible(game.store)
+  const meta: GameMeta | null = isLookupEligible(game.store)
     ? await lookupIgdb(game.name, { force: true })
     : null
 
-  if (meta) {
-    if (meta.summary) game.description = meta.summary
-    const buffer = meta.coverUrl ? await fetchImageBuffer(meta.coverUrl) : null
+  if (meta?.summary) game.description = meta.summary
+
+  // IGDB's cover first; SteamGridDB covers the games IGDB has no art for.
+  let cover: string | null = null
+  if (isLookupEligible(game.store)) {
+    cover = meta?.coverUrl ?? (await steamGridDbCoverUrl(game.name))
+  }
+  let coverWritten = false
+  if (cover) {
+    const buffer = await fetchImageBuffer(cover)
     const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
     if (saved && buffer) {
       if (game.coverFile) removeIcon(game.coverFile)
       game.coverFile = saved
       game.coverVersion = COVER_VERSION
       game.coverWide = isWideArt(buffer) || undefined
-      game.artSource = meta.coverUrl ?? undefined
+      game.artSource = cover
       game.imageUrl = undefined
+      coverWritten = true
     }
-    writeGames(games)
   }
+  if (meta || coverWritten) writeGames(games)
 
   const settings = getSettings()
   return {
     meta,
+    cover: coverWritten,
     game: toGame(game),
     configured: Boolean(settings.igdbClientId?.trim() && settings.igdbClientSecret?.trim())
   }
@@ -221,6 +232,21 @@ export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
     }
     if (meta.summary) stored.description = meta.summary
     writeGames(readGames().map((entry) => (entry.id === stored.id ? stored : entry)))
+  }
+
+  // No IGDB cover (or no IGDB at all): SteamGridDB carries the art for games
+  // that never shipped on a store with its own API.
+  if (!stored.coverFile) {
+    const grid = await withTimeout(steamGridDbCoverUrl(name), 6000)
+    const buffer = grid ? await withTimeout(fetchImageBuffer(grid), 6000) : null
+    const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
+    if (saved && buffer) {
+      stored.coverFile = saved
+      stored.coverVersion = COVER_VERSION
+      stored.coverWide = isWideArt(buffer) || undefined
+      stored.artSource = grid ?? undefined
+      writeGames(readGames().map((entry) => (entry.id === stored.id ? stored : entry)))
+    }
   }
 
   return toGame(stored)
@@ -440,7 +466,7 @@ export async function fallbackGameArt(id: string): Promise<Game[]> {
   if (!game) throw new Error('Game not found.')
 
   let changed = false
-  if (isIgdbEligible(game.store)) {
+  if (isLookupEligible(game.store)) {
     const igdbArt = await igdbCoverUrl(game.name)
     const buffer = igdbArt ? await fetchImageBuffer(igdbArt) : null
     const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
@@ -450,6 +476,21 @@ export async function fallbackGameArt(id: string): Promise<Game[]> {
       game.coverVersion = COVER_VERSION
       game.coverWide = isWideArt(buffer) || undefined
       game.artSource = igdbArt ?? undefined
+      game.imageUrl = undefined
+      changed = true
+    }
+  }
+
+  if (!changed && isLookupEligible(game.store)) {
+    const grid = await steamGridDbCoverUrl(game.name)
+    const buffer = grid ? await fetchImageBuffer(grid) : null
+    const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
+    if (saved && buffer) {
+      if (game.coverFile) removeIcon(game.coverFile)
+      game.coverFile = saved
+      game.coverVersion = COVER_VERSION
+      game.coverWide = isWideArt(buffer) || undefined
+      game.artSource = grid ?? undefined
       game.imageUrl = undefined
       changed = true
     }
@@ -521,9 +562,13 @@ async function rebuildCoverArt(game: StoredGame, force = false): Promise<boolean
       if (buffer) break
     }
   }
-  if (!buffer && isIgdbEligible(game.store)) {
+  if (!buffer && isLookupEligible(game.store)) {
     const igdb = await igdbCoverUrl(game.name)
     if (igdb) buffer = await fetchImageBuffer(igdb)
+  }
+  if (!buffer && isLookupEligible(game.store)) {
+    const grid = await steamGridDbCoverUrl(game.name)
+    if (grid) buffer = await fetchImageBuffer(grid)
   }
   if (!buffer) {
     const launchbox = lookupLaunchBoxArt(game.name)
@@ -652,6 +697,7 @@ export async function resolveOwnedArt(): Promise<Game[]> {
       const url =
         (await resolveEpicArtUrl(game.name)) ??
         (await igdbCoverUrl(game.name)) ??
+        (await steamGridDbCoverUrl(game.name)) ??
         lookupLaunchBoxArt(game.name)
       if (!url) continue
       game.imageUrl = url

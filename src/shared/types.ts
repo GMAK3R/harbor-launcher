@@ -160,8 +160,21 @@ export interface GamePreview {
 export interface GameMetaRefresh {
   meta: GameMeta | null
   game: Game
+  /** True when a new cover was written (IGDB or SteamGridDB). */
+  cover: boolean
   /** False when no Twitch keys are saved, so IGDB had to be scraped. */
   configured: boolean
+}
+
+/** Whether SteamGridDB box art is ready, shown in Settings. */
+export interface SteamGridDbStatus {
+  /** True when a SteamGridDB API key is saved. */
+  configured: boolean
+  /** True when SteamGridDB accepted that key just now. */
+  connected: boolean
+  /** Number of cached cover matches on disk. */
+  cached: number
+  error: string | null
 }
 
 /** Whether IGDB lookups are ready, shown in Settings. */
@@ -328,6 +341,8 @@ export interface Settings {
   igdbClientId: string
   /** Optional Twitch application client secret. */
   igdbClientSecret: string
+  /** Optional SteamGridDB API key, used for box art. */
+  steamGridDbKey: string
   /** Store entries removed from the library, kept out of future scans. */
   ignoredStoreGames: string[]
   /** Minimum width of a Library box-art card, in pixels. */
@@ -476,6 +491,9 @@ export interface HarborApi {
     clearMetadataCache: () => Promise<void>
     /** Checks the saved Twitch credentials against IGDB. */
     igdbStatus: () => Promise<IgdbStatus>
+    /** Checks the saved SteamGridDB key and clears its cover cache. */
+    steamGridDbStatus: () => Promise<SteamGridDbStatus>
+    clearSteamGridDbCache: () => Promise<void>
     resolveOwnedArt: () => Promise<Game[]>
     launchboxInfo: () => Promise<LaunchBoxInfo>
     buildLaunchbox: () => Promise<LaunchBoxInfo>

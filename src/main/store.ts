@@ -91,6 +91,7 @@ export const DEFAULT_SETTINGS: Settings = {
   igdbMetadata: true,
   igdbClientId: '',
   igdbClientSecret: '',
+  steamGridDbKey: '',
   ignoredStoreGames: [],
   libraryCardSize: 120,
   libraryFilter: 'all',

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { net } from 'electron'
 import { dataDir, getSettings } from './store'
+import { nameVariants, normalizeTitle, titleScore } from './titles'
 import type {
   GameMeta,
   GameMetaStoreLink,
@@ -52,16 +53,6 @@ const MIN_GAP_MS = 260
 /** How long the no-key website fallback stays quiet after a challenge. */
 const SCRAPER_COOLDOWN = 10 * 60 * 1000
 
-/**
- * Minecraft launchers list instances ("All the Mods 10"), not games, so they are
- * left out of IGDB lookups — matching them would only pull the wrong cover.
- */
-const SKIP_STORES = /minecraft|prism|polymc|multimc|modrinth|curseforge|atlauncher|technic/i
-
-export function isIgdbEligible(store: string | undefined): boolean {
-  return !store || !SKIP_STORES.test(store)
-}
-
 export function igdbEnabled(): boolean {
   try {
     return getSettings().igdbMetadata !== false
@@ -82,60 +73,6 @@ function credentials(): { clientId: string; clientSecret: string } | null {
 }
 
 /* ------------------------------------------------------------------ parsing */
-
-function normalizeTitle(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[®™©]/g, '')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-}
-
-function titleTokens(value: string): Set<string> {
-  return new Set(normalizeTitle(value).split(' ').filter(Boolean))
-}
-
-/** 1 for the same title, lower for near misses, 0 when they barely overlap. */
-export function titleScore(wanted: string, candidate: string): number {
-  const a = normalizeTitle(wanted)
-  const b = normalizeTitle(candidate)
-  if (!a || !b) return 0
-  if (a === b) return 1
-  if (a.startsWith(`${b} `) || b.startsWith(`${a} `)) return 0.9
-  if (a.includes(b) || b.includes(a)) return 0.82
-  const left = titleTokens(a)
-  const right = titleTokens(b)
-  if (left.size === 0 || right.size === 0) return 0
-  let shared = 0
-  for (const token of left) if (right.has(token)) shared += 1
-  const union = left.size + right.size - shared
-  return (shared / union) * 0.78
-}
-
-/**
- * Library names carry decoration IGDB does not ("(2023)", "Dedicated Server").
- * The original name is always tried first; these are fallbacks.
- */
-function nameVariants(name: string): string[] {
-  const variants = [name]
-  const trimmed = name
-    .replace(/\s*\((?:[^)]*)\)\s*$/g, '')
-    .replace(/\s*\[[^\]]*\]\s*$/g, '')
-    .trim()
-  if (trimmed && trimmed !== name) variants.push(trimmed)
-  const noSuffix = name.replace(/\s+[-–—:|]\s+.*$/, '').trim()
-  if (noSuffix && !variants.includes(noSuffix)) variants.push(noSuffix)
-  const noEdition = name
-    .replace(
-      /\s*[-–—:]\s*(dedicated server|server|demo|beta|playtest|soundtrack|tool|editor)\b.*$/i,
-      ''
-    )
-    .trim()
-  if (noEdition && !variants.includes(noEdition)) variants.push(noEdition)
-  const withoutThe = name.replace(/^the\s+/i, '').trim()
-  if (withoutThe && !variants.includes(withoutThe)) variants.push(withoutThe)
-  return variants.slice(0, 4)
-}
 
 function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null
