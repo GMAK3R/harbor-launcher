@@ -10,7 +10,6 @@ import {
   Waves
 } from 'lucide-react'
 import type {
-  IgdbStatus,
   LauncherDetection,
   SteamGridDbStatus,
   LaunchBoxInfo,
@@ -37,9 +36,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [launchbox, setLaunchbox] = useState<LaunchBoxInfo | null>(null)
   const [launchboxBusy, setLaunchboxBusy] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
-  const [metadataBusy, setMetadataBusy] = useState(false)
-  const [igdbTesting, setIgdbTesting] = useState(false)
-  const [igdbStatus, setIgdbStatus] = useState<IgdbStatus | null>(null)
   const [sgdbTesting, setSgdbTesting] = useState(false)
   const [sgdbClearing, setSgdbClearing] = useState(false)
   const [sgdbStatus, setSgdbStatus] = useState<SteamGridDbStatus | null>(null)
@@ -55,7 +51,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     window.api.settings.dataFolder().then(setDataFolder)
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
     window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
-    window.api.games.igdbStatus().then(setIgdbStatus).catch(() => undefined)
     window.api.games.steamGridDbStatus().then(setSgdbStatus).catch(() => undefined)
     window.api.games.launchers().then(setLaunchers).catch(() => undefined)
   }, [])
@@ -130,17 +125,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     }
   }
 
-  const testIgdb = async (): Promise<void> => {
-    setIgdbTesting(true)
-    try {
-      setIgdbStatus(await window.api.games.igdbStatus())
-    } catch (error) {
-      notify(getErrorMessage(error))
-    } finally {
-      setIgdbTesting(false)
-    }
-  }
-
   const testSgdb = async (): Promise<void> => {
     setSgdbTesting(true)
     try {
@@ -162,18 +146,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setSgdbClearing(false)
-    }
-  }
-
-  const clearMetadata = async (): Promise<void> => {
-    setMetadataBusy(true)
-    try {
-      await window.api.games.clearMetadataCache()
-      notify('Cleared the IGDB metadata cache.')
-    } catch (error) {
-      notify(getErrorMessage(error))
-    } finally {
-      setMetadataBusy(false)
     }
   }
 
@@ -481,116 +453,16 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             </span>
           </div>
 
-          <label className="checkbox-row theme-check">
-            <input
-              type="checkbox"
-              checked={form.igdbMetadata}
-              onChange={(event) => setForm({ ...form, igdbMetadata: event.target.checked })}
-            />
-            <span>
-              Game details from IGDB
-              <span className="hint">
-                Box art, description, genres, developer, publisher, release date, ratings and
-                screenshots are filled in from IGDB.com for every game — Steam, Epic, Xbox,
-                other launchers and hand-added executables alike. No account or key needed;
-                lookups are cached locally.
-              </span>
-            </span>
-          </label>
-
-          <div className="field">
-            <label htmlFor="igdb-client-id">IGDB client id</label>
-            <input
-              id="igdb-client-id"
-              className="input"
-              type="password"
-              autoComplete="off"
-              placeholder="Optional: Twitch application client id"
-              value={form.igdbClientId}
-              onChange={(event) => setForm({ ...form, igdbClientId: event.target.value })}
-              spellCheck={false}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor="igdb-client-secret">IGDB client secret</label>
-            <input
-              id="igdb-client-secret"
-              className="input"
-              type="password"
-              autoComplete="off"
-              placeholder="Optional: Twitch application client secret"
-              value={form.igdbClientSecret}
-              onChange={(event) => setForm({ ...form, igdbClientSecret: event.target.value })}
-              spellCheck={false}
-            />
-            <span className="hint">
-              With keys, Harbor queries the official IGDB API — one request per game, no
-              throttling. Without them it reads igdb.com directly, which IGDB rate-limits after a
-              burst. Both are stored locally in settings.json.{' '}
-              <button
-                className="link-btn"
-                type="button"
-                onClick={() =>
-                  void window.api.browser.openExternal('https://dev.twitch.tv/console/apps')
-                }
-              >
-                Create a Twitch application
-              </button>
-            </span>
-          </div>
-          <div className="header-actions">
-            <button className="btn btn-ghost btn-small" onClick={testIgdb} disabled={igdbTesting}>
-              {igdbTesting ? <Loader2 className="spin" size={14} /> : <PlugZap size={14} />}
-              {igdbTesting ? 'Checking…' : 'Test saved keys'}
-            </button>
-            {igdbStatus && (
-              <span className={`igdb-status ${igdbStatus.connected ? 'ok' : 'warn'}`}>
-                {igdbStatus.error ??
-                  (igdbStatus.connected
-                    ? `Connected · ${igdbStatus.cached} games cached`
-                    : 'No keys saved — using the igdb.com fallback')}
-              </span>
-            )}
-          </div>
-
-          <div className="launchbox-block">
-            <h3>IGDB metadata cache</h3>
-            <p className="hint">
-              Matches are kept for a month so opening a game twice costs nothing. Clear the
-              cache to have Harbor look everything up again, or use
-              <em> Refresh metadata (IGDB)</em> on a single card.
-            </p>
-            <button
-              className="btn btn-ghost btn-small"
-              onClick={clearMetadata}
-              disabled={metadataBusy}
-            >
-              {metadataBusy ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
-              {metadataBusy ? 'Clearing…' : 'Clear cached metadata'}
-            </button>
-          </div>
-
           <div className="launchbox-block">
             <h3>Box art from SteamGridDB</h3>
             <p className="hint">
-              Community covers at 600×900 — the exact shape of a Library card — for games that
-              Steam, Epic, Xbox or a launcher have no art for, including titles that never shipped
-              on Steam. A free key is all it needs: sign in with Steam and press Generate API key.
+              Community covers at 600×900 — the exact shape of a Library card — for any game
+              without official art, including GOG, itch, EA, Ubisoft, Battle.net titles the stores
+              cannot supply and hand-added executables. One free key, made with your Steam account.
             </p>
-            <div className="field">
-              <label htmlFor="sgdb-key">SteamGridDB API key</label>
-              <input
-                id="sgdb-key"
-                className="input"
-                type="password"
-                autoComplete="off"
-                placeholder="Optional: paste a SteamGridDB API key"
-                value={form.steamGridDbKey}
-                onChange={(event) => setForm({ ...form, steamGridDbKey: event.target.value })}
-                spellCheck={false}
-              />
-              <span className="hint">
-                Stored locally in settings.json.{' '}
+            <ol className="key-steps">
+              <li>
+                Open{' '}
                 <button
                   className="link-btn"
                   type="button"
@@ -600,8 +472,30 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                     )
                   }
                 >
-                  Get a SteamGridDB key
-                </button>
+                  steamgriddb.com/profile/preferences/api
+                </button>{' '}
+                and sign in with Steam.
+              </li>
+              <li>
+                Press <strong>Generate API key</strong> and copy the key it shows.
+              </li>
+              <li>Paste it below, then press Save at the bottom of this page.</li>
+            </ol>
+            <div className="field">
+              <label htmlFor="sgdb-key">SteamGridDB API key</label>
+              <input
+                id="sgdb-key"
+                className="input"
+                type="password"
+                autoComplete="off"
+                placeholder="Paste your SteamGridDB API key"
+                value={form.steamGridDbKey}
+                onChange={(event) => setForm({ ...form, steamGridDbKey: event.target.value })}
+                spellCheck={false}
+              />
+              <span className="hint">
+                Stored locally in settings.json. SteamGridDB is only asked about games that have no
+                official art, one at a time, and matches are cached for a month.
               </span>
             </div>
             <div className="header-actions">
@@ -617,8 +511,18 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                 {sgdbClearing ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
                 {sgdbClearing ? 'Clearing…' : 'Clear cover cache'}
               </button>
+              <button
+                className="btn btn-ghost btn-small"
+                onClick={() =>
+                  void window.api.browser.openExternal(
+                    'https://www.steamgriddb.com/profile/preferences/api'
+                  )
+                }
+              >
+                Open SteamGridDB
+              </button>
               {sgdbStatus && (
-                <span className={`igdb-status ${sgdbStatus.connected ? 'ok' : 'warn'}`}>
+                <span className={`key-status ${sgdbStatus.connected ? 'ok' : 'warn'}`}>
                   {sgdbStatus.error ??
                     (sgdbStatus.connected
                       ? `Connected · ${sgdbStatus.cached} covers cached`

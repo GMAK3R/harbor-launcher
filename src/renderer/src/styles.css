@@ -2822,16 +2822,37 @@ input[type='range'] {
   color: var(--text-muted);
 }
 
-.igdb-status {
+.key-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 10px;
+  padding-left: 20px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.key-steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.key-steps strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.key-status {
   font-size: 11.5px;
   font-weight: 500;
 }
 
-.igdb-status.ok {
+.key-status.ok {
   color: var(--accent);
 }
 
-.igdb-status.warn {
+.key-status.warn {
   color: var(--text-muted);
 }
 

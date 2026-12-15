@@ -669,7 +669,9 @@ export async function lookupIgdb(
   options: { force?: boolean } = {}
 ): Promise<GameMeta | null> {
   const title = name.trim()
-  if (!title || !igdbEnabled()) return null
+  // IGDB has no anonymous API and its site refuses automated reads, so lookups
+  // only run when a Twitch application's credentials are in settings.json.
+  if (!title || !igdbEnabled() || !credentials()) return null
 
   const key = normalizeTitle(title)
   if (!key) return null
@@ -682,13 +684,8 @@ export async function lookupIgdb(
     }
   }
 
-  let result: LookupResult = { meta: null, asked: false }
-  if (credentials()) {
-    result = await apiLookup(title, options.force)
-    if (!result.meta && !result.asked) result = await scrapeLookup(title)
-  } else {
-    result = await scrapeLookup(title)
-  }
+  let result = await apiLookup(title, options.force)
+  if (!result.meta && !result.asked) result = await scrapeLookup(title)
 
   // Only remember a miss when IGDB actually answered — a block, a rate limit or
   // an offline moment should be retried instead of suppressed for days.
