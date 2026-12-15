@@ -639,7 +639,56 @@ async function openUrlInNewTab(win: BrowserWindow, url: string): Promise<void> {
   pushState()
 }
 
-/** Saves one image through the tab's session, so cookies and referer apply. */
+/**
+ * Reads the bytes for one image.
+ *
+ * The tab's session is tried first so cookies, referer and the system proxy all
+ * apply. The ad filter can cancel a request the page itself was allowed to show
+ * (`ERR_BLOCKED_BY_CLIENT`), so a second attempt goes through Node's HTTP
+ * stack, which never touches Electron's webRequest, with the session's cookies
+ * copied across by hand.
+ */
+async function readImageBytes(wc: WebContents, url: string): Promise<Buffer> {
+  const dataMatch = /^data:([^;,]*)(;base64)?,([\s\S]*)$/i.exec(url)
+  if (dataMatch) {
+    return dataMatch[2]
+      ? Buffer.from(dataMatch[3], 'base64')
+      : Buffer.from(decodeURIComponent(dataMatch[3]))
+  }
+
+  let firstError = 'network error'
+  try {
+    const response = await wc.session.fetch(url, { headers: { Referer: wc.getURL() } })
+    if (response.ok) return Buffer.from(await response.arrayBuffer())
+    firstError = `HTTP ${response.status}`
+  } catch (error) {
+    firstError = error instanceof Error ? error.message : String(error)
+  }
+
+  const headers: Record<string, string> = {
+    Referer: wc.getURL(),
+    'User-Agent': wc.getUserAgent()
+  }
+  try {
+    const cookies = await wc.session.cookies.get({ url })
+    if (cookies.length > 0) {
+      headers.Cookie = cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; ')
+    }
+  } catch {
+    // Cookies are a bonus, not a requirement.
+  }
+
+  let retry: Response
+  try {
+    retry = await fetch(url, { headers, redirect: 'follow' })
+  } catch {
+    throw new Error(`The image could not be downloaded (${firstError}).`)
+  }
+  if (!retry.ok) throw new Error(`The image could not be downloaded (${retry.status}).`)
+  return Buffer.from(await retry.arrayBuffer())
+}
+
+/** Saves one image, with cookies and referer, wherever the page showed it. */
 async function saveImage(win: BrowserWindow, wc: WebContents, url: string): Promise<void> {
   try {
     let name = 'image'
@@ -658,12 +707,7 @@ async function saveImage(win: BrowserWindow, wc: WebContents, url: string): Prom
     })
     if (result.canceled || !result.filePath) return
 
-    const response = await wc.session.fetch(url, {
-      headers: { Referer: wc.getURL() },
-      referrer: wc.getURL()
-    })
-    if (!response.ok) throw new Error(`The image could not be downloaded (${response.status}).`)
-    writeFileSync(result.filePath, Buffer.from(await response.arrayBuffer()))
+    writeFileSync(result.filePath, await readImageBytes(wc, url))
     shell.showItemInFolder(result.filePath)
   } catch (error) {
     void dialog.showMessageBox(win, {
