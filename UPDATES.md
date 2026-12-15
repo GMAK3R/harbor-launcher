@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.65.1 — 2026-12-15
+
+- Save image as… no longer dies with net::ERR_BLOCKED_BY_CLIENT. The save still starts in the tab's session so cookies, referer and the system proxy apply, but when the ad filter cancels that request it retries on a network stack the filter never sees, carrying the site's cookies across by hand. Data URLs are decoded directly, and a failed save reports what actually happened.
+
 ## v0.65.0 — 2026-12-15
 
 - The embedded browser behaves like a browser now. Links that sites open with target=_blank or window.open land in another Harbor tab instead of being dropped, while scripts that fire popups in the background still get ignored, so a page cannot spawn tabs behind your back; tabs cap at twelve and an already-open URL is focused rather than duplicated. Right-clicking any page brings up a real menu — Save image as…, Copy image, Copy image address, Open image in new tab, link actions, cut/copy/paste in text fields, copy for selected text, back/forward/reload, Copy page address, Open page in default browser and Inspect element. Save image downloads through the tab's own session, so cookies and referer still apply for sites that block hotlinking, and reveals the file when it is written.
