@@ -1,4 +1,15 @@
-import { app, BrowserWindow, WebContentsView, shell, type WebContents } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  WebContentsView,
+  Menu,
+  clipboard,
+  dialog,
+  shell,
+  type ContextMenuParams,
+  type MenuItemConstructorOptions,
+  type WebContents
+} from 'electron'
 import { randomUUID } from 'crypto'
 import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
@@ -21,6 +32,8 @@ interface BrowserTab {
 
 const SESSION_FILE = 'browser-session.json'
 const MAX_RESTORED_TABS = 6
+/** Popups become tabs, but a page cannot open a hundred of them. */
+const MAX_TABS = 12
 let saveTimer: NodeJS.Timeout | null = null
 
 let hostWindow: BrowserWindow | null = null
@@ -575,10 +588,16 @@ function wireEvents(win: BrowserWindow, tab: BrowserTab): void {
     }
   })
 
-  // Popups are dropped instead of being loaded into the current view. YouTube
-  // (and plenty of other sites) call window.open in the background — hijacking
-  // the view for those navigated the video page away to the home page.
-  wc.setWindowOpenHandler(({ url }) => {
+  // A right click on a page gets a real menu, so images can be saved or copied
+  // and links can be opened as Harbor tabs or sent to the default browser.
+  wc.on('context-menu', (_event, params) => {
+    showPageMenu(win, wc, params)
+  })
+
+  // Popups are never loaded into the current view. YouTube (and plenty of
+  // other sites) call window.open in the background, so those stay dropped;
+  // anything the user actually asked for becomes a tab instead of a new window.
+  wc.setWindowOpenHandler(({ url, disposition }) => {
     if (url.startsWith('magnet:')) {
       interceptMagnet(win, url)
     } else if (/^mailto:/i.test(url)) {
@@ -596,9 +615,129 @@ function wireEvents(win: BrowserWindow, tab: BrowserTab): void {
           webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
         }
       }
+    } else if (disposition !== 'background-tab' && /^https?:\/\//i.test(url)) {
+      void openUrlInNewTab(win, url)
     }
     return { action: 'deny' }
   })
+}
+
+/** Opens a URL in another Harbor tab (or focuses the tab that already has it). */
+async function openUrlInNewTab(win: BrowserWindow, url: string): Promise<void> {
+  const existing = tabs.find((tab) => tab.view.webContents.getURL() === url)
+  if (existing) {
+    await activateTab(existing.id)
+    return
+  }
+  if (tabs.length >= MAX_TABS) return
+  const tab = await createTab(win, url, findSiteIdForUrl(url))
+  tabs.push(tab)
+  activeTabId = tab.id
+  visible = true
+  attachTab(tab)
+  tab.view.webContents.focus()
+  pushState()
+}
+
+/** Saves one image through the tab's session, so cookies and referer apply. */
+async function saveImage(win: BrowserWindow, wc: WebContents, url: string): Promise<void> {
+  try {
+    let name = 'image'
+    try {
+      const parsed = new URL(url)
+      name = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() ?? '') || 'image'
+      if (!/\.[a-z0-9]{1,5}$/i.test(name)) name += '.png'
+    } catch {
+      // A data: URL has no useful name; keep the default.
+    }
+    const safeName = name.replace(/[\\/:*?"<>|]+/g, '_')
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Save image',
+      defaultPath: join(app.getPath('pictures'), safeName),
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }]
+    })
+    if (result.canceled || !result.filePath) return
+
+    const response = await wc.session.fetch(url, {
+      headers: { Referer: wc.getURL() },
+      referrer: wc.getURL()
+    })
+    if (!response.ok) throw new Error(`The image could not be downloaded (${response.status}).`)
+    writeFileSync(result.filePath, Buffer.from(await response.arrayBuffer()))
+    shell.showItemInFolder(result.filePath)
+  } catch (error) {
+    void dialog.showMessageBox(win, {
+      type: 'error',
+      message: 'Saving the image failed',
+      detail: error instanceof Error ? error.message : String(error)
+    })
+  }
+}
+
+/** Right-click menu for the embedded browser. */
+function showPageMenu(win: BrowserWindow, wc: WebContents, params: ContextMenuParams): void {
+  const items: MenuItemConstructorOptions[] = []
+  const linkUrl = /^https?:\/\//i.test(params.linkURL) ? params.linkURL : null
+  const imageUrl = /^(https?:|data:image\/)/i.test(params.srcURL) ? params.srcURL : null
+
+  if (linkUrl) {
+    items.push(
+      { label: 'Open link in new tab', click: () => void openUrlInNewTab(win, linkUrl) },
+      { label: 'Open link in default browser', click: () => void shell.openExternal(linkUrl) },
+      { label: 'Copy link address', click: () => clipboard.writeText(linkUrl) },
+      { type: 'separator' }
+    )
+  }
+
+  if (params.mediaType === 'image' && imageUrl) {
+    items.push(
+      { label: 'Save image as…', click: () => void saveImage(win, wc, imageUrl) },
+      { label: 'Copy image', click: () => wc.copyImageAt(params.x, params.y) },
+      { label: 'Copy image address', click: () => clipboard.writeText(imageUrl) },
+      {
+        label: 'Open image in new tab',
+        enabled: /^https?:/i.test(imageUrl),
+        click: () => void openUrlInNewTab(win, imageUrl)
+      },
+      { type: 'separator' }
+    )
+  }
+
+  if (params.isEditable) {
+    items.push(
+      { label: 'Cut', enabled: params.editFlags.canCut, click: () => wc.cut() },
+      { label: 'Copy', enabled: params.editFlags.canCopy, click: () => wc.copy() },
+      { label: 'Paste', enabled: params.editFlags.canPaste, click: () => wc.paste() },
+      { type: 'separator' }
+    )
+  } else if (params.selectionText.trim()) {
+    items.push(
+      { label: 'Copy', click: () => wc.copy() },
+      { label: 'Copy text', click: () => clipboard.writeText(params.selectionText) },
+      { type: 'separator' }
+    )
+  }
+
+  const history = wc.navigationHistory
+  if (history.canGoBack()) {
+    items.push({ label: 'Back', click: () => history.goBack() })
+  }
+  if (history.canGoForward()) {
+    items.push({ label: 'Forward', click: () => history.goForward() })
+  }
+  items.push(
+    { label: 'Reload', click: () => wc.reload() },
+    { label: 'Copy page address', click: () => clipboard.writeText(wc.getURL()) },
+    { type: 'separator' },
+    { label: 'Open page in default browser', click: () => void shell.openExternal(wc.getURL()) },
+    { label: 'Inspect element', click: () => wc.inspectElement(params.x, params.y) }
+  )
+
+  try {
+    Menu.buildFromTemplate(items).popup({ window: win })
+  } catch {
+    // A menu that cannot be shown should never break the page.
+  }
 }
 
 function attachTab(tab: BrowserTab): void {
