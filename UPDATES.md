@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.64.0 — 2026-12-15
+
+- Box art and game details are back to the LaunchBox pipeline — IGDB and SteamGridDB are gone from the codebase. Cards use official launcher art, store art, Steam capsules and LaunchBox covers for gaps, and the detail sheet shows the store's description and screenshots again. The Settings fields, key tests, caches, IPC channels and the Refresh metadata & art action were removed with them, so there is nothing left to configure.
+
 ## v0.63.1 — 2026-12-15
 
 - Settings → Game library now explains how to get the SteamGridDB key where the old IGDB client id/secret fields used to be: open steamgriddb.com/profile/preferences/api, sign in with Steam, press Generate API key, paste it and Save — with Test saved key, Clear cover cache and Open SteamGridDB right there. The IGDB credentials are gone from the UI (they only worked with a Twitch application); IGDB details now require keys in settings.json, so Harbor no longer spends a request on a source that cannot answer without one. Everything else stays: SteamGridDB covers fill gaps before LaunchBox, Refresh metadata & art reports which source filled the card, and LaunchBox remains the zero-setup fallback.
