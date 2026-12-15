@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.63.1 — 2026-12-15
+
+- Settings → Game library now explains how to get the SteamGridDB key where the old IGDB client id/secret fields used to be: open steamgriddb.com/profile/preferences/api, sign in with Steam, press Generate API key, paste it and Save — with Test saved key, Clear cover cache and Open SteamGridDB right there. The IGDB credentials are gone from the UI (they only worked with a Twitch application); IGDB details now require keys in settings.json, so Harbor no longer spends a request on a source that cannot answer without one. Everything else stays: SteamGridDB covers fill gaps before LaunchBox, Refresh metadata & art reports which source filled the card, and LaunchBox remains the zero-setup fallback.
+
 ## v0.63.0 — 2026-12-15
 
 - Box art now also comes from SteamGridDB, the source people on r/playnite and the LaunchBox forums point at for PC covers — and it does not need a Twitch account. Grab a free key at steamgriddb.com/profile/preferences/api (sign in with Steam, Generate API key), paste it into Settings → Game library → Box art from SteamGridDB, and Harbor uses its 600×900 grids — the exact shape of a Library card — for any game without art: GOG, itch, EA, Ubisoft, Battle.net, Epic titles the store catalog misses, and hand-added exes. It sits after the official launcher/store art and before LaunchBox, matches titles through subtitles, edition suffixes and roman numerals, caches each cover for a month, and only asks SteamGridDB about one game at a time. Right-click → Refresh metadata & art now reports which source filled the card, and the Settings block has a Test button plus its own cache reset. LaunchBox remains the zero-setup fallback, and IGDB details still light up if you ever add Twitch keys.
