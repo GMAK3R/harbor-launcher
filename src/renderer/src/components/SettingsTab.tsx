@@ -5,9 +5,12 @@ import {
   FolderOpen,
   Image as ImageIcon,
   Loader2,
+  PlugZap,
+  RefreshCw,
   Waves
 } from 'lucide-react'
 import type {
+  IgdbStatus,
   LauncherDetection,
   LaunchBoxInfo,
   QbConnectionSettings,
@@ -33,6 +36,9 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [launchbox, setLaunchbox] = useState<LaunchBoxInfo | null>(null)
   const [launchboxBusy, setLaunchboxBusy] = useState(false)
   const [coverBusy, setCoverBusy] = useState(false)
+  const [metadataBusy, setMetadataBusy] = useState(false)
+  const [igdbTesting, setIgdbTesting] = useState(false)
+  const [igdbStatus, setIgdbStatus] = useState<IgdbStatus | null>(null)
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [uploadingArt, setUploadingArt] = useState<'game' | 'launcher' | null>(null)
@@ -45,6 +51,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     window.api.settings.dataFolder().then(setDataFolder)
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
     window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
+    window.api.games.igdbStatus().then(setIgdbStatus).catch(() => undefined)
     window.api.games.launchers().then(setLaunchers).catch(() => undefined)
   }, [])
 
@@ -115,6 +122,29 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setLaunchboxBusy(false)
+    }
+  }
+
+  const testIgdb = async (): Promise<void> => {
+    setIgdbTesting(true)
+    try {
+      setIgdbStatus(await window.api.games.igdbStatus())
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setIgdbTesting(false)
+    }
+  }
+
+  const clearMetadata = async (): Promise<void> => {
+    setMetadataBusy(true)
+    try {
+      await window.api.games.clearMetadataCache()
+      notify('Cleared the IGDB metadata cache.')
+    } catch (error) {
+      notify(getErrorMessage(error))
+    } finally {
+      setMetadataBusy(false)
     }
   }
 
@@ -420,6 +450,95 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                 Get a Steam Web API key
               </button>
             </span>
+          </div>
+
+          <label className="checkbox-row theme-check">
+            <input
+              type="checkbox"
+              checked={form.igdbMetadata}
+              onChange={(event) => setForm({ ...form, igdbMetadata: event.target.checked })}
+            />
+            <span>
+              Game details from IGDB
+              <span className="hint">
+                Box art, description, genres, developer, publisher, release date, ratings and
+                screenshots are filled in from IGDB.com for every game — Steam, Epic, Xbox,
+                other launchers and hand-added executables alike. No account or key needed;
+                lookups are cached locally.
+              </span>
+            </span>
+          </label>
+
+          <div className="field">
+            <label htmlFor="igdb-client-id">IGDB client id</label>
+            <input
+              id="igdb-client-id"
+              className="input"
+              type="password"
+              autoComplete="off"
+              placeholder="Optional: Twitch application client id"
+              value={form.igdbClientId}
+              onChange={(event) => setForm({ ...form, igdbClientId: event.target.value })}
+              spellCheck={false}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="igdb-client-secret">IGDB client secret</label>
+            <input
+              id="igdb-client-secret"
+              className="input"
+              type="password"
+              autoComplete="off"
+              placeholder="Optional: Twitch application client secret"
+              value={form.igdbClientSecret}
+              onChange={(event) => setForm({ ...form, igdbClientSecret: event.target.value })}
+              spellCheck={false}
+            />
+            <span className="hint">
+              With keys, Harbor queries the official IGDB API — one request per game, no
+              throttling. Without them it reads igdb.com directly, which IGDB rate-limits after a
+              burst. Both are stored locally in settings.json.{' '}
+              <button
+                className="link-btn"
+                type="button"
+                onClick={() =>
+                  void window.api.browser.openExternal('https://dev.twitch.tv/console/apps')
+                }
+              >
+                Create a Twitch application
+              </button>
+            </span>
+          </div>
+          <div className="header-actions">
+            <button className="btn btn-ghost btn-small" onClick={testIgdb} disabled={igdbTesting}>
+              {igdbTesting ? <Loader2 className="spin" size={14} /> : <PlugZap size={14} />}
+              {igdbTesting ? 'Checking…' : 'Test saved keys'}
+            </button>
+            {igdbStatus && (
+              <span className={`igdb-status ${igdbStatus.connected ? 'ok' : 'warn'}`}>
+                {igdbStatus.error ??
+                  (igdbStatus.connected
+                    ? `Connected · ${igdbStatus.cached} games cached`
+                    : 'No keys saved — using the igdb.com fallback')}
+              </span>
+            )}
+          </div>
+
+          <div className="launchbox-block">
+            <h3>IGDB metadata cache</h3>
+            <p className="hint">
+              Matches are kept for a month so opening a game twice costs nothing. Clear the
+              cache to have Harbor look everything up again, or use
+              <em> Refresh metadata (IGDB)</em> on a single card.
+            </p>
+            <button
+              className="btn btn-ghost btn-small"
+              onClick={clearMetadata}
+              disabled={metadataBusy}
+            >
+              {metadataBusy ? <Loader2 className="spin" size={14} /> : <RefreshCw size={14} />}
+              {metadataBusy ? 'Clearing…' : 'Clear cached metadata'}
+            </button>
           </div>
 
           <div className="launchbox-block">

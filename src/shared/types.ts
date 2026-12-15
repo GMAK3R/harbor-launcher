@@ -115,9 +115,64 @@ export interface Game {
   addedAt: number
 }
 
+export interface GameMetaTrailer {
+  name: string
+  url: string
+  thumbnail: string | null
+}
+
+export interface GameMetaStoreLink {
+  label: string
+  url: string
+}
+
+/** Game details pulled from IGDB for the Library detail sheet. */
+export interface GameMeta {
+  source: 'igdb'
+  name: string
+  /** IGDB game page. */
+  url: string
+  summary: string | null
+  genres: string[]
+  platforms: string[]
+  developers: string[]
+  publishers: string[]
+  /** ISO date (YYYY-MM-DD). */
+  releaseDate: string | null
+  /** 0-10, as shown on IGDB. */
+  rating: number | null
+  ratingCount: number | null
+  coverUrl: string | null
+  screenshots: string[]
+  trailers: GameMetaTrailer[]
+  storeLinks: GameMetaStoreLink[]
+  keywords: string[]
+}
+
 export interface GamePreview {
   description: string | null
   images: string[]
+  /** IGDB details, when the game could be matched. */
+  meta?: GameMeta | null
+}
+
+/** Result of a manual metadata refresh. */
+export interface GameMetaRefresh {
+  meta: GameMeta | null
+  game: Game
+  /** False when no Twitch keys are saved, so IGDB had to be scraped. */
+  configured: boolean
+}
+
+/** Whether IGDB lookups are ready, shown in Settings. */
+export interface IgdbStatus {
+  /** True when a Twitch client id and secret are saved. */
+  configured: boolean
+  /** True when the API accepted those credentials just now. */
+  connected: boolean
+  /** Number of cached game matches on disk. */
+  cached: number
+  error: string | null
 }
 
 export interface StoreScanSummary {
@@ -267,6 +322,12 @@ export interface Settings {
   scanStoresOnLaunch: boolean
   /** Optional Steam Web API key, used to list owned (not installed) games. */
   steamApiKey: string
+  /** Fill box art and game details from IGDB.com. On by default. */
+  igdbMetadata: boolean
+  /** Optional Twitch application client id, used for the official IGDB API. */
+  igdbClientId: string
+  /** Optional Twitch application client secret. */
+  igdbClientSecret: string
   /** Store entries removed from the library, kept out of future scans. */
   ignoredStoreGames: string[]
   /** Minimum width of a Library box-art card, in pixels. */
@@ -409,6 +470,12 @@ export interface HarborApi {
     fallbackArt: (id: string) => Promise<Game[]>
     /** Rebuilds card art with the cover compositor (one game, or all). */
     repairCoverArt: (id?: string) => Promise<CoverRepairResult>
+    /** Re-fetches IGDB details and box art for one game. */
+    refreshMetadata: (id: string) => Promise<GameMetaRefresh>
+    /** Throws away the cached IGDB lookups. */
+    clearMetadataCache: () => Promise<void>
+    /** Checks the saved Twitch credentials against IGDB. */
+    igdbStatus: () => Promise<IgdbStatus>
     resolveOwnedArt: () => Promise<Game[]>
     launchboxInfo: () => Promise<LaunchBoxInfo>
     buildLaunchbox: () => Promise<LaunchBoxInfo>

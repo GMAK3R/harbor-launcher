@@ -25,8 +25,31 @@ import { resolveEpicArtUrl, steamCapsuleUrls } from './store-scan'
 import { lookupLaunchBoxArt } from './launchbox'
 import { fetchEpicPreview, fetchSteamPreview } from './previews'
 import { fetchXboxProduct } from './xbox'
+import { igdbCoverUrl, isIgdbEligible, lookupIgdb } from './igdb'
 import { registerAmbientGames, startPlaySession } from './playtime'
-import type { Game, GameKind, GamePreview, GameUpdate } from '../shared/types'
+import type {
+  Game,
+  GameKind,
+  GameMeta,
+  GameMetaRefresh,
+  GamePreview,
+  GameUpdate
+} from '../shared/types'
+
+/** Resolves to null instead of hanging when a lookup runs long. */
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ms)
+      })
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
 
 function findGame(id: string): StoredGame {
   const game = readGames().find((entry) => entry.id === id)
@@ -42,33 +65,80 @@ export function listGames(): Game[] {
   return stored.map(toGame)
 }
 
-/** Preview media and description for the Library's detail sheet. */
+/**
+ * Preview media and description for the Library's detail sheet. IGDB supplies
+ * the summary, genres, companies, release date, rating and screenshots for
+ * every game — including Steam, Epic, Xbox and hand-added entries — and the
+ * store the game came from fills in whatever IGDB does not have.
+ */
 export async function getGamePreview(id: string): Promise<GamePreview> {
   const game = findGame(id)
-  const fallback: GamePreview = { description: game.description ?? null, images: [] }
 
+  let storeDescription: string | null = null
+  let storeImages: string[] = []
   if (game.source === 'steam' && game.storeId) {
     const preview = await fetchSteamPreview(game.storeId)
-    return {
-      description: preview.description ?? fallback.description,
-      images: preview.images
-    }
-  }
-  if (game.source === 'epic') {
+    storeDescription = preview.description
+    storeImages = preview.images
+  } else if (game.source === 'epic') {
     const preview = await fetchEpicPreview(game.name)
-    return {
-      description: preview.description ?? fallback.description,
-      images: preview.images
-    }
-  }
-  if (game.source === 'xbox') {
+    storeDescription = preview.description
+    storeImages = preview.images
+  } else if (game.source === 'xbox') {
     const product = game.storeId ? await fetchXboxProduct(game.storeId) : null
-    return {
-      description: product?.description ?? fallback.description,
-      images: product?.images ?? []
-    }
+    storeDescription = product?.description ?? null
+    storeImages = product?.images ?? []
   }
-  return fallback
+
+  const meta = isIgdbEligible(game.store) ? await lookupIgdb(game.name) : null
+
+  const images: string[] = []
+  const push = (url?: string | null): void => {
+    if (!url || !/^https?:/i.test(url) || images.includes(url)) return
+    images.push(url)
+  }
+  for (const url of meta?.screenshots ?? []) push(url)
+  for (const url of storeImages) push(url)
+  push(meta?.coverUrl)
+
+  return {
+    description: meta?.summary ?? storeDescription ?? game.description ?? null,
+    images: images.slice(0, 10),
+    meta
+  }
+}
+
+/** Re-reads IGDB for one game and applies its box art and description. */
+export async function refreshGameMetadata(id: string): Promise<GameMetaRefresh> {
+  const games = readGames()
+  const game = games.find((entry) => entry.id === id)
+  if (!game) throw new Error('Game not found.')
+
+  const meta: GameMeta | null = isIgdbEligible(game.store)
+    ? await lookupIgdb(game.name, { force: true })
+    : null
+
+  if (meta) {
+    if (meta.summary) game.description = meta.summary
+    const buffer = meta.coverUrl ? await fetchImageBuffer(meta.coverUrl) : null
+    const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
+    if (saved && buffer) {
+      if (game.coverFile) removeIcon(game.coverFile)
+      game.coverFile = saved
+      game.coverVersion = COVER_VERSION
+      game.coverWide = isWideArt(buffer) || undefined
+      game.artSource = meta.coverUrl ?? undefined
+      game.imageUrl = undefined
+    }
+    writeGames(games)
+  }
+
+  const settings = getSettings()
+  return {
+    meta,
+    game: toGame(game),
+    configured: Boolean(settings.igdbClientId?.trim() && settings.igdbClientSecret?.trim())
+  }
 }
 
 /** Starts an Xbox app game through its Start-menu style app id. */
@@ -131,6 +201,28 @@ export async function addGame(win: BrowserWindow | null): Promise<Game | null> {
     addedAt: Date.now()
   }
   writeGames([...games, stored])
+
+  // A hand-added entry has no store page, so IGDB is the only source of box
+  // art and a description. Both are bounded so a slow lookup cannot hang the
+  // file dialog's follow-up; anything missed can be refreshed from the card's
+  // context menu later.
+  const meta = await withTimeout(lookupIgdb(name), 6000)
+  if (meta) {
+    const buffer = meta.coverUrl
+      ? await withTimeout(fetchImageBuffer(meta.coverUrl), 6000)
+      : null
+    const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
+    if (saved && buffer) {
+      if (stored.coverFile) removeIcon(stored.coverFile)
+      stored.coverFile = saved
+      stored.coverVersion = COVER_VERSION
+      stored.coverWide = isWideArt(buffer) || undefined
+      stored.artSource = meta.coverUrl ?? undefined
+    }
+    if (meta.summary) stored.description = meta.summary
+    writeGames(readGames().map((entry) => (entry.id === stored.id ? stored : entry)))
+  }
+
   return toGame(stored)
 }
 
@@ -339,8 +431,8 @@ async function fetchImageBuffer(url: string): Promise<Buffer | null> {
 }
 
 /**
- * Called when a card's remote art fails to load. Tries LaunchBox's portrait
- * cover first, then the official Steam store header (letterboxed to portrait).
+ * Called when a card's remote art fails to load. Tries IGDB's portrait cover
+ * first, then LaunchBox, then the official Steam store header.
  */
 export async function fallbackGameArt(id: string): Promise<Game[]> {
   const games = readGames()
@@ -348,11 +440,26 @@ export async function fallbackGameArt(id: string): Promise<Game[]> {
   if (!game) throw new Error('Game not found.')
 
   let changed = false
+  if (isIgdbEligible(game.store)) {
+    const igdbArt = await igdbCoverUrl(game.name)
+    const buffer = igdbArt ? await fetchImageBuffer(igdbArt) : null
+    const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
+    if (saved && buffer) {
+      if (game.coverFile) removeIcon(game.coverFile)
+      game.coverFile = saved
+      game.coverVersion = COVER_VERSION
+      game.coverWide = isWideArt(buffer) || undefined
+      game.artSource = igdbArt ?? undefined
+      game.imageUrl = undefined
+      changed = true
+    }
+  }
+
   const launchboxArt = lookupLaunchBoxArt(game.name)
-  if (launchboxArt && launchboxArt !== game.imageUrl) {
+  if (!changed && launchboxArt && launchboxArt !== game.imageUrl) {
     game.imageUrl = launchboxArt
     changed = true
-  } else if (game.source === 'steam' && game.storeId) {
+  } else if (!changed && game.source === 'steam' && game.storeId) {
     const header = await fetchSteamHeaderUrl(game.storeId)
     const buffer = header ? await fetchImageBuffer(header) : null
     const saved = buffer ? saveCoverFromBuffer(buffer) : undefined
@@ -382,8 +489,9 @@ async function readArtSourceBuffer(source: string): Promise<Buffer | null> {
 
 /**
  * Rebuilds one game's card art with the current compositor. Official sources
- * win (launcher art, store art, Steam capsule, LaunchBox), and the cached file
- * is re-cropped as a last resort. Returns true when a new cover was written.
+ * win (launcher art, store art, Steam capsule), then IGDB's portrait cover,
+ * then LaunchBox, and the cached file is re-cropped as a last resort. Returns
+ * true when a new cover was written.
  */
 async function rebuildCoverArt(game: StoredGame, force = false): Promise<boolean> {
   const previous = game.coverFile
@@ -412,6 +520,10 @@ async function rebuildCoverArt(game: StoredGame, force = false): Promise<boolean
       buffer = await fetchImageBuffer(url)
       if (buffer) break
     }
+  }
+  if (!buffer && isIgdbEligible(game.store)) {
+    const igdb = await igdbCoverUrl(game.name)
+    if (igdb) buffer = await fetchImageBuffer(igdb)
   }
   if (!buffer) {
     const launchbox = lookupLaunchBoxArt(game.name)
@@ -536,8 +648,11 @@ export async function resolveOwnedArt(): Promise<Game[]> {
       const game = queue.shift()
       if (!game) break
       // Epic's catalog doesn't know every owned title (Death Stranding, for
-      // example), so fall back to the LaunchBox index before giving up.
-      const url = (await resolveEpicArtUrl(game.name)) ?? lookupLaunchBoxArt(game.name)
+      // example), so fall back to IGDB's portrait cover, then LaunchBox.
+      const url =
+        (await resolveEpicArtUrl(game.name)) ??
+        (await igdbCoverUrl(game.name)) ??
+        lookupLaunchBoxArt(game.name)
       if (!url) continue
       game.imageUrl = url
       changed = true

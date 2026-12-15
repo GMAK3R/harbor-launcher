@@ -28,6 +28,7 @@ import {
   setGameKind,
   fallbackGameArt,
   repairCoverArt,
+  refreshGameMetadata,
   resolveOwnedArt,
   openGameStore,
   removeGame,
@@ -38,6 +39,7 @@ import { searchSteam } from './stores'
 import { restoreHiddenStoreGames, scanGameStores } from './store-scan'
 import { listDetectedLaunchers } from './launchers'
 import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './launchbox'
+import { clearIgdbCache, testIgdbCredentials } from './igdb'
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { configureDiscordPresence, setBrowsingLocation, setDiscordGame } from './discord'
@@ -154,6 +156,9 @@ export function registerIpcHandlers(): void {
   )
   ipcMain.handle('games:fallbackArt', (_event, id: string) => fallbackGameArt(id))
   ipcMain.handle('games:repairCoverArt', (_event, id?: string) => repairCoverArt(id))
+  ipcMain.handle('games:refreshMetadata', (_event, id: string) => refreshGameMetadata(id))
+  ipcMain.handle('games:clearMetadataCache', () => clearIgdbCache())
+  ipcMain.handle('games:igdbStatus', () => testIgdbCredentials())
   ipcMain.handle('games:resolveOwnedArt', () => resolveOwnedArt())
   ipcMain.handle('games:launchboxInfo', () => getLaunchBoxInfo())
   ipcMain.handle('games:buildLaunchbox', () => buildLaunchBoxIndex())

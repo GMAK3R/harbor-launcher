@@ -544,6 +544,22 @@ export default function LibraryTab({
     notify(`Added ${game.name}${game.store ? ` from ${game.store}` : ''}.`)
   }
 
+  const refreshMetadata = async (game: Game): Promise<void> => {
+    try {
+      const result = await window.api.games.refreshMetadata(game.id)
+      await reload()
+      notify(
+        result.meta
+          ? `Updated ${game.name} from IGDB.`
+          : result.configured
+            ? `IGDB has no match for ${game.name}.`
+            : 'IGDB could not be reached. Add Twitch keys in Settings → Game library for reliable lookups.'
+      )
+    } catch (error) {
+      notify(getErrorMessage(error))
+    }
+  }
+
   const refitArt = async (game: Game): Promise<void> => {
     try {
       const result = await window.api.games.repairCoverArt(game.id)
@@ -626,6 +642,11 @@ export default function LibraryTab({
         onClick: () => void setDiscordArt(game, 'custom')
       })
     }
+    items.push({
+      label: 'Refresh metadata (IGDB)',
+      icon: <RefreshCw size={15} />,
+      onClick: () => void refreshMetadata(game)
+    })
     items.push({
       label: 'Content type…',
       icon: <Tags size={15} />,
