@@ -1,19 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Building2, CalendarDays, Code2, Download, ExternalLink, Play, Star } from 'lucide-react'
-import type { Game, GameMeta, GamePreview } from '@shared/types'
+import { Download, ExternalLink, Play } from 'lucide-react'
+import type { Game, GamePreview } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import { formatLastPlayed, formatPlaytime } from '../lib/playtime'
 import Modal from './Modal'
-
-function formatReleaseDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric'
-  })
-}
 
 interface Props {
   game: Game
@@ -67,7 +57,6 @@ export default function GamePreviewDialog({
   const description = preview?.description ?? game.description ?? null
   const installable = game.installed === false
   const lastPlayed = formatLastPlayed(game.lastPlayedAt)
-  const meta: GameMeta | null = preview?.meta ?? null
 
   return (
     <Modal title={game.name} wide onClose={onClose}>
@@ -123,50 +112,6 @@ export default function GamePreviewDialog({
               </span>
             )}
           </div>
-
-          {meta && (
-            <div className="preview-facts">
-              {meta.releaseDate && (
-                <span title="Release date">
-                  <CalendarDays size={13} /> {formatReleaseDate(meta.releaseDate)}
-                </span>
-              )}
-              {typeof meta.rating === 'number' && (
-                <span title={`${meta.ratingCount ?? 0} IGDB ratings`}>
-                  <Star size={13} /> {meta.rating.toFixed(1)}/10
-                  {meta.ratingCount ? ` · ${meta.ratingCount}` : ''}
-                </span>
-              )}
-              {meta.developers.length > 0 && (
-                <span title={meta.developers.join(', ')}>
-                  <Code2 size={13} /> {meta.developers.slice(0, 2).join(', ')}
-                </span>
-              )}
-              {meta.publishers.length > 0 && (
-                <span title={meta.publishers.join(', ')}>
-                  <Building2 size={13} /> {meta.publishers.slice(0, 2).join(', ')}
-                </span>
-              )}
-              <button
-                type="button"
-                className="preview-source"
-                title={`Open ${meta.name} on IGDB`}
-                onClick={() => void window.api.browser.openExternal(meta.url)}
-              >
-                IGDB <ExternalLink size={11} />
-              </button>
-            </div>
-          )}
-
-          {meta && meta.genres.length > 0 && (
-            <div className="preview-genres">
-              {meta.genres.map((genre) => (
-                <span className="preview-genre" key={genre}>
-                  {genre}
-                </span>
-              ))}
-            </div>
-          )}
 
           <p className={`preview-description ${description ? '' : 'muted'}`}>
             {description ?? 'No description available.'}

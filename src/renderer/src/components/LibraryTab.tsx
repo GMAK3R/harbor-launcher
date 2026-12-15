@@ -544,22 +544,6 @@ export default function LibraryTab({
     notify(`Added ${game.name}${game.store ? ` from ${game.store}` : ''}.`)
   }
 
-  const refreshMetadata = async (game: Game): Promise<void> => {
-    try {
-      const result = await window.api.games.refreshMetadata(game.id)
-      await reload()
-      notify(
-        result.meta
-          ? `Updated ${game.name} from IGDB.`
-          : result.cover
-            ? `Updated box art for ${game.name} from SteamGridDB.`
-            : `No metadata or art found for ${game.name}. Add IGDB or SteamGridDB keys in Settings → Game library for better coverage.`
-      )
-    } catch (error) {
-      notify(getErrorMessage(error))
-    }
-  }
-
   const refitArt = async (game: Game): Promise<void> => {
     try {
       const result = await window.api.games.repairCoverArt(game.id)
@@ -642,11 +626,6 @@ export default function LibraryTab({
         onClick: () => void setDiscordArt(game, 'custom')
       })
     }
-    items.push({
-      label: 'Refresh metadata & art',
-      icon: <RefreshCw size={15} />,
-      onClick: () => void refreshMetadata(game)
-    })
     items.push({
       label: 'Content type…',
       icon: <Tags size={15} />,
