@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.63.0 — 2026-12-15
+
+- Box art now also comes from SteamGridDB, the source people on r/playnite and the LaunchBox forums point at for PC covers — and it does not need a Twitch account. Grab a free key at steamgriddb.com/profile/preferences/api (sign in with Steam, Generate API key), paste it into Settings → Game library → Box art from SteamGridDB, and Harbor uses its 600×900 grids — the exact shape of a Library card — for any game without art: GOG, itch, EA, Ubisoft, Battle.net, Epic titles the store catalog misses, and hand-added exes. It sits after the official launcher/store art and before LaunchBox, matches titles through subtitles, edition suffixes and roman numerals, caches each cover for a month, and only asks SteamGridDB about one game at a time. Right-click → Refresh metadata & art now reports which source filled the card, and the Settings block has a Test button plus its own cache reset. LaunchBox remains the zero-setup fallback, and IGDB details still light up if you ever add Twitch keys.
+
 ## v0.62.0 — 2026-12-15
 
 - IGDB is now the metadata source for the whole Library, not just box art. Opening any game — Steam, Epic, Xbox, another launcher or a hand-added exe — shows the IGDB summary, genres, developer, publisher, release date, IGDB rating, 1080p screenshots and a link to its IGDB page, and cards that are missing art use IGDB's portrait cover (t_cover_big_2x, the same art size you get from the site). New exe entries get their cover and description the moment they are added. Steam, Epic and Xbox store data still fills in whatever IGDB lacks. Add a free Twitch application's client id and secret in Settings → Game library to use the official IGDB API — without keys Harbor reads igdb.com directly, which IGDB rate-limits after a burst. Lookups are cached for a month, Minecraft launcher instances are skipped, and Refresh metadata (IGDB) on a card's right-click menu re-pulls one game.
