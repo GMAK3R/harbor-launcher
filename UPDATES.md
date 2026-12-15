@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.65.0 — 2026-12-15
+
+- The embedded browser behaves like a browser now. Links that sites open with target=_blank or window.open land in another Harbor tab instead of being dropped, while scripts that fire popups in the background still get ignored, so a page cannot spawn tabs behind your back; tabs cap at twelve and an already-open URL is focused rather than duplicated. Right-clicking any page brings up a real menu — Save image as…, Copy image, Copy image address, Open image in new tab, link actions, cut/copy/paste in text fields, copy for selected text, back/forward/reload, Copy page address, Open page in default browser and Inspect element. Save image downloads through the tab's own session, so cookies and referer still apply for sites that block hotlinking, and reveals the file when it is written.
+
 ## v0.64.0 — 2026-12-15
 
 - Box art and game details are back to the LaunchBox pipeline — IGDB and SteamGridDB are gone from the codebase. Cards use official launcher art, store art, Steam capsules and LaunchBox covers for gaps, and the detail sheet shows the store's description and screenshots again. The Settings fields, key tests, caches, IPC channels and the Refresh metadata & art action were removed with them, so there is nothing left to configure.
