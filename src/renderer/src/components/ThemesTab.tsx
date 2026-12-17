@@ -58,8 +58,7 @@ const ONLINE_SOURCES: OnlineSource[] = [
 
 export default function ThemesTab({ theme, notify }: Props) {
   const pageRef = useRef<HTMLElement>(null)
-  const removeRef = useRef<HTMLButtonElement>(null)
-  const [showFloatingRemove, setShowFloatingRemove] = useState(false)
+  const [headerStuck, setHeaderStuck] = useState(false)
   const [wallpaperEngine, setWallpaperEngine] = useState<WallpaperEngineInfo | null>(null)
   const [weLoading, setWeLoading] = useState(false)
   const [discord, setDiscord] = useState<DiscordThemeInfo | null>(null)
@@ -209,22 +208,16 @@ export default function ThemesTab({ theme, notify }: Props) {
     }
   }
 
-  // Keep Remove within reach: the floating pill appears as soon as the card's
-  // own button scrolls out of sight, and disappears again when it is back.
+  // The Themes page scrolls itself, so the header watches that scroll to know
+  // when its title and Remove button need the frosted backing.
   useEffect(() => {
     const page = pageRef.current
-    const target = removeRef.current
-    if (!page || !target || !theme?.backgroundUrl) {
-      setShowFloatingRemove(false)
-      return
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => setShowFloatingRemove(!entry.isIntersecting),
-      { root: page, threshold: 0, rootMargin: '-8px 0px 0px 0px' }
-    )
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [theme?.backgroundUrl])
+    if (!page) return
+    const onScroll = (): void => setHeaderStuck(page.scrollTop > 6)
+    onScroll()
+    page.addEventListener('scroll', onScroll, { passive: true })
+    return () => page.removeEventListener('scroll', onScroll)
+  }, [])
 
   const clearBackground = async (): Promise<void> => {
     try {
@@ -326,20 +319,26 @@ export default function ThemesTab({ theme, notify }: Props) {
 
   return (
     <section className="page themes-page" ref={pageRef}>
-      <header className="page-header">
+      <header className={`page-header sticky-header ${headerStuck ? 'is-stuck' : ''}`}>
         <div>
           <h1>Themes</h1>
           <p className="page-subtitle">
             Accent colors, live wallpapers, and Discord styling — all in one place.
           </p>
         </div>
-      </header>
-
-      <div className={`themes-remove-bar ${showFloatingRemove ? 'visible' : ''}`}>
-        <button className="btn btn-ghost" onClick={clearBackground} tabIndex={showFloatingRemove ? 0 : -1}>
+        <button
+          className="btn btn-ghost"
+          onClick={clearBackground}
+          disabled={!theme?.backgroundUrl}
+          title={
+            theme?.backgroundUrl
+              ? `Remove ${theme.backgroundName ?? 'the current wallpaper'}`
+              : 'No custom wallpaper is set'
+          }
+        >
           <Trash2 size={15} /> Remove
         </button>
-      </div>
+      </header>
 
       <div className="themes-stack">
         <section className="card theme-card">
@@ -434,11 +433,6 @@ export default function ThemesTab({ theme, notify }: Props) {
                 <button className="btn btn-primary" onClick={chooseBackground}>
                   <Upload size={15} /> Choose image/video
                 </button>
-                {theme?.backgroundUrl && (
-                  <button className="btn btn-ghost" ref={removeRef} onClick={clearBackground}>
-                    <Trash2 size={15} /> Remove
-                  </button>
-                )}
               </div>
             </div>
           </div>

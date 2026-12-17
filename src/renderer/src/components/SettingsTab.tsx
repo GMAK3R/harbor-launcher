@@ -201,7 +201,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
 
   return (
     <section className="page settings-page" ref={pageRef}>
-      <header className={`page-header settings-header ${headerStuck ? 'is-stuck' : ''}`}>
+      <header className={`page-header sticky-header ${headerStuck ? 'is-stuck' : ''}`}>
         <div>
           <h1>Settings</h1>
           <p className="page-subtitle">Connection, appearance, and where your data lives.</p>
