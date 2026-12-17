@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.66.2 — 2026-12-17
+
+- The Themes page keeps its Remove button within reach. Scroll past the launcher-theme card and a frosted bar pins a Remove button to the top right, so the wallpaper can be cleared from anywhere on the page; it fades back out when the card's own button is visible again, and never shows when no wallpaper is set. Only that one button is pinned — the header still scrolls normally.
+
 ## v0.66.1 — 2026-12-17
 
 - The Save changes button stays pinned to the top right of Settings while you scroll. The whole header (title plus button) sticks to the top of the page and picks up a frosted background as soon as the cards start sliding beneath it, so you can reach Save from the bottom of the page without scrolling back up.
