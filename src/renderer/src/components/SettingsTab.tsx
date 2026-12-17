@@ -334,13 +334,27 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
 
         <div className="card">
           <h2>Appearance</h2>
-          <p className="card-sub">Site icons match Discord profile circles at the default size.</p>
+          <p className="card-sub">
+            Site tiles can be Discord-style circles, rounded squares, or full box art.
+          </p>
           <div className="size-preview-row">
             <div
               className="size-preview"
-              style={{ width: form.iconSize, height: form.iconSize }}
+              style={{
+                width:
+                  form.siteIconShape === 'boxart'
+                    ? Math.round(form.iconSize * (2 / 3))
+                    : form.iconSize,
+                height: form.iconSize,
+                borderRadius:
+                  form.siteIconShape === 'circle'
+                    ? '50%'
+                    : form.siteIconShape === 'rounded'
+                      ? Math.round(form.iconSize * 0.3)
+                      : Math.round(form.iconSize * 0.1)
+              }}
             >
-              <Waves size={Math.round(form.iconSize / 2.6)} />
+              <Waves size={Math.round(Math.min(form.iconSize, form.iconSize * 0.66) / 2.6)} />
             </div>
             <div className="field slider-field">
               <label htmlFor="icon-size">Icon size — {form.iconSize}px</label>
@@ -356,6 +370,33 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                 }
               />
             </div>
+          </div>
+
+          <div className="field">
+            <label>Icon shape</label>
+            <div className="shape-options">
+              {(
+                [
+                  ['circle', 'Circle'],
+                  ['rounded', 'Rounded'],
+                  ['boxart', 'Box art']
+                ] as const
+              ).map(([shape, label]) => (
+                <button
+                  key={shape}
+                  type="button"
+                  className={`shape-option ${form.siteIconShape === shape ? 'active' : ''}`}
+                  onClick={() => setForm({ ...form, siteIconShape: shape })}
+                >
+                  <span className={`shape-swatch shape-swatch-${shape}`} />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="hint">
+              Circle matches Discord profile icons, Rounded is a soft squircle, and Box art gives
+              each site the 2:3 shape of a game cover — the icon size is the height.
+            </span>
           </div>
 
           <label className="checkbox-row theme-check">

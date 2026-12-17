@@ -31,7 +31,8 @@ import type {
   FolderSnapshot,
   Settings,
   Site,
-  SiteFolder
+  SiteFolder,
+  SiteIconShape
 } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 import ConfirmDialog from './ConfirmDialog'
@@ -120,6 +121,19 @@ export default function SitesTab({
   const viewportRef = useRef<HTMLDivElement>(null)
   const pendingUrlRef = useRef<string | null>(null)
   const iconSize = settings?.iconSize ?? 64
+  const iconShape: SiteIconShape = settings?.siteIconShape ?? 'circle'
+  // Box art keeps the icon size as its height and narrows to a 2:3 cover.
+  const avatarWidth = iconShape === 'boxart' ? Math.round(iconSize * (2 / 3)) : iconSize
+  const avatarStyle: CSSProperties = {
+    width: avatarWidth,
+    height: iconSize,
+    borderRadius:
+      iconShape === 'circle'
+        ? '50%'
+        : iconShape === 'rounded'
+          ? Math.round(iconSize * 0.3)
+          : Math.round(iconSize * 0.1)
+  }
 
   const reload = useCallback(async (): Promise<void> => {
     const [nextSites, nextFolders] = await Promise.all([
@@ -695,13 +709,14 @@ export default function SitesTab({
     return hover.kind === 'after' ? 'drop-after' : 'drop-before'
   }
 
+  const miniBase = Math.min(iconSize, avatarWidth)
   const miniStyle: CSSProperties = {
     // Folder tiles show their sites as a small cluster of circles.
-    ['--mini' as string]: `${Math.max(12, Math.round(iconSize * 0.31))}px`,
-    ['--mini-gap' as string]: `${Math.max(2, Math.round(iconSize * 0.05))}px`,
-    ['--mini-font' as string]: `${Math.max(8, Math.round(iconSize * 0.15))}px`,
-    width: Math.round(iconSize * 0.78),
-    height: Math.round(iconSize * 0.78)
+    ['--mini' as string]: `${Math.max(12, Math.round(miniBase * 0.31))}px`,
+    ['--mini-gap' as string]: `${Math.max(2, Math.round(miniBase * 0.05))}px`,
+    ['--mini-font' as string]: `${Math.max(8, Math.round(miniBase * 0.15))}px`,
+    width: Math.round(miniBase * 0.78),
+    height: Math.round(miniBase * 0.78)
   }
 
   const renderFolderMinis = (members: Site[]): JSX.Element[] => {
@@ -980,8 +995,8 @@ export default function SitesTab({
                 }}
               >
                 <button
-                  className="site-avatar"
-                  style={{ width: iconSize, height: iconSize }}
+                  className={`site-avatar shape-${iconShape}`}
+                  style={avatarStyle}
                   onClick={() => openRequestedSite(slot.site)}
                   onKeyDown={(event) => {
                     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
@@ -1027,8 +1042,8 @@ export default function SitesTab({
                 }}
               >
                 <button
-                  className="site-avatar folder-avatar"
-                  style={{ width: iconSize, height: iconSize }}
+                  className={`site-avatar folder-avatar shape-${iconShape}`}
+                  style={avatarStyle}
                   onClick={() => {
                     if (suppressClick.current) return
                     setFolderDialog({ id: slot.folder.id })
@@ -1056,12 +1071,12 @@ export default function SitesTab({
 
           <div className="site-tile">
             <button
-              className="site-avatar add-avatar"
-              style={{ width: iconSize, height: iconSize }}
+              className={`site-avatar add-avatar shape-${iconShape}`}
+              style={avatarStyle}
               onClick={() => setDialog({})}
               title="Add site"
             >
-              <Plus size={Math.max(20, Math.round(iconSize / 2.6))} />
+              <Plus size={Math.max(20, Math.round(miniBase / 2.6))} />
             </button>
             <div className="site-meta">
               <span className="site-name muted">Add site</span>

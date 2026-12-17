@@ -605,6 +605,21 @@ input:focus-visible {
   object-fit: cover;
 }
 
+/* Box art keeps the whole logo inside the portrait frame instead of cropping it. */
+.site-avatar.shape-boxart {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.site-avatar.shape-boxart img {
+  object-fit: contain;
+  padding: 12%;
+  box-sizing: border-box;
+}
+
+.site-avatar.shape-boxart .site-initial {
+  font-size: 18px;
+}
+
 .site-avatar:hover {
   transform: translateY(-3px) scale(1.04);
   box-shadow:
@@ -2577,7 +2592,59 @@ input:focus-visible {
   place-items: center;
   color: var(--accent);
   background: linear-gradient(135deg, var(--bg-tile-a), var(--bg-tile-b));
-  transition: width 0.15s, height 0.15s;
+  transition: width 0.15s, height 0.15s, border-radius 0.15s;
+}
+
+.shape-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shape-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-input);
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+
+.shape-option:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.shape-option.active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: var(--accent-soft);
+}
+
+.shape-swatch {
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.shape-swatch-circle {
+  border-radius: 50%;
+}
+
+.shape-swatch-rounded {
+  border-radius: 5px;
+}
+
+.shape-swatch-boxart {
+  width: 11px;
+  border-radius: 2px;
 }
 
 .slider-field {

@@ -83,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   qbittorrent: { url: '', username: 'admin', password: '' },
   showQbStatus: false,
   iconSize: 64,
+  siteIconShape: 'circle',
   darkSites: true,
   blockAds: true,
   fdmPath: '',

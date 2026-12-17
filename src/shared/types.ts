@@ -64,6 +64,9 @@ export type GameKind = 'game' | 'demo' | 'tool' | 'server' | 'soundtrack' | 'oth
 
 export type LibrarySort = 'default' | 'az' | 'za' | 'played-desc' | 'played-asc'
 
+/** Site tile shapes offered in Settings → Appearance. */
+export type SiteIconShape = 'circle' | 'rounded' | 'boxart'
+
 /** Which image the Discord card uses for a game. */
 export type DiscordArtChoice = 'auto' | 'custom'
 
@@ -257,6 +260,8 @@ export interface Settings {
   /** Show the qBittorrent connection chip and offline banner in Downloads. Off by default. */
   showQbStatus: boolean
   iconSize: number
+  /** Site tile shape: Discord-style circle, squircle, or 2:3 box art. */
+  siteIconShape: SiteIconShape
   /** Recolor embedded web pages with the Harbor dark theme. */
   darkSites: boolean
   /** Block ads and trackers on embedded web pages. */
