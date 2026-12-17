@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
   Download,
@@ -24,6 +24,8 @@ interface Props {
 }
 
 export default function SettingsTab({ settings, onSaved, notify, version }: Props) {
+  const pageRef = useRef<HTMLElement>(null)
+  const [headerStuck, setHeaderStuck] = useState(false)
   const [form, setForm] = useState<Settings | null>(settings)
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -40,6 +42,17 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   useEffect(() => {
     setForm(settings)
   }, [settings])
+
+  // The Settings page scrolls itself, so the header watches that scroll to know
+  // when the Save button needs its frosted backing.
+  useEffect(() => {
+    const page = pageRef.current
+    if (!page) return
+    const onScroll = (): void => setHeaderStuck(page.scrollTop > 6)
+    onScroll()
+    page.addEventListener('scroll', onScroll, { passive: true })
+    return () => page.removeEventListener('scroll', onScroll)
+  }, [])
 
   useEffect(() => {
     window.api.settings.dataFolder().then(setDataFolder)
@@ -187,8 +200,8 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   }
 
   return (
-    <section className="page">
-      <header className="page-header">
+    <section className="page settings-page" ref={pageRef}>
+      <header className={`page-header settings-header ${headerStuck ? 'is-stuck' : ''}`}>
         <div>
           <h1>Settings</h1>
           <p className="page-subtitle">Connection, appearance, and where your data lives.</p>

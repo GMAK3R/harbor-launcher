@@ -371,6 +371,36 @@ input:focus-visible {
   padding-top: 0;
 }
 
+/* Settings keeps the title and Save button pinned while the cards scroll. */
+.page.settings-page {
+  padding-top: 0;
+}
+
+.settings-header {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  align-items: center;
+  /* Bleed into the page gutters so cards scroll under a full-width surface. */
+  margin: 0 -30px 24px;
+  padding: 26px 30px 12px;
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.settings-header.is-stuck {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  box-shadow: 0 16px 24px -22px rgba(0, 0, 0, 0.95);
+  backdrop-filter: blur(18px) saturate(115%);
+}
+
+.settings-header h1 {
+  margin: 0;
+}
+
+.settings-header .page-subtitle {
+  margin: 2px 0 0;
+}
+
 .library-page .page-header {
   padding-top: 26px;
 }
