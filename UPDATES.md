@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.66.1 — 2026-12-17
+
+- The Save changes button stays pinned to the top right of Settings while you scroll. The whole header (title plus button) sticks to the top of the page and picks up a frosted background as soon as the cards start sliding beneath it, so you can reach Save from the bottom of the page without scrolling back up.
+
 ## v0.66.0 — 2026-12-17
 
 - Site tiles can now be circles, rounded squares or full box art. Settings -> Appearance has an icon shape picker next to the icon size slider: Circle keeps the Discord-profile look, Rounded gives a soft squircle, and Box art renders every tile in the 2:3 shape of a game cover — the icon size becomes the height, logos are fitted whole inside the frame instead of being cropped, and folder tiles keep their mini cluster at the narrower width. The size preview in Settings follows the chosen shape, and the setting is saved with the rest of your preferences.
