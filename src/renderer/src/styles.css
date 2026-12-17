@@ -401,6 +401,65 @@ input:focus-visible {
   margin: 2px 0 0;
 }
 
+/* Themes keeps Remove reachable without pinning the whole header: a frosted
+   band with only that button appears once the card's own button scrolls away.
+   The page's top padding moves onto the header so the band can reach the very
+   top of the scrollport (a padded scroll container stops sticky children at its
+   padding edge, which would leave a sliver of content uncovered). */
+.page.themes-page {
+  padding-top: 0;
+}
+
+.themes-page .page-header {
+  padding-top: 26px;
+}
+
+.themes-remove-bar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.themes-remove-bar::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -30px;
+  right: -30px;
+  height: 56px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  backdrop-filter: blur(18px) saturate(115%);
+  box-shadow: 0 16px 24px -22px rgba(0, 0, 0, 0.95);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+
+.themes-remove-bar.visible::before {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.themes-remove-bar .btn {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  pointer-events: none;
+}
+
+.themes-remove-bar.visible .btn {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
 .library-page .page-header {
   padding-top: 26px;
 }

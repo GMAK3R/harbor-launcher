@@ -81,7 +81,7 @@
 
 ### Themes
 
-- Accent colors and custom image, GIF, or video wallpapers with adjustable dim and blur.
+- Accent colors and custom image, GIF, or video wallpapers with adjustable dim and blur. Once the wallpaper card scrolls away, a frosted bar pins just the **Remove** button to the top right of the page, so the wallpaper can be cleared from anywhere without scrolling back.
 - **Wallpaper Engine:** scans your Steam Workshop library, shows previews, and plays video and web wallpapers directly inside Harbor. Web wallpapers run in a sandboxed iframe; scene and application wallpapers open in Wallpaper Engine.
 - **Online themes:** quick links to **BetterDiscord Themes** (with a Detected / Not installed chip) and the **Wallpaper Engine Workshop**, plus a Vencord detection row (no button) that shows whether its theme folder was found. *Visit* opens the site in your browser; then paste a direct `.theme.css` / image / video link or use *Install file…*. Downloads are saved to `data/themes` or `data/wallpapers`, applied immediately, and downloaded Discord themes appear in the normal theme list with a **Harbor** source chip. Downloaded wallpapers can be re-applied or removed from the card.
 - **Discord themes:** detects Vencord, BetterDiscord, and Vesktop theme folders and imports CSS themes. Applying a theme pulls its surfaces, text, accent color, and wallpaper artwork into Harbor — including themes that are just an `@import` of a hosted stylesheet, and themes whose background is a `url()` variable. Remote artwork is downloaded once and cached, so it loads offline and applies instantly on launch. Optionally inject the same CSS into Discord pages opened inside Harbor (experimental).

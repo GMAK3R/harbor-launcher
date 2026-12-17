@@ -57,6 +57,9 @@ const ONLINE_SOURCES: OnlineSource[] = [
 ]
 
 export default function ThemesTab({ theme, notify }: Props) {
+  const pageRef = useRef<HTMLElement>(null)
+  const removeRef = useRef<HTMLButtonElement>(null)
+  const [showFloatingRemove, setShowFloatingRemove] = useState(false)
   const [wallpaperEngine, setWallpaperEngine] = useState<WallpaperEngineInfo | null>(null)
   const [weLoading, setWeLoading] = useState(false)
   const [discord, setDiscord] = useState<DiscordThemeInfo | null>(null)
@@ -206,6 +209,23 @@ export default function ThemesTab({ theme, notify }: Props) {
     }
   }
 
+  // Keep Remove within reach: the floating pill appears as soon as the card's
+  // own button scrolls out of sight, and disappears again when it is back.
+  useEffect(() => {
+    const page = pageRef.current
+    const target = removeRef.current
+    if (!page || !target || !theme?.backgroundUrl) {
+      setShowFloatingRemove(false)
+      return
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => setShowFloatingRemove(!entry.isIntersecting),
+      { root: page, threshold: 0, rootMargin: '-8px 0px 0px 0px' }
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [theme?.backgroundUrl])
+
   const clearBackground = async (): Promise<void> => {
     try {
       await window.api.themes.clearBackground()
@@ -305,7 +325,7 @@ export default function ThemesTab({ theme, notify }: Props) {
   const vencordDetected = isStoreDetected('Vencord')
 
   return (
-    <section className="page themes-page">
+    <section className="page themes-page" ref={pageRef}>
       <header className="page-header">
         <div>
           <h1>Themes</h1>
@@ -314,6 +334,12 @@ export default function ThemesTab({ theme, notify }: Props) {
           </p>
         </div>
       </header>
+
+      <div className={`themes-remove-bar ${showFloatingRemove ? 'visible' : ''}`}>
+        <button className="btn btn-ghost" onClick={clearBackground} tabIndex={showFloatingRemove ? 0 : -1}>
+          <Trash2 size={15} /> Remove
+        </button>
+      </div>
 
       <div className="themes-stack">
         <section className="card theme-card">
@@ -409,7 +435,7 @@ export default function ThemesTab({ theme, notify }: Props) {
                   <Upload size={15} /> Choose image/video
                 </button>
                 {theme?.backgroundUrl && (
-                  <button className="btn btn-ghost" onClick={clearBackground}>
+                  <button className="btn btn-ghost" ref={removeRef} onClick={clearBackground}>
                     <Trash2 size={15} /> Remove
                   </button>
                 )}
