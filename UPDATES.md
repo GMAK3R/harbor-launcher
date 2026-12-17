@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.66.0 — 2026-12-17
+
+- Site tiles can now be circles, rounded squares or full box art. Settings -> Appearance has an icon shape picker next to the icon size slider: Circle keeps the Discord-profile look, Rounded gives a soft squircle, and Box art renders every tile in the 2:3 shape of a game cover — the icon size becomes the height, logos are fitted whole inside the frame instead of being cropped, and folder tiles keep their mini cluster at the narrower width. The size preview in Settings follows the chosen shape, and the setting is saved with the rest of your preferences.
+
 ## v0.65.1 — 2026-12-15
 
 - Save image as… no longer dies with net::ERR_BLOCKED_BY_CLIENT. The save still starts in the tab's session so cookies, referer and the system proxy apply, but when the ad filter cancels that request it retries on a network stack the filter never sees, carrying the site's cookies across by hand. Data URLs are decoded directly, and a failed save reports what actually happened.
