@@ -69,13 +69,21 @@ export interface DiscordActivity {
   /** Up to two clickable links shown under the card. */
   buttons?: { label: string; url: string }[]
   details?: string
+  /** Makes the details line clickable. */
+  details_url?: string
   state?: string
+  /** Makes the state line clickable. */
+  state_url?: string
   timestamps?: { start?: number }
   assets?: {
     large_image?: string
     large_text?: string
+    /** Makes the large image clickable. */
+    large_url?: string
     small_image?: string
     small_text?: string
+    /** Makes the small image clickable. */
+    small_url?: string
   }
   instance?: boolean
 }
@@ -135,14 +143,19 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
     type: 0,
     // The card's title is the application name, which is Harbor itself.
     details: `Playing: ${name}`.slice(0, 128),
+    // Every clickable part of the card points at the project.
+    details_url: REPO_URL,
     state: 'Harbor launcher',
+    state_url: REPO_URL,
     timestamps: startedAt ? { start: Math.floor(startedAt / 1000) } : undefined,
     buttons: CARD_BUTTONS,
     assets: {
       large_image: artUrlFor(game),
       large_text: name.slice(0, 128),
+      large_url: REPO_URL,
       small_image: HARBOR_ICON,
-      small_text: 'Harbor'
+      small_text: 'Harbor',
+      small_url: REPO_URL
     },
     instance: false
   }
@@ -156,11 +169,14 @@ export function idleActivity(): DiscordActivity {
   return {
     type: 0,
     details: 'Harbor Launcher',
+    details_url: REPO_URL,
     state: browsing,
+    state_url: REPO_URL,
     buttons: CARD_BUTTONS,
     assets: {
       large_image: launcherArtUrl() || HARBOR_ICON,
-      large_text: 'Harbor'
+      large_text: 'Harbor',
+      large_url: REPO_URL
     },
     instance: false
   }
