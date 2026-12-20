@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.6 — 2026-12-20
+
+- Discord Rich Presence gains a 'Shows on your profile as' switch - Harbor's own application, or Minecraft's id when you would rather the card not name a custom app. The Registered Games helper now explains why Discord's own tile can never carry Harbor's name or logo.
+
 ## v0.67.5 — 2026-12-20
 
 - Repository screenshots no longer show a machine-specific user folder, and installer metadata credits GMAK3R
