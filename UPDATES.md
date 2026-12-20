@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.2 — 2026-12-20
+
+- Settings -> Discord Rich Presence now has a Recent activity helper. It explains that Discord fills that list from its own detection, then gives an Open Discord button and a Copy Harbor.exe path button so adding the launcher under User Settings -> Registered Games -> Add it! is two clicks per PC. The path is read from the running executable, so it always points at the installed build.
+
 ## v0.67.1 — 2026-12-20
 
 - Every part of the Discord card that can be clickable now is: the details line, the state line, the large image and the small icon all use Discord's clickable-field URLs and point at the repository, with the GitHub and Releases buttons underneath. Discord does not allow a whole banner to be one link, and it hides buttons and link clicks on your own profile — friends and alt accounts see them, so check from another account.
