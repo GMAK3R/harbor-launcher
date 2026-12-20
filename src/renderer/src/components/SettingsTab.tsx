@@ -18,6 +18,13 @@ import type {
 } from '@shared/types'
 import { getErrorMessage } from '../lib/errors'
 
+/**
+ * Minecraft's Rich Presence application id. Discord's card title and icon come
+ * from the application the socket handshakes with, so using this id makes the
+ * card read "Minecraft" instead of "Harbor".
+ */
+const MINECRAFT_CLIENT_ID = '1402418491272986635'
+
 interface Props {
   settings: Settings | null
   onSaved: (settings: Settings) => void
@@ -219,6 +226,14 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     )
   }
 
+  // Empty id means Harbor's own application; anything else is an override.
+  const discordIdentity =
+    form.discordClientId === MINECRAFT_CLIENT_ID
+      ? 'minecraft'
+      : form.discordClientId.trim().length > 0
+        ? 'custom'
+        : 'harbor'
+
   return (
     <section className="page settings-page" ref={pageRef}>
       <header className={`page-header sticky-header ${headerStuck ? 'is-stuck' : ''}`}>
@@ -308,6 +323,37 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             </span>
           </label>
           <div className="field">
+            <label htmlFor="discord-identity">Shows on your profile as</label>
+            <select
+              id="discord-identity"
+              className="input"
+              value={discordIdentity}
+              onChange={(event) =>
+                setForm({
+                  ...form,
+                  discordClientId:
+                    event.target.value === 'minecraft'
+                      ? MINECRAFT_CLIENT_ID
+                      : event.target.value === 'custom'
+                        ? form.discordClientId
+                        : ''
+                })
+              }
+            >
+              <option value="harbor">Harbor — the launcher's own app</option>
+              <option value="minecraft">Minecraft — reuses Minecraft's app</option>
+              {discordIdentity === 'custom' && (
+                <option value="custom">Custom app id</option>
+              )}
+            </select>
+            <span className="hint">
+              Discord takes the card's title and icon from the application it talks to. Harbor
+              uses its own application, so the card says Harbor; Minecraft reuses Minecraft's
+              id, so the card says Minecraft. Box art, buttons, and the small Harbor badge stay
+              the same either way.
+            </span>
+          </div>
+          <div className="field">
             <label htmlFor="discord-custom-art">Custom card image (optional)</label>
             <div className="custom-art-row">
               <input
@@ -369,9 +415,11 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             <p className="hint">
               Discord builds <em>Recent activity</em> from the games its own client detects, so a
               Rich Presence app cannot write to it — Harbor has to be added once by hand, per PC.
-              <strong> Open Registered Games</strong> lands on the right page: press <em>Add it!</em>
-              and paste the path below. Note that once registered, Discord’s own detection may take
-              over the card while the launcher is open.
+              That list is Discord's own, though: the tile takes the executable's name and a
+              generic placeholder icon, so it can never show Harbor's application name or logo.
+              Register it only if you want the Recent activity entry; the profile card itself
+              comes from Rich Presence above. <strong>Open Registered Games</strong> lands on the
+              right page: press <em>Add it!</em> and paste the path below.
             </p>
             <div className="header-actions">
               <button className="btn btn-ghost btn-small" onClick={openDiscord}>
