@@ -121,7 +121,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
 
   const openDiscord = (): void => {
     void window.api.app
-      .openDiscord()
+      .openDiscordRegisteredGames()
       .catch(() => notify('Discord could not be opened — is the desktop app installed?'))
   }
 
@@ -368,14 +368,14 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             <h3>Recent activity in Discord</h3>
             <p className="hint">
               Discord builds <em>Recent activity</em> from the games its own client detects, so a
-              Rich Presence app cannot write to it — Harbor has to be added once by hand, per PC:
-              <strong> User Settings → Registered Games → Add it!</strong> and pick the executable
-              below. Note that once registered, Discord’s own detection may take over the card
-              while the launcher is open.
+              Rich Presence app cannot write to it — Harbor has to be added once by hand, per PC.
+              <strong> Open Registered Games</strong> lands on the right page: press <em>Add it!</em>
+              and paste the path below. Note that once registered, Discord’s own detection may take
+              over the card while the launcher is open.
             </p>
             <div className="header-actions">
               <button className="btn btn-ghost btn-small" onClick={openDiscord}>
-                <ExternalLink size={14} /> Open Discord
+                <ExternalLink size={14} /> Open Registered Games
               </button>
               <button className="btn btn-ghost btn-small" onClick={copyExePath} disabled={!exePath}>
                 <ClipboardCopy size={14} /> Copy Harbor.exe path

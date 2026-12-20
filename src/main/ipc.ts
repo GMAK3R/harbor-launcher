@@ -41,7 +41,7 @@ import { buildLaunchBoxIndex, fillMissingBoxArt, getLaunchBoxInfo } from './laun
 import { getSettings, saveSettings, dataDir } from './store'
 import { setAdBlockingEnabled } from './adblock'
 import { configureDiscordPresence, setBrowsingLocation, setDiscordGame } from './discord'
-import { openDiscordClient } from './open-discord'
+import { openDiscordClient, openDiscordRegisteredGames } from './open-discord'
 import { hasActivePlaySession } from './playtime'
 import { chooseCustomArt } from './custom-art'
 import { setCustomArt, setLauncherArt } from './art-url'
@@ -336,6 +336,7 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('app:version', () => app.getVersion())
   ipcMain.handle('app:exePath', () => app.getPath('exe'))
   ipcMain.handle('app:openDiscord', () => openDiscordClient())
+  ipcMain.handle('app:openDiscordRegisteredGames', () => openDiscordRegisteredGames())
   ipcMain.handle('app:copyText', (_event, text: string) => {
     clipboard.writeText(text)
   })
