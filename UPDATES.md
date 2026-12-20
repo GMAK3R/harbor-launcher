@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.0 — 2026-12-20
+
+- The Discord card now carries clickable links: a GitHub button and a Releases button under the activity, which is the only way a profile card can point somewhere (Discord ignores arbitrary URLs on the activity itself). Also adds docs/PRIVACY.md, a plain statement of what Harbor stores locally and every outbound request it makes, so the Discord application can link a real privacy policy and the repository's LICENSE as its terms.
+
 ## v0.66.4 — 2026-12-20
 
 - Discord Rich Presence now uses Harbor's own Discord application instead of borrowing Minecraft's app id. The card is registered to Harbor itself, so Discord shows the real application name and icon, and the activity no longer overrides the title. Art still comes from ordinary https URLs, so nothing has to be uploaded to Discord. If you ever want a different app id, set discordClientId in settings.json.
