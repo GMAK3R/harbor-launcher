@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.1 — 2026-12-20
+
+- Every part of the Discord card that can be clickable now is: the details line, the state line, the large image and the small icon all use Discord's clickable-field URLs and point at the repository, with the GitHub and Releases buttons underneath. Discord does not allow a whole banner to be one link, and it hides buttons and link clicks on your own profile — friends and alt accounts see them, so check from another account.
+
 ## v0.67.0 — 2026-12-20
 
 - The Discord card now carries clickable links: a GitHub button and a Releases button under the activity, which is the only way a profile card can point somewhere (Discord ignores arbitrary URLs on the activity itself). Also adds docs/PRIVACY.md, a plain statement of what Harbor stores locally and every outbound request it makes, so the Discord application can link a real privacy policy and the repository's LICENSE as its terms.
