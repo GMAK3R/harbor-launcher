@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.5 — 2026-12-20
+
+- Repository screenshots no longer show a machine-specific user folder, and installer metadata credits GMAK3R
+
 ## v0.67.4 — 2026-12-20
 
 - The Recent activity helper in Settings now opens Discord directly on User Settings -> Registered Games (discord://-/settings/registered-games), so adding Harbor is: Open Registered Games -> Add it! -> paste the copied path. The button finds the client on any PC - stable, PTB or Canary, Squirrel's app-<version> folders, machine-wide installs, or the Microsoft Store build through its protocol handler - and falls back to launching the executable with the same arguments Windows registers.
