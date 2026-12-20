@@ -49,6 +49,14 @@ let browsing = BROWSING.library
 export function setBrowsingLocation(tab: string): void {
   browsing = BROWSING[tab] ?? BROWSING.library
 }
+const REPO_URL = 'https://github.com/GMAK3R/harbor-launcher'
+
+/** The two links Discord lets a card carry, both pointing at the project. */
+const CARD_BUTTONS = [
+  { label: 'GitHub', url: REPO_URL },
+  { label: 'Releases', url: `${REPO_URL}/releases` }
+]
+
 const RECONNECT_MS = 15000
 const CONNECT_TIMEOUT_MS = 2000
 /** Discord closes with this code when the application id is not valid. */
@@ -58,6 +66,8 @@ export interface DiscordActivity {
   type?: number
   /** Overrides the "Playing …" title line (the registered app name is used otherwise). */
   name?: string
+  /** Up to two clickable links shown under the card. */
+  buttons?: { label: string; url: string }[]
   details?: string
   state?: string
   timestamps?: { start?: number }
@@ -127,6 +137,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
     details: `Playing: ${name}`.slice(0, 128),
     state: 'Harbor launcher',
     timestamps: startedAt ? { start: Math.floor(startedAt / 1000) } : undefined,
+    buttons: CARD_BUTTONS,
     assets: {
       large_image: artUrlFor(game),
       large_text: name.slice(0, 128),
@@ -146,6 +157,7 @@ export function idleActivity(): DiscordActivity {
     type: 0,
     details: 'Harbor Launcher',
     state: browsing,
+    buttons: CARD_BUTTONS,
     assets: {
       large_image: launcherArtUrl() || HARBOR_ICON,
       large_text: 'Harbor'
