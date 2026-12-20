@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.66.4 — 2026-12-20
+
+- Discord Rich Presence now uses Harbor's own Discord application instead of borrowing Minecraft's app id. The card is registered to Harbor itself, so Discord shows the real application name and icon, and the activity no longer overrides the title. Art still comes from ordinary https URLs, so nothing has to be uploaded to Discord. If you ever want a different app id, set discordClientId in settings.json.
+
 ## v0.66.3 — 2026-12-17
 
 - The Themes page now pins its whole header the way Settings pins Save: the title, subtitle and a ghost Remove button stay at the top right while everything else scrolls, picking up the frosted backing once stuck. The second Remove button that sat next to Choose image/video is gone — one Remove now lives in the header, the same size as the old card button, and it is disabled when no custom wallpaper is set.
