@@ -120,9 +120,9 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   }
 
   const openDiscord = (): void => {
-    void window.api.browser
-      .openExternal('discord://')
-      .catch(() => notify('Discord is not installed, or it has no handler for discord:// links.'))
+    void window.api.app
+      .openDiscord()
+      .catch(() => notify('Discord could not be opened — is the desktop app installed?'))
   }
 
   const copyExePath = async (): Promise<void> => {
