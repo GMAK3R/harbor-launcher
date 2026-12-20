@@ -333,6 +333,7 @@ export function registerIpcHandlers(): void {
   })
 
   ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('app:exePath', () => app.getPath('exe'))
   ipcMain.handle('app:copyText', (_event, text: string) => {
     clipboard.writeText(text)
   })

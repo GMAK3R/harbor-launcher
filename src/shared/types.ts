@@ -519,6 +519,8 @@ export interface HarborApi {
   }
   app: {
     version: () => Promise<string>
+    /** Full path of the running executable, for Discord's Registered Games. */
+    exePath: () => Promise<string>
     platform: string
     copyText: (text: string) => Promise<void>
     onNotify: (callback: (message: string) => void) => () => void

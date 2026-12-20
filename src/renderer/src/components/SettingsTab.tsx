@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ChevronDown,
+  ClipboardCopy,
   Download,
+  ExternalLink,
   FolderOpen,
   Image as ImageIcon,
   Loader2,
@@ -38,6 +40,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [uploadingArt, setUploadingArt] = useState<'game' | 'launcher' | null>(null)
+  const [exePath, setExePath] = useState<string | null>(null)
 
   useEffect(() => {
     setForm(settings)
@@ -59,6 +62,7 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
     window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
     window.api.games.launchers().then(setLaunchers).catch(() => undefined)
+    window.api.app.exePath().then(setExePath).catch(() => undefined)
   }, [])
 
   const updateQb = (key: keyof QbConnectionSettings, value: string): void => {
@@ -112,6 +116,22 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setSaving(false)
+    }
+  }
+
+  const openDiscord = (): void => {
+    void window.api.browser
+      .openExternal('discord://')
+      .catch(() => notify('Discord is not installed, or it has no handler for discord:// links.'))
+  }
+
+  const copyExePath = async (): Promise<void> => {
+    if (!exePath) return
+    try {
+      await window.api.app.copyText(exePath)
+      notify('Harbor.exe path copied — paste it into Discord’s Registered Games.')
+    } catch (error) {
+      notify(getErrorMessage(error))
     }
   }
 
@@ -342,6 +362,26 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               Shown as the large image on the idle card — the one that says Harbor Launcher while
               you browse. Leave it empty for the Harbor logo; a GIF animates here too.
             </span>
+          </div>
+
+          <div className="launchbox-block">
+            <h3>Recent activity in Discord</h3>
+            <p className="hint">
+              Discord builds <em>Recent activity</em> from the games its own client detects, so a
+              Rich Presence app cannot write to it — Harbor has to be added once by hand, per PC:
+              <strong> User Settings → Registered Games → Add it!</strong> and pick the executable
+              below. Note that once registered, Discord’s own detection may take over the card
+              while the launcher is open.
+            </p>
+            <div className="header-actions">
+              <button className="btn btn-ghost btn-small" onClick={openDiscord}>
+                <ExternalLink size={14} /> Open Discord
+              </button>
+              <button className="btn btn-ghost btn-small" onClick={copyExePath} disabled={!exePath}>
+                <ClipboardCopy size={14} /> Copy Harbor.exe path
+              </button>
+            </div>
+            <code className="path-hint">{exePath ?? 'Reading executable path…'}</code>
           </div>
         </div>
 
