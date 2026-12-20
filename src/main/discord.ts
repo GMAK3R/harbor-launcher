@@ -26,14 +26,13 @@ const OP_PING = 3
 const OP_PONG = 4
 
 /**
- * Discord application used for the card. Minecraft's public app is used as a
- * host so the card isn't tied to the Steam game also called Harbor; the
- * activity's own name (below) is what people actually see. Point
- * `discordClientId` in settings.json at another application to change it.
+ * Harbor's own Discord application (named Harbor in the developer portal), so
+ * the card is registered to the launcher itself instead of borrowing another
+ * app's id. Images are ordinary https URLs, so the app needs no uploaded
+ * assets. Point `discordClientId` in settings.json at another application to
+ * override it.
  */
-const DEFAULT_CLIENT_ID = '1402418491272986635'
-/** Title shown on the card, instead of the registered app's name. */
-const DISPLAY_NAME = 'Harbor'
+const DEFAULT_CLIENT_ID = '1584003882063896679'
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
@@ -124,8 +123,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
   const name = (game.name ?? 'A game').trim().slice(0, 120) || 'A game'
   return {
     type: 0,
-    // The hosting app is just a transport; the card should say Harbor.
-    name: DISPLAY_NAME,
+    // The card's title is the application name, which is Harbor itself.
     details: `Playing: ${name}`.slice(0, 128),
     state: 'Harbor launcher',
     timestamps: startedAt ? { start: Math.floor(startedAt / 1000) } : undefined,
@@ -146,7 +144,6 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
 export function idleActivity(): DiscordActivity {
   return {
     type: 0,
-    name: DISPLAY_NAME,
     details: 'Harbor Launcher',
     state: browsing,
     assets: {
