@@ -4,7 +4,7 @@
   "version": "0.67.4",
   "description": "A lightweight desktop launcher for your game library, favorite sites, and torrent downloads.",
   "main": "./out/main/index.js",
-  "author": "Grady",
+  "author": "GMAK3R",
   "license": "MIT",
   "private": true,
   "scripts": {
