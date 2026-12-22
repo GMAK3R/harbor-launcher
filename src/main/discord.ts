@@ -9,6 +9,7 @@ import {
   steamCapsule
 } from './art-url'
 import type { PlaytimeGame } from './playtime'
+import { DEFAULT_DISCORD_APP_ID } from '../shared/discord-apps'
 
 /**
  * Discord Rich Presence over the local IPC socket.
@@ -26,13 +27,12 @@ const OP_PING = 3
 const OP_PONG = 4
 
 /**
- * Harbor's own Discord application (named Harbor in the developer portal), so
- * the card is registered to the launcher itself instead of borrowing another
- * app's id. Images are ordinary https URLs, so the app needs no uploaded
- * assets. Point `discordClientId` in settings.json at another application to
- * override it.
+ * Which Discord application the card belongs to. The default is Minecraft, so
+ * the card reads a familiar name out of the box; Settings offers Harbor's own
+ * application instead, and `discordClientId` in settings.json overrides both.
+ * Images are ordinary https URLs, so neither app needs uploaded assets.
  */
-const DEFAULT_CLIENT_ID = '1584003882063896679'
+const DEFAULT_CLIENT_ID = DEFAULT_DISCORD_APP_ID
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {

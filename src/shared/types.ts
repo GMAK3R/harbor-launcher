@@ -519,12 +519,6 @@ export interface HarborApi {
   }
   app: {
     version: () => Promise<string>
-    /** Full path of the running executable, for Discord's Registered Games. */
-    exePath: () => Promise<string>
-    /** Launches or focuses the Discord desktop client. */
-    openDiscord: () => Promise<void>
-    /** Opens the client on User Settings → Registered Games. */
-    openDiscordRegisteredGames: () => Promise<void>
     platform: string
     copyText: (text: string) => Promise<void>
     onNotify: (callback: (message: string) => void) => () => void

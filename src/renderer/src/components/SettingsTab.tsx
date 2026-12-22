@@ -1,14 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  ChevronDown,
-  ClipboardCopy,
-  Download,
-  ExternalLink,
-  FolderOpen,
-  Image as ImageIcon,
-  Loader2,
-  Waves
-} from 'lucide-react'
+import { ChevronDown, Download, FolderOpen, Image as ImageIcon, Loader2, Waves } from 'lucide-react'
 import type {
   LauncherDetection,
   LaunchBoxInfo,
@@ -16,14 +7,8 @@ import type {
   QbTestResult,
   Settings
 } from '@shared/types'
+import { HARBOR_APP_ID, MINECRAFT_APP_ID } from '@shared/discord-apps'
 import { getErrorMessage } from '../lib/errors'
-
-/**
- * Minecraft's Rich Presence application id. Discord's card title and icon come
- * from the application the socket handshakes with, so using this id makes the
- * card read "Minecraft" instead of "Harbor".
- */
-const MINECRAFT_CLIENT_ID = '1402418491272986635'
 
 interface Props {
   settings: Settings | null
@@ -47,7 +32,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
   const [launchers, setLaunchers] = useState<LauncherDetection[]>([])
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [uploadingArt, setUploadingArt] = useState<'game' | 'launcher' | null>(null)
-  const [exePath, setExePath] = useState<string | null>(null)
 
   useEffect(() => {
     setForm(settings)
@@ -69,7 +53,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     window.api.fdm.info().then((info) => setFdmDetected(info.detectedPath))
     window.api.games.launchboxInfo().then(setLaunchbox).catch(() => undefined)
     window.api.games.launchers().then(setLaunchers).catch(() => undefined)
-    window.api.app.exePath().then(setExePath).catch(() => undefined)
   }, [])
 
   const updateQb = (key: keyof QbConnectionSettings, value: string): void => {
@@ -123,22 +106,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
       notify(getErrorMessage(error))
     } finally {
       setSaving(false)
-    }
-  }
-
-  const openDiscord = (): void => {
-    void window.api.app
-      .openDiscordRegisteredGames()
-      .catch(() => notify('Discord could not be opened — is the desktop app installed?'))
-  }
-
-  const copyExePath = async (): Promise<void> => {
-    if (!exePath) return
-    try {
-      await window.api.app.copyText(exePath)
-      notify('Harbor.exe path copied — paste it into Discord’s Registered Games.')
-    } catch (error) {
-      notify(getErrorMessage(error))
     }
   }
 
@@ -226,13 +193,13 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     )
   }
 
-  // Empty id means Harbor's own application; anything else is an override.
+  // An empty id falls back to the default application, which is Minecraft.
   const discordIdentity =
-    form.discordClientId === MINECRAFT_CLIENT_ID
-      ? 'minecraft'
-      : form.discordClientId.trim().length > 0
-        ? 'custom'
-        : 'harbor'
+    form.discordClientId === HARBOR_APP_ID
+      ? 'harbor'
+      : !form.discordClientId.trim() || form.discordClientId === MINECRAFT_APP_ID
+        ? 'minecraft'
+        : 'custom'
 
   return (
     <section className="page settings-page" ref={pageRef}>
@@ -332,25 +299,24 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
                 setForm({
                   ...form,
                   discordClientId:
-                    event.target.value === 'minecraft'
-                      ? MINECRAFT_CLIENT_ID
+                    event.target.value === 'harbor'
+                      ? HARBOR_APP_ID
                       : event.target.value === 'custom'
                         ? form.discordClientId
                         : ''
                 })
               }
             >
+              <option value="minecraft">Minecraft</option>
               <option value="harbor">Harbor — the launcher's own app</option>
-              <option value="minecraft">Minecraft — reuses Minecraft's app</option>
               {discordIdentity === 'custom' && (
                 <option value="custom">Custom app id</option>
               )}
             </select>
             <span className="hint">
-              Discord takes the card's title and icon from the application it talks to. Harbor
-              uses its own application, so the card says Harbor; Minecraft reuses Minecraft's
-              id, so the card says Minecraft. Box art, buttons, and the small Harbor badge stay
-              the same either way.
+              Discord takes the card's title and icon from the application it talks to, and
+              Minecraft is the default. Picking Harbor makes the card read Harbor instead. Box
+              art, buttons, and the small Harbor badge stay the same either way.
             </span>
           </div>
           <div className="field">
@@ -410,27 +376,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
             </span>
           </div>
 
-          <div className="launchbox-block">
-            <h3>Recent activity in Discord</h3>
-            <p className="hint">
-              Discord builds <em>Recent activity</em> from the games its own client detects, so a
-              Rich Presence app cannot write to it — Harbor has to be added once by hand, per PC.
-              That list is Discord's own, though: the tile takes the executable's name and a
-              generic placeholder icon, so it can never show Harbor's application name or logo.
-              Register it only if you want the Recent activity entry; the profile card itself
-              comes from Rich Presence above. <strong>Open Registered Games</strong> lands on the
-              right page: press <em>Add it!</em> and paste the path below.
-            </p>
-            <div className="header-actions">
-              <button className="btn btn-ghost btn-small" onClick={openDiscord}>
-                <ExternalLink size={14} /> Open Registered Games
-              </button>
-              <button className="btn btn-ghost btn-small" onClick={copyExePath} disabled={!exePath}>
-                <ClipboardCopy size={14} /> Copy Harbor.exe path
-              </button>
-            </div>
-            <code className="path-hint">{exePath ?? 'Reading executable path…'}</code>
-          </div>
         </div>
 
         <div className="card">

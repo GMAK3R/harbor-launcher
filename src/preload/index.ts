@@ -183,9 +183,6 @@ const api: HarborApi = {
   },
   app: {
     version: () => ipcRenderer.invoke('app:version'),
-    exePath: () => ipcRenderer.invoke('app:exePath'),
-    openDiscord: () => ipcRenderer.invoke('app:openDiscord'),
-    openDiscordRegisteredGames: () => ipcRenderer.invoke('app:openDiscordRegisteredGames'),
     platform: process.platform,
     copyText: (text: string) => ipcRenderer.invoke('app:copyText', text),
     onNotify: (callback: (message: string) => void) => {

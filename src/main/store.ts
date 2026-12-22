@@ -97,6 +97,7 @@ export const DEFAULT_SETTINGS: Settings = {
   discordRichPresence: true,
   discordCustomArt: '',
   discordLauncherArt: '',
+  /** Empty means the default application — Minecraft. */
   discordClientId: '',
   sidebarWidth: 228,
   sidebarOrder: ['sites', 'library', 'themes', 'downloads', 'settings'],
