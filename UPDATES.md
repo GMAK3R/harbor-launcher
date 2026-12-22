@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.11 — 2026-12-22
+
+- The Discord card carries the sidebar line in the state field again, the slot that updates live, so switching tabs moves the card with you.
+
 ## v0.67.10 — 2026-12-22
 
 - The Discord card now reads Playing Harbor Launcher instead of Minecraft. The duplicate second line is gone: the sidebar location sits directly under the title while browsing, and Playing: <game> while a game runs. The voice-chat icon stays Harbor's.
