@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.10 — 2026-12-22
+
+- The Discord card now reads Playing Harbor Launcher instead of Minecraft. The duplicate second line is gone: the sidebar location sits directly under the title while browsing, and Playing: <game> while a game runs. The voice-chat icon stays Harbor's.
+
 ## v0.67.9 — 2026-12-22
 
 - The presence connects as Harbor's own Discord application again, so the icon beside your name in a voice channel is Harbor's, while the activity itself reads Minecraft. The GitHub links and buttons are unchanged.
