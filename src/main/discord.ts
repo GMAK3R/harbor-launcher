@@ -176,10 +176,10 @@ export function idleActivity(): DiscordActivity {
   return {
     type: 0,
     name: CARD_NAME,
-    // The title already says Harbor Launcher, so the sidebar line takes the
-    // details slot instead of repeating the name.
-    details: browsing,
-    details_url: REPO_URL,
+    // The title already says Harbor Launcher, so the sidebar line sits in the
+    // state slot — the field Discord re-renders live as it changes.
+    state: browsing,
+    state_url: REPO_URL,
     buttons: CARD_BUTTONS,
     assets: {
       large_image: launcherArtUrl() || HARBOR_ICON,
