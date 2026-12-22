@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.7 — 2026-12-22
+
+- The Discord card now presents itself as Minecraft by default, with Harbor's own application still selectable under Shows on your profile as. The Registered Games helper was removed from Settings, along with the code behind it.
+
 ## v0.67.6 — 2026-12-20
 
 - Discord Rich Presence gains a 'Shows on your profile as' switch - Harbor's own application, or Minecraft's id when you would rather the card not name a custom app. The Registered Games helper now explains why Discord's own tile can never carry Harbor's name or logo.
