@@ -7,7 +7,6 @@ import type {
   QbTestResult,
   Settings
 } from '@shared/types'
-import { HARBOR_APP_ID, MINECRAFT_APP_ID } from '@shared/discord-apps'
 import { getErrorMessage } from '../lib/errors'
 
 interface Props {
@@ -193,14 +192,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     )
   }
 
-  // An empty id falls back to the default application, which is Minecraft.
-  const discordIdentity =
-    form.discordClientId === HARBOR_APP_ID
-      ? 'harbor'
-      : !form.discordClientId.trim() || form.discordClientId === MINECRAFT_APP_ID
-        ? 'minecraft'
-        : 'custom'
-
   return (
     <section className="page settings-page" ref={pageRef}>
       <header className={`page-header sticky-header ${headerStuck ? 'is-stuck' : ''}`}>
@@ -289,36 +280,6 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               </span>
             </span>
           </label>
-          <div className="field">
-            <label htmlFor="discord-identity">Shows on your profile as</label>
-            <select
-              id="discord-identity"
-              className="input"
-              value={discordIdentity}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  discordClientId:
-                    event.target.value === 'harbor'
-                      ? HARBOR_APP_ID
-                      : event.target.value === 'custom'
-                        ? form.discordClientId
-                        : ''
-                })
-              }
-            >
-              <option value="minecraft">Minecraft</option>
-              <option value="harbor">Harbor — the launcher's own app</option>
-              {discordIdentity === 'custom' && (
-                <option value="custom">Custom app id</option>
-              )}
-            </select>
-            <span className="hint">
-              Discord takes the card's title and icon from the application it talks to, and
-              Minecraft is the default. Picking Harbor makes the card read Harbor instead. Box
-              art, buttons, and the small Harbor badge stay the same either way.
-            </span>
-          </div>
           <div className="field">
             <label htmlFor="discord-custom-art">Custom card image (optional)</label>
             <div className="custom-art-row">
