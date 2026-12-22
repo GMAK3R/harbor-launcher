@@ -202,6 +202,8 @@ npm run release -- "Short description of what changed"
 git push --follow-tags
 ```
 
+Versions climb a patch ladder: **0.68.1 → 0.68.2 → … → 0.68.5 → 0.69.0 → 0.69.1**, so the patch never passes 5 and the minor moves up instead. `npm run release -- minor "…"` forces that jump early, and an explicit version (`npm run release -- 0.70.0 "…"`) overrides the ladder entirely.
+
 ## Project structure
 
 ```text
