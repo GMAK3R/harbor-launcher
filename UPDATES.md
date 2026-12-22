@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.8 — 2026-12-22
+
+- The Discord card reads Playing Harbor again while the activity stays attached to Discord's Minecraft application, so the game is still spoofed. The Shows on your profile as switch was removed - there is nothing left to choose.
+
 ## v0.67.7 — 2026-12-22
 
 - The Discord card now presents itself as Minecraft by default, with Harbor's own application still selectable under Shows on your profile as. The Registered Games helper was removed from Settings, along with the code behind it.
