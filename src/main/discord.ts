@@ -37,11 +37,11 @@ const DEFAULT_CLIENT_ID = DEFAULT_DISCORD_APP_ID
 
 /**
  * Title line of every card. Discord normally fills this in from the connected
- * application, but the activity carries its own `name` override — which is how
- * the game is spoofed to Minecraft while the connection (and its icon) stays
- * Harbor's.
+ * application, but the activity carries its own `name` override, so the card
+ * carries the launcher's name while the connection — and its voice-chat icon —
+ * stays Harbor's application.
  */
-const CARD_NAME = 'Minecraft'
+const CARD_NAME = 'Harbor Launcher'
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
@@ -154,8 +154,6 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
     details: `Playing: ${name}`.slice(0, 128),
     // Every clickable part of the card points at the project.
     details_url: REPO_URL,
-    state: 'Harbor launcher',
-    state_url: REPO_URL,
     timestamps: startedAt ? { start: Math.floor(startedAt / 1000) } : undefined,
     buttons: CARD_BUTTONS,
     assets: {
@@ -178,10 +176,10 @@ export function idleActivity(): DiscordActivity {
   return {
     type: 0,
     name: CARD_NAME,
-    details: 'Harbor Launcher',
+    // The title already says Harbor Launcher, so the sidebar line takes the
+    // details slot instead of repeating the name.
+    details: browsing,
     details_url: REPO_URL,
-    state: browsing,
-    state_url: REPO_URL,
     buttons: CARD_BUTTONS,
     assets: {
       large_image: launcherArtUrl() || HARBOR_ICON,
