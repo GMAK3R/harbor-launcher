@@ -27,19 +27,21 @@ const OP_PING = 3
 const OP_PONG = 4
 
 /**
- * Which Discord application the card belongs to. The default is Minecraft, so
- * the card reads a familiar name out of the box; Settings offers Harbor's own
- * application instead, and `discordClientId` in settings.json overrides both.
- * Images are ordinary https URLs, so neither app needs uploaded assets.
+ * Which Discord application the socket connects as. This is what supplies the
+ * icon Discord draws — including the one beside your name in a voice channel —
+ * and it stays Harbor's own application. `discordClientId` in settings.json can
+ * still point it at another app. Images are ordinary https URLs, so no uploaded
+ * assets are needed.
  */
 const DEFAULT_CLIENT_ID = DEFAULT_DISCORD_APP_ID
 
 /**
- * Title line of every card. Discord normally fills this in from the application
- * the socket is connected to, but the activity carries its own `name` override,
- * so Harbor stays on the card even when the connection is spoofed as Minecraft.
+ * Title line of every card. Discord normally fills this in from the connected
+ * application, but the activity carries its own `name` override — which is how
+ * the game is spoofed to Minecraft while the connection (and its icon) stays
+ * Harbor's.
  */
-const CARD_NAME = 'Harbor'
+const CARD_NAME = 'Minecraft'
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
