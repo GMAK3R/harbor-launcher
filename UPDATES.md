@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.67.9 — 2026-12-22
+
+- The presence connects as Harbor's own Discord application again, so the icon beside your name in a voice channel is Harbor's, while the activity itself reads Minecraft. The GitHub links and buttons are unchanged.
+
 ## v0.67.8 — 2026-12-22
 
 - The Discord card reads Playing Harbor again while the activity stays attached to Discord's Minecraft application, so the game is still spoofed. The Shows on your profile as switch was removed - there is nothing left to choose.
