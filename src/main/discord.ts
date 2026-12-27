@@ -36,6 +36,13 @@ const OP_PONG = 4
  */
 const DEFAULT_CLIENT_ID = DEFAULT_DISCORD_APP_ID
 
+/**
+ * Title line of every card. The connection is Minecraft's application, but the
+ * activity carries its own `name`, so the card presents itself as Harbor
+ * Launcher while the app id underneath stays Minecraft's.
+ */
+const CARD_NAME = 'Harbor Launcher'
+
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
   sites: 'Browsing Sites',
@@ -143,6 +150,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
   const name = (game.name ?? 'A game').trim().slice(0, 120) || 'A game'
   return {
     type: 0,
+    name: CARD_NAME,
     details: `Playing: ${name}`.slice(0, 128),
     // Every clickable part of the card points at the project.
     details_url: REPO_URL,
@@ -167,8 +175,9 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
 export function idleActivity(): DiscordActivity {
   return {
     type: 0,
-    // The app id supplies the title ("Minecraft"); the sidebar line sits in the
-    // state slot — the field Discord re-renders live as it changes.
+    name: CARD_NAME,
+    // The sidebar line sits in the state slot — the field Discord re-renders
+    // live as it changes.
     state: browsing,
     state_url: REPO_URL,
     buttons: CARD_BUTTONS,
