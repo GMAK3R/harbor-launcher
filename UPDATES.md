@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.69.0 — 2026-12-27
+
+- The presence connects as Harbor's own Discord application by default, so the icon beside your name in a voice channel is the Harbor logo. The card still reads Harbor Launcher and every link still points at the repo; the Presence app switch sends the connection back to Minecraft when you want the activity filed there.
+
 ## v0.68.5 — 2026-12-27
 
 - The presence keeps Minecraft's application id so the activity registers as a game, while the card itself is Harbor Launcher: the title, the small badge, and every link - details, browsing line, both images and the two buttons - point at the project. Settings gains a Presence app switch for switching the connection to Harbor's own application.
