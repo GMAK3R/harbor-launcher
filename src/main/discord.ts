@@ -37,11 +37,11 @@ const DEFAULT_CLIENT_ID = DEFAULT_DISCORD_APP_ID
 
 /**
  * Title line of every card. Discord normally fills this in from the connected
- * application, but the activity carries its own `name` override, so the card
- * carries the launcher's name while the connection — and its voice-chat icon —
- * stays Harbor's application.
+ * application, but the activity carries its own `name` override, so the game
+ * reads Minecraft while the connection — and its voice-chat icon — stays
+ * Harbor's application.
  */
-const CARD_NAME = 'Harbor Launcher'
+const CARD_NAME = 'Minecraft'
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
