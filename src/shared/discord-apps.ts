@@ -1,18 +1,18 @@
 /**
  * Discord applications Harbor can present itself as.
  *
- * Two different things are at play: the application the IPC socket handshakes
- * with decides the icon (the app icon in voice chats and on the activity card),
- * while the activity's own `name` decides the text shown as the game. Harbor
- * connects as its own application so the icon and the clickable links are its
- * own, and spoofs the displayed game through `name`.
+ * The application the IPC socket handshakes with is what Discord files the
+ * activity under — its name, its store entry and its icon (including the small
+ * one beside your name in a voice channel) all come from that id. Harbor
+ * connects as Minecraft by default, so the activity is Minecraft everywhere
+ * rather than pointing at Harbor's own application.
  */
 
-/** Harbor's own application — the icon shown in voice chats. */
-export const HARBOR_APP_ID = '1584003882063896679'
-
-/** Discord's Minecraft application, available as an explicit override. */
+/** Discord's Minecraft application — the default connection. */
 export const MINECRAFT_APP_ID = '1402418491272986635'
 
+/** Harbor's own application, for anyone who would rather show that instead. */
+export const HARBOR_APP_ID = '1584003882063896679'
+
 /** The application the presence connects as when settings.json has no id. */
-export const DEFAULT_DISCORD_APP_ID = HARBOR_APP_ID
+export const DEFAULT_DISCORD_APP_ID = MINECRAFT_APP_ID

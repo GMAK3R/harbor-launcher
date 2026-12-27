@@ -27,21 +27,14 @@ const OP_PING = 3
 const OP_PONG = 4
 
 /**
- * Which Discord application the socket connects as. This is what supplies the
- * icon Discord draws — including the one beside your name in a voice channel —
- * and it stays Harbor's own application. `discordClientId` in settings.json can
- * still point it at another app. Images are ordinary https URLs, so no uploaded
- * assets are needed.
+ * Which Discord application the socket connects as. This is the app id Discord
+ * files the activity under: its name, its store entry and its icon (the one
+ * beside your name in a voice channel) all follow from it. The default is
+ * Minecraft, so the activity is Minecraft rather than Harbor's own app.
+ * `discordClientId` in settings.json can still point it elsewhere. Images are
+ * ordinary https URLs, so no uploaded assets are needed.
  */
 const DEFAULT_CLIENT_ID = DEFAULT_DISCORD_APP_ID
-
-/**
- * Title line of every card. Discord normally fills this in from the connected
- * application, but the activity carries its own `name` override, so the game
- * reads Minecraft while the connection — and its voice-chat icon — stays
- * Harbor's application.
- */
-const CARD_NAME = 'Minecraft'
 
 /** Second line of the idle card, kept in step with the sidebar. */
 const BROWSING: Record<string, string> = {
@@ -150,7 +143,6 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
   const name = (game.name ?? 'A game').trim().slice(0, 120) || 'A game'
   return {
     type: 0,
-    name: CARD_NAME,
     details: `Playing: ${name}`.slice(0, 128),
     // Every clickable part of the card points at the project.
     details_url: REPO_URL,
@@ -175,8 +167,7 @@ export function activityFor(game: PlaytimeGame, startedAt?: number): DiscordActi
 export function idleActivity(): DiscordActivity {
   return {
     type: 0,
-    name: CARD_NAME,
-    // The title already says Harbor Launcher, so the sidebar line sits in the
+    // The app id supplies the title ("Minecraft"); the sidebar line sits in the
     // state slot — the field Discord re-renders live as it changes.
     state: browsing,
     state_url: REPO_URL,
