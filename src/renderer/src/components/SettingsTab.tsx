@@ -7,6 +7,7 @@ import type {
   QbTestResult,
   Settings
 } from '@shared/types'
+import { HARBOR_APP_ID } from '@shared/discord-apps'
 import { getErrorMessage } from '../lib/errors'
 
 interface Props {
@@ -192,6 +193,14 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
     )
   }
 
+  // Empty id means the default application, which is Minecraft.
+  const presenceApp =
+    form.discordClientId === HARBOR_APP_ID
+      ? 'harbor'
+      : form.discordClientId.trim()
+        ? 'custom'
+        : 'minecraft'
+
   return (
     <section className="page settings-page" ref={pageRef}>
       <header className={`page-header sticky-header ${headerStuck ? 'is-stuck' : ''}`}>
@@ -280,6 +289,37 @@ export default function SettingsTab({ settings, onSaved, notify, version }: Prop
               </span>
             </span>
           </label>
+          <div className="field">
+            <label htmlFor="discord-presence-app">Presence app</label>
+            <select
+              id="discord-presence-app"
+              className="input"
+              value={presenceApp}
+              onChange={(event) =>
+                setForm({
+                  ...form,
+                  discordClientId:
+                    event.target.value === 'harbor'
+                      ? HARBOR_APP_ID
+                      : event.target.value === 'custom'
+                        ? form.discordClientId
+                        : ''
+                })
+              }
+            >
+              <option value="minecraft">Minecraft — the activity is filed as Minecraft</option>
+              <option value="harbor">Harbor — the launcher's own app and icon</option>
+              {presenceApp === 'custom' && <option value="custom">Custom app id</option>}
+            </select>
+            <span className="hint">
+              Discord files the activity under whichever application the launcher connects as,
+              and draws that app's icon beside your name in a call; the bold title also opens
+              that app's page. Minecraft (the default) keeps the activity looking like a real
+              game; Harbor shows the Harbor logo in calls instead, at the cost of the activity
+              being a Harbor entry. The details line, the browsing line and both images always
+              link to GitHub either way.
+            </span>
+          </div>
           <div className="field">
             <label htmlFor="discord-custom-art">Custom card image (optional)</label>
             <div className="custom-art-row">
