@@ -2,6 +2,10 @@
 
 All notable changes to Harbor are documented here. The GitHub release for each version is generated from the matching section below — releases contain notes only, no build artifacts. Build from source with `npm run dist`.
 
+## v0.68.4 — 2026-12-27
+
+- The Discord card is titled Harbor Launcher again while the presence keeps Minecraft's application id, so the activity stays filed as Minecraft with Minecraft's icon in voice chats.
+
 ## v0.68.3 — 2026-12-27
 
 - The Discord presence now connects with Minecraft's application id, so the activity is genuinely Minecraft — app id, store entry, game page and icon — rather than Harbor's app wearing a different name.
